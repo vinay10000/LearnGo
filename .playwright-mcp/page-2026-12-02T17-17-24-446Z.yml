@@ -1,0 +1,253 @@
+- generic [ref=e2]:
+  - banner [ref=e3]:
+    - generic [ref=e4]:
+      - link "LevelUpGo" [ref=e5] [cursor=pointer]:
+        - /url: /
+      - navigation "Breadcrumb" [ref=e11]:
+        - generic [ref=e12]: /
+        - link "~/dashboard" [ref=e13] [cursor=pointer]:
+          - /url: /
+        - generic [ref=e14]: /
+        - generic [ref=e15]: Operators
+        - generic [ref=e16]: /
+        - button "Logical Operators" [ref=e18] [cursor=pointer]
+    - generic [ref=e22]:
+      - button "Search lessons... ⌘K" [ref=e23] [cursor=pointer]:
+        - generic [ref=e27]: Search lessons...
+        - generic [ref=e28]: ⌘K
+      - button "Feedback" [ref=e29] [cursor=pointer]
+      - button "Notifications" [ref=e34] [cursor=pointer]
+      - button "Profile menu" [ref=e40] [cursor=pointer]
+  - generic [ref=e44]:
+    - generic [ref=e45]:
+      - button "Lesson" [ref=e46] [cursor=pointer]
+      - button "Code & Console" [ref=e47] [cursor=pointer]
+    - generic [ref=e49]:
+      - generic [ref=e50]:
+        - generic [ref=e51]:
+          - generic [ref=e52]: 1.2 · Operators
+          - generic [ref=e53]: Lesson 3 of 8
+        - article [ref=e54]:
+          - heading "Logical Operators" [level=1] [ref=e55]
+          - paragraph [ref=e56]:
+            - text: Sometimes one condition isn't enough. You need to check if someone is old enough
+            - strong [ref=e57]: and
+            - text: has a ticket, or if they're an admin
+            - strong [ref=e58]: or
+            - text: the owner.
+          - paragraph [ref=e59]: "Go gives you three logical operators to combine conditions:"
+          - table [ref=e60]:
+            - rowgroup [ref=e61]:
+              - row [ref=e62]:
+                - columnheader "Operator" [ref=e63]
+                - columnheader "Meaning" [ref=e64]
+                - columnheader "Example" [ref=e65]
+            - rowgroup [ref=e66]:
+              - row [ref=e67]:
+                - cell [ref=e68]:
+                  - code [ref=e69]: "&&"
+                - cell "and, both must be true" [ref=e70]
+                - cell [ref=e71]:
+                  - code [ref=e72]: age >= 18 && hasTicket
+              - row [ref=e73]:
+                - 'cell "`" [ref=e74]'
+                - cell [ref=e75]
+                - 'cell "`" [ref=e76]'
+              - row [ref=e77]:
+                - cell [ref=e78]:
+                  - code [ref=e79]: "!"
+                - cell "not, flips a boolean" [ref=e80]
+                - cell [ref=e81]:
+                  - code [ref=e82]: "!ready"
+          - generic [ref=e83]:
+            - generic [ref=e84]: example.go
+            - code [ref=e88]: "if age >= 18 && hasID { fmt.Println(\"Welcome\") } if isAdmin || isOwner || isModerator { fmt.Println(\"Access granted\") } if !maintenance { fmt.Println(\"System is up\") }"
+          - paragraph [ref=e89]: "You can combine multiple operators in one expression. Use parentheses to make the grouping clear:"
+          - generic [ref=e90]:
+            - generic [ref=e91]: example.go
+            - code [ref=e95]: "if (age >= 18 && hasTicket) || isVIP { fmt.Println(\"You're in\") }"
+          - paragraph [ref=e96]:
+            - text: Without parentheses,
+            - code [ref=e97]: "&&"
+            - text: binds tighter than
+            - code [ref=e98]: "||"
+            - text: (just like
+            - code [ref=e99]: "*"
+            - text: before
+            - code [ref=e100]: +
+            - text: in math). But when in doubt, add parentheses to make your intent obvious.
+          - paragraph [ref=e101]:
+            - text: Go also
+            - strong [ref=e102]: short-circuits
+            - text: ": if the left side of"
+            - code [ref=e103]: "&&"
+            - text: is false, it skips the right side entirely. If the left side of
+            - code [ref=e104]: "||"
+            - text: is true, it skips the right side. This matters when the right side has a function call you might not want to run.
+          - generic [ref=e105]:
+            - generic [ref=e106]: example.go
+            - code [ref=e110]: "// Safe: the method never runs when user is nil if user != nil && user.IsAdmin { fmt.Println(\"admin\") }"
+          - heading "Booleans are already booleans" [level=2] [ref=e111]
+          - paragraph [ref=e112]:
+            - text: If you have a
+            - code [ref=e113]: bool
+            - text: variable, you don't need to compare it to
+            - code [ref=e114]: "true"
+            - text: ":"
+          - generic [ref=e115]:
+            - generic [ref=e116]: example.go
+            - code [ref=e120]: "if cpuHigh == true { ... } // works, but verbose if cpuHigh { ... } // same thing, idiomatic if !cpuHigh { ... } // checks for false"
+          - paragraph [ref=e121]:
+            - text: Extra
+            - code [ref=e122]: == true
+            - text: checks are more typing and more places to typo a variable name. Just use the bool directly.
+          - heading "Mapping conditions to outcomes" [level=2] [ref=e123]
+          - paragraph [ref=e124]:
+            - text: When a rule depends on several bools, it helps to lay out every combination. For the exercise below, three inputs (
+            - code [ref=e125]: cpuHigh
+            - text: ","
+            - code [ref=e126]: memoryHigh
+            - text: ","
+            - code [ref=e127]: diskFull
+            - text: ") mean 2 × 2 × 2 = 8 cases, and the rules collapse them into three outcomes:"
+          - table [ref=e128]:
+            - rowgroup [ref=e129]:
+              - row [ref=e130]:
+                - columnheader "cpuHigh" [ref=e131]
+                - columnheader "memoryHigh" [ref=e132]
+                - columnheader "diskFull" [ref=e133]
+                - columnheader "result" [ref=e134]
+            - rowgroup [ref=e135]:
+              - row [ref=e136]:
+                - cell "true" [ref=e137]
+                - cell "true" [ref=e138]
+                - cell "any" [ref=e139]
+                - cell "CRITICAL" [ref=e140]
+              - row [ref=e141]:
+                - cell "true" [ref=e142]
+                - cell "false" [ref=e143]
+                - cell "any" [ref=e144]
+                - cell "WARNING" [ref=e145]
+              - row [ref=e146]:
+                - cell "false" [ref=e147]
+                - cell "true" [ref=e148]
+                - cell "any" [ref=e149]
+                - cell "WARNING" [ref=e150]
+              - row [ref=e151]:
+                - cell "false" [ref=e152]
+                - cell "false" [ref=e153]
+                - cell "true" [ref=e154]
+                - cell "WARNING" [ref=e155]
+              - row [ref=e156]:
+                - cell "false" [ref=e157]
+                - cell "false" [ref=e158]
+                - cell "false" [ref=e159]
+                - cell "OK" [ref=e160]
+          - paragraph [ref=e161]:
+            - text: A "match any row" structure like this maps directly onto
+            - code [ref=e162]: if
+            - text: /
+            - code [ref=e163]: else if
+            - text: /
+            - code [ref=e164]: else
+            - text: .
+        - generic [ref=e165]:
+          - generic [ref=e166]:
+            - generic [ref=e167]: ">_"
+            - generic [ref=e168]: Exercise
+          - generic [ref=e170]:
+            - paragraph [ref=e171]:
+              - text: You're building a server monitoring alert system. Update the
+              - code [ref=e172]: status
+              - text: variable inside
+              - code [ref=e173]: checkSystem
+              - text: "based on these rules:"
+            - list [ref=e174]:
+              - listitem [ref=e175]:
+                - text: If both
+                - code [ref=e176]: cpuHigh
+                - text: and
+                - code [ref=e177]: memoryHigh
+                - text: are true, set
+                - code [ref=e178]: status
+                - text: to
+                - code [ref=e179]: "\"CRITICAL\""
+                - text: .
+              - listitem [ref=e180]:
+                - text: If at least one of
+                - code [ref=e181]: cpuHigh
+                - text: ","
+                - code [ref=e182]: memoryHigh
+                - text: ", or"
+                - code [ref=e183]: diskFull
+                - text: is true, set
+                - code [ref=e184]: status
+                - text: to
+                - code [ref=e185]: "\"WARNING\""
+                - text: .
+              - listitem [ref=e186]:
+                - text: Check for
+                - code [ref=e187]: "\"CRITICAL\""
+                - text: before
+                - code [ref=e188]: "\"WARNING\""
+                - text: ", since a critical situation also matches the warning condition."
+              - listitem [ref=e189]:
+                - text: If nothing is wrong,
+                - code [ref=e190]: status
+                - text: stays
+                - code [ref=e191]: "\"OK\""
+                - text: (the default).
+            - paragraph [ref=e192]: "Examples:"
+            - list [ref=e193]:
+              - listitem [ref=e194]:
+                - code [ref=e195]: checkSystem(true, true, false)
+                - text: →
+                - code [ref=e196]: "\"CRITICAL\""
+                - text: (CPU and memory both high)
+              - listitem [ref=e197]:
+                - code [ref=e198]: checkSystem(true, false, false)
+                - text: →
+                - code [ref=e199]: "\"WARNING\""
+                - text: (only CPU is high)
+              - listitem [ref=e200]:
+                - code [ref=e201]: checkSystem(false, false, false)
+                - text: →
+                - code [ref=e202]: "\"OK\""
+                - text: (nothing is wrong)
+            - generic [ref=e203]:
+              - generic [ref=e204]: example.go
+              - code [ref=e208]: "Expected output: CRITICAL WARNING OK WARNING"
+        - generic [ref=e209]:
+          - generic [ref=e210]: Stuck? Reveal a hint to help you.
+          - generic [ref=e212]:
+            - generic [ref=e213]: Hints (0/3)
+            - button "Reveal hint" [ref=e214] [cursor=pointer]
+        - generic [ref=e215]:
+          - generic [ref=e216]: Key Takeaway
+          - button "Click to reveal" [ref=e217] [cursor=pointer]
+        - generic [ref=e236]:
+          - generic [ref=e237]: Next Up
+          - link "Assignment Operators" [ref=e238] [cursor=pointer]:
+            - /url: /learn/operators/assignment-operators
+      - generic [ref=e242]:
+        - link "Previous" [ref=e243] [cursor=pointer]:
+          - /url: /learn/operators/relational-operators
+        - generic "Lesson progress" [ref=e247]:
+          - link "1. Arithmetic Operators" [ref=e248] [cursor=pointer]:
+            - /url: /learn/operators/arithmetic-operators
+          - link "2. Relational Operators" [ref=e249] [cursor=pointer]:
+            - /url: /learn/operators/relational-operators
+          - link "3. Logical Operators" [ref=e250] [cursor=pointer]:
+            - /url: /learn/operators/logical-operators
+          - link "4. Assignment Operators" [ref=e251] [cursor=pointer]:
+            - /url: /learn/operators/assignment-operators
+          - link "5. Bitwise Operators" [ref=e252] [cursor=pointer]:
+            - /url: /learn/operators/bitwise-operators
+          - link "6. Unary Operators" [ref=e253] [cursor=pointer]:
+            - /url: /learn/operators/unary-operators
+          - link "7. Increment and Decrement" [ref=e254] [cursor=pointer]:
+            - /url: /learn/operators/increment-and-decrement
+          - link "8. Operator Precedence" [ref=e255] [cursor=pointer]:
+            - /url: /learn/operators/operator-precedence
+        - link "Next" [ref=e256] [cursor=pointer]:
+          - /url: /learn/operators/assignment-operators

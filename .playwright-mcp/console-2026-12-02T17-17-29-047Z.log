@@ -1,0 +1,174 @@
+[     498ms] [INFO] %cDownload the React DevTools for a better development experience: https://reactjs.org/link/react-devtools font-weight:bold @ webpack-internal:///(app-pages-browser)/./node_modules/next/dist/compiled/react-dom/cjs/react-dom.development.js:38560
+[    6394ms] [LOG] [Fast Refresh] rebuilding @ webpack-internal:///(app-pages-browser)/./node_modules/next/dist/client/components/react-dev-overlay/app/hot-reloader-client.js:187
+[    7251ms] [LOG] [Fast Refresh] rebuilding @ webpack-internal:///(app-pages-browser)/./node_modules/next/dist/client/components/react-dev-overlay/app/hot-reloader-client.js:187
+[    9454ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3001/_next/static/webpack/6942f7f2bce96011.webpack.hot-update.json:1
+[   12020ms] [INFO] %cDownload the React DevTools for a better development experience: https://reactjs.org/link/react-devtools font-weight:bold @ webpack-internal:///(app-pages-browser)/./node_modules/next/dist/compiled/react-dom/cjs/react-dom.development.js:38560
+[   16609ms] [LOG] [Fast Refresh] rebuilding @ webpack-internal:///(app-pages-browser)/./node_modules/next/dist/client/components/react-dev-overlay/app/hot-reloader-client.js:187
+[   17269ms] [LOG] [Fast Refresh] rebuilding @ webpack-internal:///(app-pages-browser)/./node_modules/next/dist/client/components/react-dev-overlay/app/hot-reloader-client.js:187
+[   24490ms] [ERROR] Failed to load resource: the server responded with a status of 500 (Internal Server Error) @ http://localhost:3001/_next/static/webpack/aa6e8abc086371c7.webpack.hot-update.json:1
+[   24513ms] [WARNING] [Fast Refresh] performing full reload
+
+Fast Refresh will perform a full reload when you edit a file that's imported by modules outside of the React rendering tree.
+You might have a file which exports a React component but also exports a value that is imported by a non-React component file.
+Consider migrating the non-React component export to a separate file and importing it into both files.
+
+It is also possible the parent component of the component you edited is a class component, which disables Fast Refresh.
+Fast Refresh requires at least one parent function component in your React tree. @ webpack-internal:///(app-pages-browser)/./node_modules/next/dist/client/components/react-dev-overlay/app/hot-reloader-client.js:113
+[   25103ms] [ERROR] Failed to load resource: the server responded with a status of 500 (Internal Server Error) @ http://localhost:3001/learn/operators/logical-operators?_rsc=nox4s:1
+[   25847ms] [ERROR] Failed to load resource: the server responded with a status of 500 (Internal Server Error) @ http://localhost:3001/learn/operators/logical-operators:1
+[   27310ms] [INFO] %cDownload the React DevTools for a better development experience: https://reactjs.org/link/react-devtools font-weight:bold @ webpack-internal:///./node_modules/react-dom/cjs/react-dom.development.js:29890
+[   27517ms] TypeError: __webpack_require__.C is not a function
+    at <unknown> (file://C:\Users\mhvin\Downloads\levelupgo (1)\levelupgo\.next\server\pages\_document.js:61:21)
+    at Object.<anonymous> (file://C:\Users\mhvin\Downloads\levelupgo (1)\levelupgo\.next\server\pages\_document.js:66:3)
+    at Module._compile (node:internal/modules/cjs/loader:1760:14)
+    at Object..js (node:internal/modules/cjs/loader:1893:10)
+    at Module.load (node:internal/modules/cjs/loader:1480:32)
+    at Module._load (node:internal/modules/cjs/loader:1299:12)
+    at TracingChannel.traceSync (node:diagnostics_channel:328:14)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:244:24)
+    at Module.<anonymous> (node:internal/modules/cjs/loader:1503:12)
+    at mod.require (file://C:\Users\mhvin\Downloads\levelupgo (1)\levelupgo\node_modules\next\dist\server\require-hook.js:65:28)
+    at require (node:internal/modules/helpers:152:16)
+    at requirePage (file://C:\Users\mhvin\Downloads\levelupgo (1)\levelupgo\node_modules\next\dist\server\require.js:109:84)
+    at <unknown> (file://C:\Users\mhvin\Downloads\levelupgo (1)\levelupgo\node_modules\next\dist\server\load-components.js:72:65)
+    at async loadComponentsImpl (file://C:\Users\mhvin\Downloads\levelupgo (1)\levelupgo\node_modules\next\dist\server\load-components.js:71:33)
+    at async DevServer.findPageComponentsImpl (file://C:\Users\mhvin\Downloads\levelupgo (1)\levelupgo\node_modules\next\dist\server\next-server.js:709:36)
+[   27494ms] [LOG] [HMR] connected @ webpack-internal:///./node_modules/next/dist/client/components/react-dev-overlay/pages/websocket.js:39
+[   27702ms] [ERROR] Failed to load resource: the server responded with a status of 500 (Internal Server Error) @ http://localhost:3001/_next/static/webpack/05634d858da60f6f.webpack.hot-update.json:1
+[   27703ms] [WARNING] [Fast Refresh] performing full reload
+
+Fast Refresh will perform a full reload when you edit a file that's imported by modules outside of the React rendering tree.
+You might have a file which exports a React component but also exports a value that is imported by a non-React component file.
+Consider migrating the non-React component export to a separate file and importing it into both files.
+
+It is also possible the parent component of the component you edited is a class component, which disables Fast Refresh.
+Fast Refresh requires at least one parent function component in your React tree. @ webpack-internal:///./node_modules/next/dist/client/components/react-dev-overlay/pages/hot-reloader-client.js:348
+[   28112ms] [ERROR] Failed to load resource: the server responded with a status of 500 (Internal Server Error) @ http://localhost:3001/learn/operators/logical-operators:1
+[   28788ms] [INFO] %cDownload the React DevTools for a better development experience: https://reactjs.org/link/react-devtools font-weight:bold @ webpack-internal:///./node_modules/react-dom/cjs/react-dom.development.js:29890
+[   28820ms] TypeError: __webpack_require__.C is not a function
+    at <unknown> (file://C:\Users\mhvin\Downloads\levelupgo (1)\levelupgo\.next\server\pages\_document.js:61:21)
+    at Object.<anonymous> (file://C:\Users\mhvin\Downloads\levelupgo (1)\levelupgo\.next\server\pages\_document.js:66:3)
+    at Module._compile (node:internal/modules/cjs/loader:1760:14)
+    at Object..js (node:internal/modules/cjs/loader:1893:10)
+    at Module.load (node:internal/modules/cjs/loader:1480:32)
+    at Module._load (node:internal/modules/cjs/loader:1299:12)
+    at TracingChannel.traceSync (node:diagnostics_channel:328:14)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:244:24)
+    at Module.<anonymous> (node:internal/modules/cjs/loader:1503:12)
+    at mod.require (file://C:\Users\mhvin\Downloads\levelupgo (1)\levelupgo\node_modules\next\dist\server\require-hook.js:65:28)
+    at require (node:internal/modules/helpers:152:16)
+    at requirePage (file://C:\Users\mhvin\Downloads\levelupgo (1)\levelupgo\node_modules\next\dist\server\require.js:109:84)
+    at <unknown> (file://C:\Users\mhvin\Downloads\levelupgo (1)\levelupgo\node_modules\next\dist\server\load-components.js:72:65)
+    at async loadComponentsImpl (file://C:\Users\mhvin\Downloads\levelupgo (1)\levelupgo\node_modules\next\dist\server\load-components.js:71:33)
+    at async DevServer.findPageComponentsImpl (file://C:\Users\mhvin\Downloads\levelupgo (1)\levelupgo\node_modules\next\dist\server\next-server.js:709:36)
+[   28827ms] [LOG] [HMR] connected @ webpack-internal:///./node_modules/next/dist/client/components/react-dev-overlay/pages/websocket.js:39
+[   30241ms] [ERROR] Failed to load resource: the server responded with a status of 500 (Internal Server Error) @ http://localhost:3001/_next/static/webpack/05634d858da60f6f.webpack.hot-update.json:1
+[   30241ms] [WARNING] [Fast Refresh] performing full reload
+
+Fast Refresh will perform a full reload when you edit a file that's imported by modules outside of the React rendering tree.
+You might have a file which exports a React component but also exports a value that is imported by a non-React component file.
+Consider migrating the non-React component export to a separate file and importing it into both files.
+
+It is also possible the parent component of the component you edited is a class component, which disables Fast Refresh.
+Fast Refresh requires at least one parent function component in your React tree. @ webpack-internal:///./node_modules/next/dist/client/components/react-dev-overlay/pages/hot-reloader-client.js:348
+[   30505ms] [ERROR] Failed to load resource: the server responded with a status of 500 (Internal Server Error) @ http://localhost:3001/learn/operators/logical-operators:1
+[   31102ms] [INFO] %cDownload the React DevTools for a better development experience: https://reactjs.org/link/react-devtools font-weight:bold @ webpack-internal:///./node_modules/react-dom/cjs/react-dom.development.js:29890
+[   31123ms] TypeError: __webpack_require__.C is not a function
+    at <unknown> (file://C:\Users\mhvin\Downloads\levelupgo (1)\levelupgo\.next\server\pages\_document.js:61:21)
+    at Object.<anonymous> (file://C:\Users\mhvin\Downloads\levelupgo (1)\levelupgo\.next\server\pages\_document.js:66:3)
+    at Module._compile (node:internal/modules/cjs/loader:1760:14)
+    at Object..js (node:internal/modules/cjs/loader:1893:10)
+    at Module.load (node:internal/modules/cjs/loader:1480:32)
+    at Module._load (node:internal/modules/cjs/loader:1299:12)
+    at TracingChannel.traceSync (node:diagnostics_channel:328:14)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:244:24)
+    at Module.<anonymous> (node:internal/modules/cjs/loader:1503:12)
+    at mod.require (file://C:\Users\mhvin\Downloads\levelupgo (1)\levelupgo\node_modules\next\dist\server\require-hook.js:65:28)
+    at require (node:internal/modules/helpers:152:16)
+    at requirePage (file://C:\Users\mhvin\Downloads\levelupgo (1)\levelupgo\node_modules\next\dist\server\require.js:109:84)
+    at <unknown> (file://C:\Users\mhvin\Downloads\levelupgo (1)\levelupgo\node_modules\next\dist\server\load-components.js:72:65)
+    at async loadComponentsImpl (file://C:\Users\mhvin\Downloads\levelupgo (1)\levelupgo\node_modules\next\dist\server\load-components.js:71:33)
+    at async DevServer.findPageComponentsImpl (file://C:\Users\mhvin\Downloads\levelupgo (1)\levelupgo\node_modules\next\dist\server\next-server.js:709:36)
+[   31128ms] [LOG] [HMR] connected @ webpack-internal:///./node_modules/next/dist/client/components/react-dev-overlay/pages/websocket.js:39
+[   31570ms] [ERROR] Failed to load resource: the server responded with a status of 500 (Internal Server Error) @ http://localhost:3001/_next/static/webpack/05634d858da60f6f.webpack.hot-update.json:1
+[   31570ms] [WARNING] [Fast Refresh] performing full reload
+
+Fast Refresh will perform a full reload when you edit a file that's imported by modules outside of the React rendering tree.
+You might have a file which exports a React component but also exports a value that is imported by a non-React component file.
+Consider migrating the non-React component export to a separate file and importing it into both files.
+
+It is also possible the parent component of the component you edited is a class component, which disables Fast Refresh.
+Fast Refresh requires at least one parent function component in your React tree. @ webpack-internal:///./node_modules/next/dist/client/components/react-dev-overlay/pages/hot-reloader-client.js:348
+[   31795ms] [ERROR] Failed to load resource: the server responded with a status of 500 (Internal Server Error) @ http://localhost:3001/learn/operators/logical-operators:1
+[   32566ms] [INFO] %cDownload the React DevTools for a better development experience: https://reactjs.org/link/react-devtools font-weight:bold @ webpack-internal:///./node_modules/react-dom/cjs/react-dom.development.js:29890
+[   32613ms] TypeError: __webpack_require__.C is not a function
+    at <unknown> (file://C:\Users\mhvin\Downloads\levelupgo (1)\levelupgo\.next\server\pages\_document.js:61:21)
+    at Object.<anonymous> (file://C:\Users\mhvin\Downloads\levelupgo (1)\levelupgo\.next\server\pages\_document.js:66:3)
+    at Module._compile (node:internal/modules/cjs/loader:1760:14)
+    at Object..js (node:internal/modules/cjs/loader:1893:10)
+    at Module.load (node:internal/modules/cjs/loader:1480:32)
+    at Module._load (node:internal/modules/cjs/loader:1299:12)
+    at TracingChannel.traceSync (node:diagnostics_channel:328:14)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:244:24)
+    at Module.<anonymous> (node:internal/modules/cjs/loader:1503:12)
+    at mod.require (file://C:\Users\mhvin\Downloads\levelupgo (1)\levelupgo\node_modules\next\dist\server\require-hook.js:65:28)
+    at require (node:internal/modules/helpers:152:16)
+    at requirePage (file://C:\Users\mhvin\Downloads\levelupgo (1)\levelupgo\node_modules\next\dist\server\require.js:109:84)
+    at <unknown> (file://C:\Users\mhvin\Downloads\levelupgo (1)\levelupgo\node_modules\next\dist\server\load-components.js:72:65)
+    at async loadComponentsImpl (file://C:\Users\mhvin\Downloads\levelupgo (1)\levelupgo\node_modules\next\dist\server\load-components.js:71:33)
+    at async DevServer.findPageComponentsImpl (file://C:\Users\mhvin\Downloads\levelupgo (1)\levelupgo\node_modules\next\dist\server\next-server.js:709:36)
+[   32609ms] [LOG] [HMR] connected @ webpack-internal:///./node_modules/next/dist/client/components/react-dev-overlay/pages/websocket.js:39
+[   33790ms] [ERROR] Failed to load resource: the server responded with a status of 500 (Internal Server Error) @ http://localhost:3001/_next/static/webpack/05634d858da60f6f.webpack.hot-update.json:1
+[   33790ms] [WARNING] [Fast Refresh] performing full reload
+
+Fast Refresh will perform a full reload when you edit a file that's imported by modules outside of the React rendering tree.
+You might have a file which exports a React component but also exports a value that is imported by a non-React component file.
+Consider migrating the non-React component export to a separate file and importing it into both files.
+
+It is also possible the parent component of the component you edited is a class component, which disables Fast Refresh.
+Fast Refresh requires at least one parent function component in your React tree. @ webpack-internal:///./node_modules/next/dist/client/components/react-dev-overlay/pages/hot-reloader-client.js:348
+[   34034ms] [ERROR] Failed to load resource: the server responded with a status of 500 (Internal Server Error) @ http://localhost:3001/learn/operators/logical-operators:1
+[   34804ms] [INFO] %cDownload the React DevTools for a better development experience: https://reactjs.org/link/react-devtools font-weight:bold @ webpack-internal:///./node_modules/react-dom/cjs/react-dom.development.js:29890
+[   34827ms] TypeError: __webpack_require__.C is not a function
+    at <unknown> (file://C:\Users\mhvin\Downloads\levelupgo (1)\levelupgo\.next\server\pages\_document.js:61:21)
+    at Object.<anonymous> (file://C:\Users\mhvin\Downloads\levelupgo (1)\levelupgo\.next\server\pages\_document.js:66:3)
+    at Module._compile (node:internal/modules/cjs/loader:1760:14)
+    at Object..js (node:internal/modules/cjs/loader:1893:10)
+    at Module.load (node:internal/modules/cjs/loader:1480:32)
+    at Module._load (node:internal/modules/cjs/loader:1299:12)
+    at TracingChannel.traceSync (node:diagnostics_channel:328:14)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:244:24)
+    at Module.<anonymous> (node:internal/modules/cjs/loader:1503:12)
+    at mod.require (file://C:\Users\mhvin\Downloads\levelupgo (1)\levelupgo\node_modules\next\dist\server\require-hook.js:65:28)
+    at require (node:internal/modules/helpers:152:16)
+    at requirePage (file://C:\Users\mhvin\Downloads\levelupgo (1)\levelupgo\node_modules\next\dist\server\require.js:109:84)
+    at <unknown> (file://C:\Users\mhvin\Downloads\levelupgo (1)\levelupgo\node_modules\next\dist\server\load-components.js:72:65)
+    at async loadComponentsImpl (file://C:\Users\mhvin\Downloads\levelupgo (1)\levelupgo\node_modules\next\dist\server\load-components.js:71:33)
+    at async DevServer.findPageComponentsImpl (file://C:\Users\mhvin\Downloads\levelupgo (1)\levelupgo\node_modules\next\dist\server\next-server.js:709:36)
+[   34828ms] [LOG] [HMR] connected @ webpack-internal:///./node_modules/next/dist/client/components/react-dev-overlay/pages/websocket.js:39
+[   35200ms] [ERROR] Failed to load resource: the server responded with a status of 500 (Internal Server Error) @ http://localhost:3001/_next/static/webpack/05634d858da60f6f.webpack.hot-update.json:1
+[   35200ms] [WARNING] [Fast Refresh] performing full reload
+
+Fast Refresh will perform a full reload when you edit a file that's imported by modules outside of the React rendering tree.
+You might have a file which exports a React component but also exports a value that is imported by a non-React component file.
+Consider migrating the non-React component export to a separate file and importing it into both files.
+
+It is also possible the parent component of the component you edited is a class component, which disables Fast Refresh.
+Fast Refresh requires at least one parent function component in your React tree. @ webpack-internal:///./node_modules/next/dist/client/components/react-dev-overlay/pages/hot-reloader-client.js:348
+[   35431ms] [LOG] [Fast Refresh] rebuilding @ webpack-internal:///./node_modules/next/dist/client/components/react-dev-overlay/pages/hot-reloader-client.js:222
+[   38815ms] [LOG] [Fast Refresh] rebuilding @ webpack-internal:///./node_modules/next/dist/client/components/react-dev-overlay/pages/hot-reloader-client.js:222
+[   39818ms] [LOG] [Fast Refresh] rebuilding @ webpack-internal:///./node_modules/next/dist/client/components/react-dev-overlay/pages/hot-reloader-client.js:222
+[   42699ms] [ERROR] Failed to load resource: the server responded with a status of 500 (Internal Server Error) @ http://localhost:3001/learn/operators/logical-operators:1
+[   43041ms] [INFO] %cDownload the React DevTools for a better development experience: https://reactjs.org/link/react-devtools font-weight:bold @ webpack-internal:///./node_modules/react-dom/cjs/react-dom.development.js:29890
+[   43117ms] TypeError: __webpack_modules__[moduleId] is not a function
+    at __webpack_require__ (file://C:\Users\mhvin\Downloads\levelupgo (1)\levelupgo\.next\server\webpack-runtime.js:33:42)
+    at eval (webpack-internal:///(rsc)/./node_modules/next/dist/server/app-render/entry-base.js:83:38)
+    at (rsc)/./node_modules/next/dist/server/app-render/entry-base.js (file://C:\Users\mhvin\Downloads\levelupgo (1)\levelupgo\.next\server\vendor-chunks\next.js:2699:1)
+    at __webpack_require__ (file://C:\Users\mhvin\Downloads\levelupgo (1)\levelupgo\.next\server\webpack-runtime.js:33:42)
+    at eval (webpack-internal:///(rsc)/./node_modules/next/dist/build/webpack/loaders/next-app-loader.js?name=app%2Flearn%2F%5BmoduleSlug%5D%2F%5BlessonSlug%5D%2Fpage&page=%2Flearn%2F%5BmoduleSlug%5D%2F%5BlessonSlug%5D%2Fpage&appPaths=%2Flearn%2F%5BmoduleSlug%5D%2F%5BlessonSlug%5D%2Fpage&pagePath=private-next-app-dir%2Flearn%2F%5BmoduleSlug%5D%2F%5BlessonSlug%5D%2Fpage.tsx&appDir=C%3A%5CUsers%5Cmhvin%5CDownloads%5Clevelupgo%20(1)%5Clevelupgo%5Csrc%5Capp&pageExtensions=tsx&pageExtensions=ts&pageExtensions=jsx&pageExtensions=js&rootDir=C%3A%5CUsers%5Cmhvin%5CDownloads%5Clevelupgo%20(1)%5Clevelupgo&isDev=true&tsconfigPath=tsconfig.json&basePath=&assetPrefix=&nextConfigOutput=&preferredRegion=&middlewareConfig=e30%3D!:15:96)
+    at (rsc)/./node_modules/next/dist/build/webpack/loaders/next-app-loader.js?name=app%2Flearn%2F%5BmoduleSlug%5D%2F%5BlessonSlug%5D%2Fpage&page=%2Flearn%2F%5BmoduleSlug%5D%2F%5BlessonSlug%5D%2Fpage&appPaths=%2Flearn%2F%5BmoduleSlug%5D%2F%5BlessonSlug%5D%2Fpage&pagePath=private-next-app-dir%2Flearn%2F%5BmoduleSlug%5D%2F%5BlessonSlug%5D%2Fpage.tsx&appDir=C%3A%5CUsers%5Cmhvin%5CDownloads%5Clevelupgo%20(1)%5Clevelupgo%5Csrc%5Capp&pageExtensions=tsx&pageExtensions=ts&pageExtensions=jsx&pageExtensions=js&rootDir=C%3A%5CUsers%5Cmhvin%5CDownloads%5Clevelupgo%20(1)%5Clevelupgo&isDev=true&tsconfigPath=tsconfig.json&basePath=&assetPrefix=&nextConfigOutput=&preferredRegion=&middlewareConfig=e30%3D! (file://C:\Users\mhvin\Downloads\levelupgo (1)\levelupgo\.next\server\app\learn\[moduleSlug]\[lessonSlug]\page.js:132:1)
+    at __webpack_require__ (file://C:\Users\mhvin\Downloads\levelupgo (1)\levelupgo\.next\server\webpack-runtime.js:33:42)
+    at __webpack_exec__ (file://C:\Users\mhvin\Downloads\levelupgo (1)\levelupgo\.next\server\app\learn\[moduleSlug]\[lessonSlug]\page.js:969:39)
+    at <unknown> (file://C:\Users\mhvin\Downloads\levelupgo (1)\levelupgo\.next\server\app\learn\[moduleSlug]\[lessonSlug]\page.js:970:3057)
+    at __webpack_require__.X (file://C:\Users\mhvin\Downloads\levelupgo (1)\levelupgo\.next\server\webpack-runtime.js:163:21)
+[   43121ms] [LOG] [HMR] connected @ webpack-internal:///./node_modules/next/dist/client/components/react-dev-overlay/pages/websocket.js:39
