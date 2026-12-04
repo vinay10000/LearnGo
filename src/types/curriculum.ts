@@ -33,6 +33,7 @@ export interface Module {
   levelId: string;
   description: string;
   plannedLessonCount: number;
+  group?: string;
   lessons: Lesson[];
 }
 

@@ -23,6 +23,7 @@ export function RoadmapDashboard() {
     "level-3": false,
     "level-4": false,
     "level-5": false,
+    "level-6": false,
   });
 
   const toggleLevel = (id: string) => {
@@ -111,7 +112,7 @@ export function RoadmapDashboard() {
 
                   {/* Course / Module Rows */}
                   <div className="mt-4 divide-y divide-[#16324a] overflow-hidden rounded-xl border border-[#16324a] bg-[#091928]">
-                    {modules.map((mod) => {
+                    {modules.map((mod, modIndex) => {
                       const stats = getModuleStats(mod);
                       const isModuleComplete =
                         mod.lessons.length > 0 && stats.done === stats.total;
@@ -123,12 +124,34 @@ export function RoadmapDashboard() {
                           }`
                         : `/learn/${mod.slug}`;
 
+                      const group = mod.group;
+                      const showGroupHeader =
+                        Boolean(group) && modules[modIndex - 1]?.group !== group;
+                      const groupModules = group
+                        ? modules.filter((m) => m.group === group)
+                        : [];
+                      const groupLessons = groupModules.reduce(
+                        (sum, m) => sum + m.lessons.length,
+                        0
+                      );
+
                       return (
-                        <Link
-                          key={mod.id}
-                          href={targetHref}
-                          className="group flex items-start justify-between gap-4 px-4 py-3.5 transition-colors hover:bg-[#0c2033]"
-                        >
+                        <React.Fragment key={mod.id}>
+                          {showGroupHeader && (
+                            <div className="flex items-center justify-between gap-3 bg-[#071726] px-4 py-2">
+                              <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                                {group}
+                              </span>
+                              <span className="font-mono text-[10px] text-slate-500">
+                                {groupModules.length} chapters ·{" "}
+                                {groupLessons} lessons
+                              </span>
+                            </div>
+                          )}
+                          <Link
+                            href={targetHref}
+                            className="group flex items-start justify-between gap-4 px-4 py-3.5 transition-colors hover:bg-[#0c2033]"
+                          >
                           <div className="flex min-w-0 items-start gap-3.5">
                             {/* Completion Status Circle */}
                             <div
@@ -179,6 +202,7 @@ export function RoadmapDashboard() {
                             <ChevronRight className="h-4 w-4 text-slate-500 transition-transform group-hover:translate-x-0.5 group-hover:text-[#00ADD8]" />
                           </div>
                         </Link>
+                        </React.Fragment>
                       );
                     })}
                   </div>

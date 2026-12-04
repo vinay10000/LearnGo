@@ -8,6 +8,7 @@ export interface RoadmapModuleMeta {
   levelId: string;
   description: string;
   plannedLessonCount: number;
+  group?: string;
 }
 
 export const ROADMAP_LEVELS: Level[] = [
@@ -87,6 +88,25 @@ export const ROADMAP_LEVELS: Level[] = [
       "26-devops-and-deployment",
       "27-advanced-go-concepts",
       "28-software-architecture-and-design-patterns",
+      "33-build-a-url-shortener",
+      "34-build-a-task-queue",
+      "35-build-an-in-memory-cache",
+      "36-build-a-log-aggregator",
+      "37-build-a-billing-rest-api",
+    ],
+  },
+  {
+    id: "level-6",
+    numeral: "LEVEL VI",
+    category: "REAL-WORLD GO",
+    title: "Build Something Real",
+    summary:
+      "Organize a codebase that other people can work in, apply the patterns production services actually use, go deep on the language corners that cause bugs, and finish by building a concurrent web crawler from a design you own.",
+    moduleIds: [
+      "29-packages-and-organization",
+      "30-real-world-patterns",
+      "31-go-language-deep-dives",
+      "32-capstone-web-crawler",
     ],
   },
 ];
@@ -371,6 +391,101 @@ export const ALL_MODULE_META: RoadmapModuleMeta[] = [
     description:
       "SOLID, Clean & Hexagonal Architecture, DDD, Repository/Service/Factory/Strategy/Functional Options patterns, CQRS, and Event Sourcing.",
     plannedLessonCount: 18,
+  },
+  {
+    id: "29-packages-and-organization",
+    number: "6.1",
+    title: "Packages & Organization",
+    slug: "packages-and-organization",
+    levelId: "level-6",
+    description:
+      "Learn to organize Go code into packages, understand exported vs unexported identifiers, work with the standard library, manage dependencies with Go modules, and structure larger projects.",
+    plannedLessonCount: 7,
+  },
+  {
+    id: "30-real-world-patterns",
+    number: "6.2",
+    title: "Real-World Patterns",
+    slug: "real-world-patterns",
+    levelId: "level-6",
+    description:
+      "Apply your Go knowledge to real-world patterns. Learn file I/O, JSON handling, HTTP clients and servers, and testing strategies used in production applications.",
+    plannedLessonCount: 12,
+  },
+  {
+    id: "31-go-language-deep-dives",
+    number: "6.3",
+    title: "Go Language Deep Dives",
+    slug: "go-language-deep-dives",
+    levelId: "level-6",
+    description:
+      "Deep dive into advanced Go fundamentals. Master variadic functions, named return values, panic/recover patterns, and debugging techniques.",
+    plannedLessonCount: 7,
+  },
+  {
+    id: "32-capstone-web-crawler",
+    number: "6.4",
+    title: "Capstone: Web Crawler",
+    slug: "capstone-web-crawler",
+    levelId: "level-6",
+    description:
+      "Build a concurrent web crawler from scratch. Apply everything you've learned: goroutines, channels, mutexes, structs, interfaces, and error handling to crawl a live tech gadget shop.",
+    plannedLessonCount: 7,
+  },
+  {
+    id: "33-build-a-url-shortener",
+    number: "5.5",
+    title: "Build a URL Shortener",
+    slug: "build-a-url-shortener",
+    levelId: "level-5",
+    group: "REAL-WORLD PROJECTS",
+    description:
+      "Build a complete URL shortening service from scratch. Learn API design, data storage, and production patterns.",
+    plannedLessonCount: 10,
+  },
+  {
+    id: "34-build-a-task-queue",
+    number: "5.6",
+    title: "Build a Task Queue",
+    slug: "build-a-task-queue",
+    levelId: "level-5",
+    group: "REAL-WORLD PROJECTS",
+    description:
+      "Build a background job processing system. Learn concurrent programming, worker pools, and reliable task execution.",
+    plannedLessonCount: 10,
+  },
+  {
+    id: "35-build-an-in-memory-cache",
+    number: "5.7",
+    title: "Build an In-Memory Cache",
+    slug: "build-an-in-memory-cache",
+    levelId: "level-5",
+    group: "REAL-WORLD PROJECTS",
+    description:
+      "Build a Redis-like in-memory cache with TTL, LRU eviction, persistence, and a command protocol.",
+    plannedLessonCount: 8,
+  },
+  {
+    id: "36-build-a-log-aggregator",
+    number: "5.8",
+    title: "Build a Log Aggregator",
+    slug: "build-a-log-aggregator",
+    levelId: "level-5",
+    group: "REAL-WORLD PROJECTS",
+    description:
+      "Build a log aggregation and search tool with parsing, indexing, real-time tail, and a REST API.",
+    plannedLessonCount: 8,
+  },
+  {
+    id: "37-build-a-billing-rest-api",
+    number: "5.9",
+    title: "Build a Billing REST API from Scratch",
+    slug: "build-a-billing-rest-api",
+    levelId: "level-5",
+    group: "REAL-WORLD PROJECTS",
+    description:
+      "Build the Go API behind usage-based billing, starting from an empty folder. Covers project structure, structured logging, Postgres and migrations, middleware, request validation and standard error responses, handlers, services and repositories, transactions and retries, and API keys.",
+    plannedLessonCount: 27,
   },
 ];
 

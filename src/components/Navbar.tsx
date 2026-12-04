@@ -230,7 +230,7 @@ export function Navbar({ currentModule, currentLesson }: NavbarProps) {
                     (43 interactive lessons) are live with runnable Go code and tests.
                   </div>
                   <div className="rounded-lg border border-[#16324a] bg-[#071726] p-2.5 text-slate-400">
-                    All 5 Roadmap levels & 28 modules mapped.
+                    All 6 Roadmap levels & 37 modules mapped.
                   </div>
                 </div>
               </div>

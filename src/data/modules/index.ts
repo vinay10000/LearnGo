@@ -28,6 +28,10 @@ import { MODULE_25_LESSONS } from "./25-go-performance-optimization";
 import { MODULE_26_LESSONS } from "./26-devops-and-deployment";
 import { MODULE_27_LESSONS } from "./27-advanced-go-concepts";
 import { MODULE_28_LESSONS } from "./28-software-architecture-and-design-patterns";
+import { MODULE_29_LESSONS } from "./29-packages-and-organization";
+import { MODULE_30_LESSONS } from "./30-real-world-patterns";
+import { MODULE_31_LESSONS } from "./31-go-language-deep-dives";
+import { MODULE_32_LESSONS } from "./32-capstone-web-crawler";
 
 const LESSONS_BY_MODULE: Record<string, Lesson[]> = {
   "01-go-fundamentals": MODULE_01_LESSONS,
@@ -58,6 +62,10 @@ const LESSONS_BY_MODULE: Record<string, Lesson[]> = {
   "26-devops-and-deployment": MODULE_26_LESSONS,
   "27-advanced-go-concepts": MODULE_27_LESSONS,
   "28-software-architecture-and-design-patterns": MODULE_28_LESSONS,
+  "29-packages-and-organization": MODULE_29_LESSONS,
+  "30-real-world-patterns": MODULE_30_LESSONS,
+  "31-go-language-deep-dives": MODULE_31_LESSONS,
+  "32-capstone-web-crawler": MODULE_32_LESSONS,
 };
 
 export const MODULES: Module[] = ALL_MODULE_META.map((meta) => ({
