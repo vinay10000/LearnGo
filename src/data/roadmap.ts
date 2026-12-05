@@ -74,6 +74,7 @@ export const ROADMAP_LEVELS: Level[] = [
       "22-grpc-development",
       "23-caching-and-messaging",
       "24-security",
+      "40-introduction-to-microservices",
     ],
   },
   {
@@ -93,6 +94,10 @@ export const ROADMAP_LEVELS: Level[] = [
       "35-build-an-in-memory-cache",
       "36-build-a-log-aggregator",
       "37-build-a-billing-rest-api",
+      "42-take-your-billing-api-to-production",
+      "38-docker-for-go-developers",
+      "39-cloud-patterns-for-go",
+      "41-kubernetes-for-go-developers",
     ],
   },
   {
@@ -486,6 +491,60 @@ export const ALL_MODULE_META: RoadmapModuleMeta[] = [
     description:
       "Build the Go API behind usage-based billing, starting from an empty folder. Covers project structure, structured logging, Postgres and migrations, middleware, request validation and standard error responses, handlers, services and repositories, transactions and retries, and API keys.",
     plannedLessonCount: 27,
+  },
+  {
+    id: "40-introduction-to-microservices",
+    number: "4.7",
+    title: "Introduction to Microservices",
+    slug: "introduction-to-microservices",
+    levelId: "level-4",
+    description:
+      "Learn microservice architecture patterns. Understand service communication, resilience patterns, and when to use microservices vs monoliths.",
+    plannedLessonCount: 10,
+  },
+  {
+    id: "42-take-your-billing-api-to-production",
+    number: "5.10",
+    title: "Take Your Billing API to Production",
+    slug: "take-your-billing-api-to-production",
+    levelId: "level-5",
+    group: "REAL-WORLD PROJECTS",
+    description:
+      "Turn recorded usage into invoices, then run the API on a real Linux server. Covers batch ingest, idempotency keys, keyset pagination, caching, plans and subscriptions, rate limits and quotas, a background invoice job, signed webhooks through an outbox, request logging and health.",
+    plannedLessonCount: 16,
+  },
+  {
+    id: "38-docker-for-go-developers",
+    number: "5.11",
+    title: "Docker for Go Developers",
+    slug: "docker-for-go-developers",
+    levelId: "level-5",
+    group: "MICROSERVICES & CLOUD",
+    description:
+      "Learn to containerize Go applications. Master real Docker commands, from building images to production deployment.",
+    plannedLessonCount: 16,
+  },
+  {
+    id: "39-cloud-patterns-for-go",
+    number: "5.12",
+    title: "Cloud Patterns for Go",
+    slug: "cloud-patterns-for-go",
+    levelId: "level-5",
+    group: "MICROSERVICES & CLOUD",
+    description:
+      "Build cloud-native Go applications. Learn 12-factor app principles, graceful shutdown, health endpoints, and production patterns.",
+    plannedLessonCount: 13,
+  },
+  {
+    id: "41-kubernetes-for-go-developers",
+    number: "5.13",
+    title: "Kubernetes for Go Developers",
+    slug: "kubernetes-for-go-developers",
+    levelId: "level-5",
+    group: "MICROSERVICES & CLOUD",
+    description:
+      "Build pods, deployments, schedulers, and admission validators in Go. Understand how Kubernetes works by implementing its core pieces yourself.",
+    plannedLessonCount: 23,
   },
 ];
 

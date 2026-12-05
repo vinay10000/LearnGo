@@ -32,6 +32,16 @@ import { MODULE_29_LESSONS } from "./29-packages-and-organization";
 import { MODULE_30_LESSONS } from "./30-real-world-patterns";
 import { MODULE_31_LESSONS } from "./31-go-language-deep-dives";
 import { MODULE_32_LESSONS } from "./32-capstone-web-crawler";
+import { MODULE_33_LESSONS } from "./33-build-a-url-shortener";
+import { MODULE_34_LESSONS } from "./34-build-a-task-queue";
+import { MODULE_35_LESSONS } from "./35-build-an-in-memory-cache";
+import { MODULE_36_LESSONS } from "./36-build-a-log-aggregator";
+import { MODULE_37_LESSONS } from "./37-build-a-billing-rest-api";
+import { MODULE_38_LESSONS } from "./38-docker-for-go-developers";
+import { MODULE_39_LESSONS } from "./39-cloud-patterns-for-go";
+import { MODULE_40_LESSONS } from "./40-introduction-to-microservices";
+import { MODULE_41_LESSONS } from "./41-kubernetes-for-go-developers";
+import { MODULE_42_LESSONS } from "./42-take-your-billing-api-to-production";
 
 const LESSONS_BY_MODULE: Record<string, Lesson[]> = {
   "01-go-fundamentals": MODULE_01_LESSONS,
@@ -66,6 +76,16 @@ const LESSONS_BY_MODULE: Record<string, Lesson[]> = {
   "30-real-world-patterns": MODULE_30_LESSONS,
   "31-go-language-deep-dives": MODULE_31_LESSONS,
   "32-capstone-web-crawler": MODULE_32_LESSONS,
+  "33-build-a-url-shortener": MODULE_33_LESSONS,
+  "34-build-a-task-queue": MODULE_34_LESSONS,
+  "35-build-an-in-memory-cache": MODULE_35_LESSONS,
+  "36-build-a-log-aggregator": MODULE_36_LESSONS,
+  "37-build-a-billing-rest-api": MODULE_37_LESSONS,
+  "38-docker-for-go-developers": MODULE_38_LESSONS,
+  "39-cloud-patterns-for-go": MODULE_39_LESSONS,
+  "40-introduction-to-microservices": MODULE_40_LESSONS,
+  "41-kubernetes-for-go-developers": MODULE_41_LESSONS,
+  "42-take-your-billing-api-to-production": MODULE_42_LESSONS,
 };
 
 export const MODULES: Module[] = ALL_MODULE_META.map((meta) => ({
