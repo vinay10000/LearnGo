@@ -8,9 +8,9 @@ export const MODULE_14_LESSONS: Lesson[] = [
     slug: "stack-and-heap",
     explanationMarkdown: `# Stack and Heap
 
-Every time your Go service handles a request, it creates variables: structs, slices, numbers, and strings. Where Go puts those variables decides whether your program cleans them up for free or pays the garbage collector to track them later.
+Stack and heap are two areas of memory. Go puts values in one area or the other. The stack costs almost nothing to use. The heap costs more, because the garbage collector must track heap values.
 
-Go splits memory into two regions for your values:
+A goroutine is a Go function that runs on its own. A channel is a way to send a value from one goroutine to another.
 
 | Region | Who cleans it up | Cost to allocate | Typical lifetime |
 | :--- | :--- | :--- | :--- |
@@ -24,31 +24,37 @@ func add(a, b int) int {
 }
 \`\`\`
 
-## Why stack memory is practically free
+## What the stack is
 
-Each goroutine starts with its own tiny 2 KB contiguous stack. As functions call other functions, Go pushes frames onto that stack by moving a single pointer. When a function returns, Go moves the pointer back. There is no scanning, no tracking, and no garbage collector work.
+Each goroutine starts with its own small stack. The starting size is 2 KB. The stack holds frames in one flat block. A frame holds the local values of one function call.
 
-If a goroutine needs more space, Go allocates a larger stack, copies the frames over, and keeps running. You never have to tune stack sizes by hand like you might in C or Java.
+When a function calls another function, Go pushes a frame. Go moves one pointer to do this. When the function returns, Go moves the pointer back. Go does no scanning. Go does no tracking. The garbage collector does no work for stack values.
 
-## When values move to the heap
+If a goroutine needs more space, Go makes a larger stack. Go copies the frames to the new stack. The goroutine keeps running. You do not tune stack sizes by hand. You do not do this in C or Java either. Go does it for you.
 
-A value cannot stay on the stack if anything outside the function still needs it after the function returns. Returning a pointer to a local variable, sending a value over a channel, or storing it in a global map forces Go to place that value on the heap.
+## When a value moves to the heap
 
-Heap memory is shared across goroutines and stays alive as long as at least one pointer reaches it. Because the runtime cannot free heap memory on a simple function return, the garbage collector must scan and reclaim it later.
+A value must move to the heap if something still needs it after the function returns. These actions force a value to the heap:
 
-> **Why it matters:** Allocating a few bytes on the stack costs a CPU instruction. Allocating millions of small objects on the heap every second keeps the garbage collector busy and drives up tail latency.
+- Return a pointer to a local variable.
+- Send a value over a channel.
+- Store a value in a global map.
 
-## Knowing the size of what you allocate
+Heap memory is shared by all goroutines. A heap value stays alive as long as at least one pointer can reach it. Go cannot free heap memory when a function returns. The garbage collector must scan the heap and free the memory later.
 
-In Go, \`unsafe.Sizeof\` reports how many bytes a value takes in memory, not including any data behind a pointer or slice header. On a 64-bit machine, an \`int\` is 8 bytes, and a pointer is also 8 bytes.
+> **Why it matters:** One stack allocation costs about one CPU instruction. Millions of small heap allocations each second keep the garbage collector busy. They also increase tail latency. Tail latency is the time the slowest requests take.
+
+## How to check the size of a value
+
+\`unsafe.Sizeof\` tells you how many bytes a value takes in memory. It does not count data behind a pointer. It does not count data behind a slice header. On a 64-bit machine, an \`int\` is 8 bytes. A pointer is also 8 bytes.
 
 \`\`\`go
 var n int = 42
 fmt.Println(unsafe.Sizeof(n)) // 8 on 64-bit systems
 \`\`\`
 
-Keep values on the stack whenever you can, and save heap allocations for data that truly needs to outlive the function call.`,
-    exercise: `You are auditing a hot loop in a telemetry worker and want to confirm the in-memory size of a basic \`int\` on your runtime.
+Keep values on the stack when you can. Use the heap only for data that must live after the function returns.`,
+    exercise: `Write code that prints the size in bytes of an \`int\`.
 
 1. Import \`fmt\` and \`unsafe\`.
 2. Declare an integer variable \`x := 42\`.
@@ -59,12 +65,12 @@ Expected output:
 int bytes: 8
 \`\`\``,
     hints: [
-      "The `unsafe` standard library package exposes `Sizeof` to inspect a type's byte size.",
-      "Pass your `int` variable directly to `unsafe.Sizeof(x)` inside `fmt.Println`.",
-      "Use `fmt.Println(\"int bytes:\", unsafe.Sizeof(x))` to print `int bytes: 8` on 64-bit platforms.",
+      "Use the `unsafe` package. It has the `Sizeof` function.",
+      "Pass `x` to `unsafe.Sizeof(x)` inside `fmt.Println`.",
+      "Write this line: `fmt.Println(\"int bytes:\", unsafe.Sizeof(x))`. On 64-bit platforms it prints `int bytes: 8`.",
     ],
     keyTakeaway:
-      "Stack values vanish for free when a function returns, while heap values stay until the garbage collector reclaims them.",
+      "Stack values are freed for free when a function returns. Heap values stay until the garbage collector frees them.",
     starterCode: `package main
 
 import (
@@ -98,9 +104,11 @@ func main() {
     slug: "escape-analysis",
     explanationMarkdown: `# Escape Analysis
 
-In C, returning a pointer to a local variable is a bug because the stack frame disappears on return. In Go, that code is completely safe because the compiler moves the variable to the heap for you. That compile-time decision is called escape analysis.
+Escape analysis is the decision the Go compiler makes at compile time. The compiler decides if a value stays on the stack or moves to the heap. Compile time means the time when you build the code, before it runs.
 
-You can ask the Go compiler to print every escape decision it makes:
+In C, returning a pointer to a local variable is a bug. The stack frame goes away when the function returns, so the pointer points to dead memory. In Go, that code is safe. The compiler moves the variable to the heap if needed.
+
+You can ask the compiler to print its escape decisions. Run this command:
 
 \`\`\`bash
 go build -gcflags="-m" .
@@ -114,7 +122,7 @@ go build -gcflags="-m" .
 
 ## How the compiler decides
 
-The compiler traces every pointer and reference in your function. If it can prove a value never outlives the function call, it keeps that value on the stack. If the value might be reached after the function returns, the compiler allocates it on the heap instead.
+The compiler checks every pointer and reference in your function. If the compiler can prove a value is never used after the function returns, it keeps the value on the stack. If the value might be used after the function returns, the compiler puts the value on the heap.
 
 \`\`\`go
 type Pair struct{ A, B int }
@@ -125,23 +133,23 @@ func sumStack(a, b int) int {
 }
 \`\`\`
 
-Here, \`p\` never leaves \`sumStack\`. Only an \`int\` copy of the sum is returned, so \`p\` stays on the stack.
+In this code, \`p\` never leaves \`sumStack\`. The function returns only an \`int\` copy of the sum. So \`p\` stays on the stack.
 
-## Why small changes trigger an escape
+## What makes a value escape to the heap
 
-Even a tiny change can flip a stack variable to the heap. Returning \`&p\` forces \`p\` to escape. Passing \`p\` to an interface like \`any\` or \`fmt.Println(p)\` often forces an escape too, because the compiler may not know what the interface receiver will store.
+A small change can move a value from the stack to the heap. Return \`&p\` and \`p\` must escape. Pass \`p\` to an interface, like \`any\` or \`fmt.Println(p)\`, and \`p\` often escapes too. An interface is a value that can hold many types. The compiler may not know what the interface will store.
 
-> **Gotcha:** Calling \`fmt.Println(x)\` in a benchmark can cause \`x\` to escape to the heap, skewing your allocation numbers. Keep debug prints out of hot paths you are measuring.
+> **Gotcha:** \`fmt.Println(x)\` in a benchmark can make \`x\` escape to the heap. This changes your allocation numbers. Do not put debug prints in hot code that you are measuring.
 
-## Inspecting escapes before optimizing
+## How to check escapes
 
-Guessing which variables escape wastes time because the compiler's rules evolve across Go releases. Instead of rewriting code by intuition, run \`go build -gcflags="-m" .\` on the package that matters and read the output. You can pass \`-m -m\` for even more detail on why a variable escaped.
+Do not guess which variables escape. The compiler rules change across Go releases. Run \`go build -gcflags="-m" .\` on the package that matters. Read the output. Pass \`-m -m\` to get more detail on why a variable escaped.
 
-Check the compiler's escape report before you refactor a hot function, and keep values local when you want zero heap pressure.`,
-    exercise: `You are tuning a metrics aggregator that adds pairs of counters millions of times per minute and want to keep the \`Pair\` struct on the stack.
+Check the escape report before you change a hot function. Keep values local when you want no heap allocations.`,
+    exercise: `Write a function that adds two \`int\` values with a local \`Pair\` struct, so the struct stays on the stack.
 
 1. Define \`type Pair struct{ A, B int }\`.
-2. Write \`sumStack(a, b int) int\` that builds a local \`Pair\` and returns \`p.A + p.B\` by value instead of returning a pointer.
+2. Write \`sumStack(a, b int) int\`. Build a local \`Pair\`. Return \`p.A + p.B\` by value. Do not return a pointer.
 3. Call \`sumStack(10, 20)\` in \`main\` and print \`sum=30\`.
 
 \`\`\`
@@ -149,12 +157,12 @@ Expected output:
 sum=30
 \`\`\``,
     hints: [
-      "Returning a plain `int` instead of `*Pair` lets the compiler keep the struct on the stack.",
-      "Construct `p := Pair{A: a, B: b}` inside `sumStack` and return `p.A + p.B`.",
-      "In `main`, call `fmt.Printf(\"sum=%d\\n\", sumStack(10, 20))`.",
+      "Return a plain `int`, not `*Pair`. The compiler keeps the struct on the stack.",
+      "Write `p := Pair{A: a, B: b}` inside `sumStack`. Return `p.A + p.B`.",
+      "In `main`, write: `fmt.Printf(\"sum=%d\\n\", sumStack(10, 20))`.",
     ],
     keyTakeaway:
-      "Run `go build -gcflags=\"-m\"` to see which variables escape to the heap instead of guessing.",
+      "Run `go build -gcflags=\"-m\"` to see which variables move to the heap. Do not guess.",
     starterCode: `package main
 
 import "fmt"
@@ -194,9 +202,11 @@ func main() {
     slug: "garbage-collection",
     explanationMarkdown: `# Garbage Collection
 
-Long-running services allocate and discard memory constantly. If unused heap objects stayed around, your server would run out of RAM and crash. Go's garbage collector (GC) finds unreachable objects and frees their memory automatically while your program keeps running.
+Garbage collection is the automatic freeing of heap memory that your program no longer uses. The garbage collector is often called the GC. A GC cycle is one full round of finding and freeing unused heap objects.
 
-You can inspect how many GC cycles have run and how much memory is live using \`runtime.MemStats\`:
+Programs allocate heap memory and discard it all the time. If unused heap objects stayed in memory, the program would run out of RAM and crash. The GC finds objects that no pointer can reach. It frees their memory while your program keeps running.
+
+Use \`runtime.MemStats\` to see how many GC cycles have run. Use it to see how much memory is in use:
 
 \`\`\`go
 var m runtime.MemStats
@@ -208,33 +218,35 @@ fmt.Println("NumGC:", m.NumGC)
 | :--- | :--- |
 | \`m.NumGC\` | Total completed GC cycles |
 | \`m.HeapAlloc\` | Bytes currently allocated on the heap |
-| \`m.PauseTotalNs\` | Cumulative stop-the-world pause time in nanoseconds |
+| \`m.PauseTotalNs\` | Total stop-the-world pause time in nanoseconds |
 
-## How tri-color mark and sweep works
+## What tri-color mark and sweep is
 
-Go uses a concurrent, non-generational, tri-color mark-and-sweep collector. You can picture every heap object as having one of three colors during a cycle:
+Go uses a concurrent, non-generational, tri-color mark-and-sweep collector. Concurrent means the GC work runs at the same time as your code. Non-generational means the GC treats all objects the same way. It does not split objects by age.
 
-- **White:** Not visited yet. Any object still white at the end is garbage and gets swept.
-- **Grey:** Reachable, but its own pointers have not been scanned yet.
-- **Black:** Reachable, and all of its pointers have been scanned.
+During a cycle, each heap object has one of three colors:
 
-The collector starts from roots like global variables and goroutine stacks, marks them grey, and walks the object graph until no grey objects remain.
+- **White:** Not visited yet. Any object still white at the end is garbage. The GC frees it.
+- **Grey:** Reachable, but the GC has not scanned its pointers yet.
+- **Black:** Reachable, and the GC has scanned all of its pointers.
 
-## Why Go favors low pause times
+A root is a starting point the GC trusts, like a global variable or a goroutine stack. The GC marks roots grey. It then follows pointers from object to object. It stops when no grey objects remain.
 
-Traditional collectors often stop the entire application for tens of milliseconds while they clean up. Go's collector is built for network services where a 50 ms freeze breaks latency SLAs. Most marking work runs concurrently alongside your goroutines, keeping stop-the-world pauses typically under half a millisecond.
+## Why Go keeps pauses short
 
-> **Why it matters:** Even with tiny pauses, the GC still uses CPU cores to scan live objects. Fewer heap allocations mean less CPU spent collecting and more CPU left for your actual workload.
+Many collectors stop the whole program for tens of milliseconds while they clean up. Go is built for network services. A 50 ms freeze breaks latency SLAs. An SLA is a promise about response time. Most marking work runs at the same time as your goroutines. Stop-the-world pauses are usually under half a millisecond. Stop-the-world means all goroutines pause.
 
-## Reading GC stats safely
+> **Why it matters:** Tiny pauses still cost CPU time. The GC uses CPU cores to scan live objects. Fewer heap allocations mean less CPU for GC work. More CPU stays free for your own work.
 
-Calling \`runtime.ReadMemStats\` briefly pauses the world to gather a consistent snapshot across all goroutines. That is fine in a health check or a periodic metrics reporter every few seconds, but never call it inside a tight request handler.
+## How to read GC stats safely
 
-Watch \`NumGC\` and \`HeapAlloc\` in your metrics to spot rising GC pressure before it turns into a latency spike.`,
-    exercise: `You are building a lightweight health endpoint that reports how many garbage collection cycles have completed since startup.
+\`runtime.ReadMemStats\` pauses all goroutines briefly. This gives a consistent snapshot across all goroutines. You can call it in a health check. You can call it in a metrics reporter that runs every few seconds. Do not call it inside a tight request handler.
+
+Watch \`NumGC\` and \`HeapAlloc\` in your metrics. Rising values warn you about GC pressure before latency spikes.`,
+    exercise: `Write code that prints how many garbage collection cycles have run.
 
 1. Import \`fmt\` and \`runtime\`.
-2. Declare \`var m runtime.MemStats\` and populate it with \`runtime.ReadMemStats(&m)\`.
+2. Declare \`var m runtime.MemStats\`. Fill it with \`runtime.ReadMemStats(&m)\`.
 3. Print \`NumGC:\` followed by \`m.NumGC\`.
 
 \`\`\`
@@ -242,12 +254,12 @@ Expected output:
 NumGC: 0
 \`\`\``,
     hints: [
-      "The `runtime` package provides `MemStats` and `ReadMemStats` to inspect GC counters.",
-      "Pass a pointer to your `runtime.MemStats` struct: `runtime.ReadMemStats(&m)`.",
-      "Print the counter with `fmt.Println(\"NumGC:\", m.NumGC)`.",
+      "Use the `runtime` package. It has `MemStats` and `ReadMemStats`.",
+      "Pass a pointer to the struct: `runtime.ReadMemStats(&m)`.",
+      "Print the count with this line: `fmt.Println(\"NumGC:\", m.NumGC)`.",
     ],
     keyTakeaway:
-      "Go's tri-color mark-and-sweep GC keeps stop-the-world pauses under a millisecond by running most work concurrently.",
+      "Go's tri-color mark-and-sweep GC runs most work at the same time as your code. Stop-the-world pauses stay under one millisecond.",
     starterCode: `package main
 
 import (
@@ -283,9 +295,9 @@ func main() {
     slug: "go-garbage-collector",
     explanationMarkdown: `# Go Garbage Collector
 
-Running the garbage collector at the same time as your application creates a tricky race. What if a goroutine writes a new pointer into an already-scanned black object while the collector is still marking? Without protection, the collector could miss the new reference and free live memory.
+The Go garbage collector runs at the same time as your code in most phases. This creates a risk. A goroutine may write a new pointer into an object the GC has already scanned. The GC may miss the new pointer. It may then free memory that your code still uses. Go prevents this with a write barrier.
 
-Go solves this with a write barrier and a short, structured cycle:
+A write barrier is a check on each pointer write. During marking, each write tells the GC about the new pointer. The GC then marks the target object grey.
 
 | Phase | Goroutines paused? | What happens |
 | :--- | :--- | :--- |
@@ -298,25 +310,28 @@ Go solves this with a write barrier and a short, structured cycle:
 runtime.GC() // blocks until a full GC cycle completes
 \`\`\`
 
-## How the write barrier protects live data
+## What the write barrier does
 
-During concurrent marking, the write barrier intercepts pointer writes in your goroutines. When you update a pointer field, the write barrier marks the target object grey so the collector will not overlook it. That extra check adds a small CPU cost only while a GC cycle is active.
+The write barrier watches pointer writes in your goroutines during concurrent marking. When you update a pointer field, the write barrier marks the target object grey. The GC will not miss the new pointer. This check adds a small CPU cost. The cost applies only while a GC cycle is active.
 
-Because of the write barrier, Go only needs two tiny stop-the-world pauses: one to turn the barrier on and scan stacks, and one to turn it off.
+With the write barrier, Go needs only two tiny stop-the-world pauses. One pause turns the barrier on and scans the stacks. One pause turns the barrier off.
 
-> **Gotcha:** Calling \`runtime.GC()\` in production code forces an immediate, synchronous collection and blocks the calling goroutine until it finishes. Doing this on every request will destroy your throughput.
+> **Gotcha:** \`runtime.GC()\` in production code forces a collection at once. It blocks the calling goroutine until the collection ends. Do not call it on every request. It destroys throughput.
 
-## When manual GC actually makes sense
+## When to call runtime.GC() yourself
 
-You almost never want to call \`runtime.GC()\` in a live service. The runtime pacer already schedules collections based on heap growth and CPU budgets.
+Do not call \`runtime.GC()\` in a live service. The runtime pacer schedules collections for you. The pacer uses heap growth and CPU budgets to decide when to collect.
 
-Manual calls belong in two places: tests that verify memory cleanup or finalizers, and benchmarks where you want a clean heap before measuring a specific operation.
+Call \`runtime.GC()\` manually in two cases only:
 
-Let the runtime schedule garbage collection on its own, and reserve \`runtime.GC()\` for tests and controlled benchmarks.`,
-    exercise: `You are writing a diagnostic test to confirm that a manual GC cycle runs and increments \`NumGC\`.
+1. In tests that check memory cleanup or finalizers.
+2. In benchmarks when you want a clean heap before you measure one operation.
 
-1. Call \`runtime.GC()\` to force a full garbage collection cycle.
-2. Read the updated runtime stats into \`var m runtime.MemStats\` using \`runtime.ReadMemStats(&m)\`.
+Let the runtime schedule garbage collection. Use \`runtime.GC()\` only in tests and controlled benchmarks.`,
+    exercise: `Write code that runs a garbage collection cycle and prints whether the cycle count went up.
+
+1. Call \`runtime.GC()\` to run a full garbage collection cycle.
+2. Read the updated stats into \`var m runtime.MemStats\` with \`runtime.ReadMemStats(&m)\`.
 3. Print \`gc_ran=true\` when \`m.NumGC >= 1\`.
 
 \`\`\`
@@ -324,12 +339,12 @@ Expected output:
 gc_ran=true
 \`\`\``,
     hints: [
-      "`runtime.GC()` runs a garbage collection cycle synchronously before returning.",
-      "Call `runtime.ReadMemStats(&m)` after `runtime.GC()` to read the new `NumGC` count.",
-      "Use `fmt.Printf(\"gc_ran=%v\\n\", m.NumGC >= 1)` to output `gc_ran=true`.",
+      "`runtime.GC()` runs a full garbage collection cycle before it returns.",
+      "Call `runtime.GC()` first. Then call `runtime.ReadMemStats(&m)` to read the new `NumGC` count.",
+      "Write this line: `fmt.Printf(\"gc_ran=%v\\n\", m.NumGC >= 1)`.",
     ],
     keyTakeaway:
-      "The write barrier lets Go mark objects concurrently with your code; leave GC scheduling to the runtime outside of tests.",
+      "The write barrier lets Go mark objects at the same time as your code runs. Let the runtime schedule GC work outside tests.",
     starterCode: `package main
 
 import (
@@ -367,9 +382,9 @@ func main() {
     slug: "memory-allocation-gc",
     explanationMarkdown: `# Memory Allocation
 
-If every goroutine had to lock a global mutex to allocate 64 bytes on the heap, multi-core Go servers would crawl. Go's memory allocator, inspired by TCMalloc, avoids that bottleneck by giving each logical processor its own local cache of memory blocks.
+Memory allocation is how Go gives heap memory to your values. Each logical processor has its own local cache of memory blocks. This avoids one global lock for every allocation. A logical processor is one P. The Go runtime uses P to run goroutines. A mutex is a lock that lets only one goroutine use a resource at a time.
 
-Here is how Go organizes heap allocations by size:
+Go's memory allocator comes from TCMalloc. It gives each P its own cache. A goroutine can allocate from its own P cache. It does not wait for other cores.
 
 | Object size | Allocator path | Lock needed? |
 | :--- | :--- | :--- |
@@ -386,40 +401,42 @@ runtime.ReadMemStats(&m2)
 fmt.Printf("grew=%v\\n", m2.TotalAlloc >= m1.TotalAlloc)
 \`\`\`
 
-## How size classes prevent fragmentation
+## What size classes are
 
-Instead of carving arbitrary byte ranges out of the heap, Go groups small objects into roughly 67 fixed size classes (such as 16, 32, 48, 64, and up to 32,768 bytes). A 20-byte struct goes into a 24-byte or 32-byte slot. That tiny bit of rounding wastes a few bytes, but it lets the allocator reuse freed slots immediately without expensive defragmentation.
+Go groups small objects into about 67 fixed size classes. Size classes are fixed slot sizes, like 16, 32, 48, and 64 bytes, up to 32,768 bytes. A 20-byte struct goes into a 24-byte or 32-byte slot. This wastes a few bytes. In return, the allocator can reuse a freed slot at once. It needs no costly defragmentation. Defragmentation means joining many small free areas into one large free area.
 
-Each logical processor (\`P\`) holds an \`mcache\` with one active span per size class. When your goroutine allocates a small struct, it grabs a slot from its own \`P\` without waiting on any other CPU core.
+Each P holds an \`mcache\`. An \`mcache\` is the per-P cache. It holds one active span per size class. A span is a group of slots of one size. When a goroutine allocates a small struct, it takes a slot from its own P. It waits for no other core.
 
-## What TotalAlloc actually measures
+## What TotalAlloc measures
 
-\`runtime.MemStats\` tracks \`TotalAlloc\`, which is the cumulative number of bytes allocated on the heap since the process started. Unlike \`HeapAlloc\`, \`TotalAlloc\` never goes down when the garbage collector frees memory.
+\`TotalAlloc\` is the total number of bytes allocated on the heap since the process started. The count only goes up. \`HeapAlloc\` is different. \`HeapAlloc\` is the bytes in use now. It goes down when the garbage collector frees memory.
 
-> **Why it matters:** Watching \`TotalAlloc\` grow over time tells you your allocation rate. High allocation rates mean the GC has to run more often, even if live heap size stays small.
+> **Why it matters:** Watch \`TotalAlloc\` grow over time. The growth rate is your allocation rate. A high allocation rate means the GC runs more often. The live heap size may still stay small.
 
-## Why large objects bypass the cache
+## Why large objects skip the cache
 
-Allocating a slice larger than 32 KB skips \`mcache\` and goes straight to \`mheap\`. That requires acquiring a lock and finding contiguous pages. Reusing large buffers instead of allocating them per request keeps both lock contention and GC work low.
+A slice larger than 32 KB skips \`mcache\`. It goes straight to \`mheap\`. The \`mheap\` is the main heap. This path needs a lock. It also needs contiguous pages. Contiguous pages are memory pages next to each other.
 
-Keep small allocations lock-free, and reuse buffers over 32 KB so you do not hit the global heap lock on hot paths.`,
-    exercise: `You are verifying how \`runtime.MemStats.TotalAlloc\` responds when a worker allocates a 4 KB byte buffer.
+Reuse large buffers. Do not allocate a large buffer for every request. Reuse keeps lock contention low. Lock contention means goroutines waiting for the same lock. Reuse also keeps GC work low.
 
-1. Declare \`var m1, m2 runtime.MemStats\` and call \`runtime.ReadMemStats(&m1)\`.
-2. Allocate \`buf := make([]byte, 4096)\` and touch \`_ = buf[0]\` so the compiler keeps the allocation.
-3. Read stats again into \`m2\` and print \`grew=true\` when \`m2.TotalAlloc >= m1.TotalAlloc\`.
+Small allocations need no lock. Reuse buffers over 32 KB. This avoids the global heap lock in hot code.`,
+    exercise: `Write code that checks whether \`TotalAlloc\` grows after you allocate a 4 KB buffer.
+
+1. Declare \`var m1, m2 runtime.MemStats\`. Call \`runtime.ReadMemStats(&m1)\`.
+2. Allocate \`buf := make([]byte, 4096)\`. Write \`_ = buf[0]\` so the compiler keeps the allocation.
+3. Read the stats again into \`m2\`. Print \`grew=true\` when \`m2.TotalAlloc >= m1.TotalAlloc\`.
 
 \`\`\`
 Expected output:
 grew=true
 \`\`\``,
     hints: [
-      "`TotalAlloc` in `runtime.MemStats` records cumulative heap bytes allocated since startup.",
-      "Call `runtime.ReadMemStats(&m1)` before allocating `buf := make([]byte, 4096)` and `runtime.ReadMemStats(&m2)` after.",
-      "Print the result with `fmt.Printf(\"grew=%v\\n\", m2.TotalAlloc >= m1.TotalAlloc)`.",
+      "Use `TotalAlloc` from `runtime.MemStats`. It counts all heap bytes allocated since startup.",
+      "Call `runtime.ReadMemStats(&m1)` before you allocate `buf := make([]byte, 4096)`. Call `runtime.ReadMemStats(&m2)` after.",
+      "Print the result with this line: `fmt.Printf(\"grew=%v\\n\", m2.TotalAlloc >= m1.TotalAlloc)`.",
     ],
     keyTakeaway:
-      "Go keeps small heap allocations lock-free using per-processor `mcache` size classes; reuse buffers above 32 KB.",
+      "Small heap allocations use per-processor `mcache` size classes and need no lock. Reuse buffers over 32 KB.",
     starterCode: `package main
 
 import (
@@ -461,7 +478,7 @@ func main() {
     slug: "memory-leaks",
     explanationMarkdown: `# Memory Leaks
 
-Having a garbage collector does not make your program immune to memory leaks. The GC only frees memory that is unreachable. If your code accidentally keeps a hidden reference to data you no longer care about, that memory stays pinned in RAM until the process crashes with an out-of-memory error.
+A memory leak is memory that stays in use after your program no longer needs it. A garbage collector does not prevent all leaks. The GC frees only memory that no pointer can reach. If your code still holds a reference to data you do not need, the GC keeps that memory. The process can run out of memory and crash.
 
 Three patterns cause most memory leaks in Go services:
 
@@ -479,21 +496,23 @@ s = s[:len(s)-1]
 
 ## Why shrinking a slice is not enough
 
-When you pop an element with \`s = s[:len(s)-1]\`, Go only reduces the slice's length field. The underlying array still holds the pointer at the old last index. As long as \`s\` is alive, the GC sees that pointer in the backing array and refuses to collect the object it points to.
+\`s = s[:len(s)-1]\` removes one element from the end of a slice. This is called popping. Go only reduces the length field. The backing array still holds the pointer at the old last index. The GC sees that pointer while \`s\` is alive. It keeps the object the pointer points to.
 
-Setting \`s[len(s)-1] = nil\` breaks that hidden reference. The same rule applies when you take a small sub-slice of a 10 MB file buffer: copy the few bytes you need into a fresh slice so the 10 MB array can be freed.
+Set \`s[len(s)-1] = nil\` before you pop. This removes the pointer. The GC can then free the object.
 
-## Maps and forgotten goroutines
+The same rule applies to a sub-slice. A sub-slice is a slice that shares a backing array with a larger slice. If you take a few bytes from a 10 MB file buffer, the small slice keeps the whole 10 MB array alive. Copy the bytes you need into a new slice. The GC can then free the 10 MB array.
 
-Maps in Go grow their bucket arrays as you add keys, but calling \`delete(m, key)\` never shrinks the bucket array back down. If a cache map spikes to a million entries once and then drops to ten, those empty buckets stay allocated. For long-lived caches that shrink, periodically rebuild the map.
+## Maps and blocked goroutines
 
-> **Gotcha:** A goroutine blocked forever on an unbuffered channel send or receive leaks its entire stack and every variable it references. Always give background goroutines a \`ctx.Done()\` exit path.
+A map stores keys in bucket arrays. The bucket arrays grow as you add keys. \`delete(m, key)\` removes a key. It does not shrink the bucket arrays. If a cache map grows to one million entries and then drops to ten entries, the empty buckets stay allocated. For a long-lived cache that shrinks, rebuild the map from time to time.
 
-Zero out pointer slots when shrinking slices, copy small sub-slices out of large buffers, and ensure every goroutine can exit.`,
-    exercise: `You are maintaining an in-memory job queue backed by a slice of pointers and want to avoid pinning completed jobs in the backing array.
+> **Gotcha:** A goroutine blocked forever on an unbuffered channel send or receive leaks its whole stack. It also leaks every variable it references. Always give background goroutines a \`ctx.Done()\` exit path. \`ctx.Done()\` is a channel that closes when the context ends.
+
+Set popped pointer slots to \`nil\` when you shrink a slice. Copy small sub-slices out of large buffers. Make sure every goroutine can exit.`,
+    exercise: `Write code that removes the last element from a slice of pointers without keeping the pointer in the backing array.
 
 1. Create \`s := []*int{new(int), new(int)}\`.
-2. Zero out the last element with \`s[len(s)-1] = nil\` before shrinking the slice to \`s[:len(s)-1]\`.
+2. Set the last element to \`nil\` with \`s[len(s)-1] = nil\`. Then shrink the slice to \`s[:len(s)-1]\`.
 3. Print \`len:\` followed by \`len(s)\`.
 
 \`\`\`
@@ -501,12 +520,12 @@ Expected output:
 len: 1
 \`\`\``,
     hints: [
-      "Reslicing `s[:len(s)-1]` leaves the old pointer in the backing array unless you clear it first.",
-      "Assign `s[len(s)-1] = nil` before you reassign `s = s[:len(s)-1]`.",
-      "Print the new length with `fmt.Println(\"len:\", len(s))`.",
+      "Shrinking with `s[:len(s)-1]` leaves the old pointer in the backing array. Clear it first.",
+      "Write `s[len(s)-1] = nil` before you write `s = s[:len(s)-1]`.",
+      "Print the new length with this line: `fmt.Println(\"len:\", len(s))`.",
     ],
     keyTakeaway:
-      "The GC cannot free memory you still reference: nil out popped pointer slice elements and give every goroutine an exit path.",
+      "The GC cannot free memory you still reference. Set popped pointer elements to `nil`, and give every goroutine an exit path.",
     starterCode: `package main
 
 import "fmt"
@@ -538,9 +557,7 @@ func main() {
     slug: "pointer-escape",
     explanationMarkdown: `# Pointer Escape
 
-Many developers reach for pointers by default because they assume copying a struct is slow. In Go, that habit often backfires. Returning or passing a pointer can force a value onto the heap, turning a free stack operation into a heap allocation that the garbage collector must track.
-
-Here are the most common triggers that force a pointer or value to escape:
+Pointer escape is when a value moves to the heap because a pointer to it escapes. Escape means the value lives longer than the function that created it. Many developers use pointers by default. They assume copying a struct is slow. In Go, this habit often hurts. Return a pointer and Go may move the value to the heap. A free stack operation becomes a heap allocation. The garbage collector must track that allocation.
 
 | Trigger | Example | Result |
 | :--- | :--- | :--- |
@@ -554,23 +571,23 @@ func makeVal() int  { v := 7; return v }  // stays on stack
 func makePtr() *int { v := 7; return &v } // v escapes to heap
 \`\`\`
 
-## Why returning a value can be faster than a pointer
+## Why a value return can be faster than a pointer return
 
-When \`makeVal\` returns \`v\`, Go copies 8 bytes in a CPU register or on the stack. Nothing touches the heap, and nothing needs garbage collection. When \`makePtr\` returns \`&v\`, \`v\` outlives \`makePtr\`, so Go allocates \`v\` on the heap and returns an 8-byte pointer.
+When \`makeVal\` returns \`v\`, Go copies 8 bytes in a CPU register or on the stack. Nothing uses the heap. Nothing needs garbage collection. When \`makePtr\` returns \`&v\`, \`v\` lives longer than \`makePtr\`. Go puts \`v\` on the heap. It returns an 8-byte pointer.
 
-In both cases, 8 bytes are returned, but \`makePtr\` creates heap garbage. For small structs (a few words wide), returning by value is almost always faster than returning a pointer.
+Both functions return 8 bytes. But \`makePtr\` creates heap garbage. Garbage here means unused heap memory the GC must free later. For small structs, a few words wide, return by value. It is almost always faster than return by pointer.
 
-## When pointers are the right choice
+## When to use a pointer
 
-You still need pointers when a method must mutate the receiver, when a struct is large enough that copying it hurts, or when you need \`nil\` to represent a missing value.
+Use a pointer when a method must change the receiver. Use a pointer when a struct is so large that copying it costs too much time. Use a pointer when you need \`nil\` for a missing value.
 
-> **Rule of thumb:** Do not use pointers for performance unless a benchmark proves copying is slower. Sharing by value keeps data on the stack and avoids GC overhead.
+> **Rule of thumb:** Do not use a pointer for speed unless a benchmark proves copying is slower. Return by value to keep data on the stack. This avoids GC overhead.
 
-Default to returning small structs by value, and reach for pointers only when you need shared mutation, optional \`nil\`, or a proven speedup.`,
-    exercise: `You are comparing two helper functions to see how returning a value behaves identically at runtime to returning a pointer, without the heap escape.
+Return small structs by value by default. Use pointers only for shared mutation, for optional \`nil\`, or for a proven speedup.`,
+    exercise: `Write two functions. One returns a value. One returns a pointer to the same value. Print both results.
 
-1. Define \`makeVal() int\` returning \`v := 7\` by value.
-2. Define \`makePtr() *int\` returning \`&v\` where \`v := 7\`.
+1. Define \`makeVal() int\`. Set \`v := 7\`. Return \`v\` by value.
+2. Define \`makePtr() *int\`. Set \`v := 7\`. Return \`&v\`.
 3. In \`main\`, print \`makeVal()\` and \`*makePtr()\` on one line.
 
 \`\`\`
@@ -578,12 +595,12 @@ Expected output:
 7 7
 \`\`\``,
     hints: [
-      "Returning `&v` forces `v` to escape to the heap, while returning `v` keeps it on the stack.",
-      "Dereference the pointer returned by `makePtr()` with `*makePtr()` when printing.",
-      "Call `fmt.Println(makeVal(), *makePtr())` in `main` to print `7 7`.",
+      "Return `&v` to force `v` to the heap. Return `v` to keep `v` on the stack.",
+      "`makePtr()` returns a pointer. Use `*makePtr()` to get the value it points to.",
+      "Write this line in `main`: `fmt.Println(makeVal(), *makePtr())`.",
     ],
     keyTakeaway:
-      "Returning small structs by value avoids heap escapes and is often faster than returning pointers.",
+      "Return small structs by value to avoid heap escapes. Return by value is often faster than return by pointer.",
     starterCode: `package main
 
 import "fmt"
@@ -615,7 +632,7 @@ func main() {
     slug: "memory-profiling",
     explanationMarkdown: `# Memory Profiling
 
-Guessing where your Go service spends memory almost always leads you to optimize the wrong function. Go ships with \`pprof\` built into the standard library so you can measure live heap objects and total allocations in production or in benchmarks.
+Memory profiling is measuring where your program uses heap memory. Do not guess where the memory goes. Guesses often lead you to optimize the wrong function. Go includes \`pprof\` in the standard library. You can measure live heap objects and total allocations in production or in benchmarks.
 
 You have three main ways to inspect heap memory:
 
@@ -631,26 +648,26 @@ runtime.ReadMemStats(&m)
 fmt.Printf("HeapObjects>0: %v\\n", m.HeapObjects > 0)
 \`\`\`
 
-## Inuse space vs alloc space
+## What inuse space and alloc space are
 
-When you open a heap profile with \`go tool pprof\`, it shows two different views of memory:
+When you open a heap profile with \`go tool pprof\`, you see two views of memory:
 
-- **inuse_space / inuse_objects:** What is alive on the heap right now. Use this to hunt down memory leaks and high baseline RAM usage.
-- **alloc_space / alloc_objects:** Every byte or object allocated since startup, even if it was already freed. Use this to cut GC CPU usage and allocation churn.
+- **inuse_space / inuse_objects:** Memory and objects alive on the heap right now. Use this view to find memory leaks and high baseline RAM use.
+- **alloc_space / alloc_objects:** Every byte and object allocated since startup, even if the GC already freed it. Use this view to cut GC CPU use and allocation churn. Churn means many allocations and frees over time.
 
-A function that allocates and frees 100 MB per second might show almost nothing in \`inuse_space\`, yet dominate \`alloc_space\` and keep the GC running nonstop.
+A function that allocates and frees 100 MB per second may show almost nothing in \`inuse_space\`. It can still dominate \`alloc_space\`. It keeps the GC running all the time.
 
-> **Why it matters:** Optimizing \`inuse_space\` fixes out-of-memory crashes. Optimizing \`alloc_space\` cuts CPU usage and tail latency.
+> **Why it matters:** Fix \`inuse_space\` to fix out-of-memory crashes. Fix \`alloc_space\` to cut CPU use and tail latency.
 
-## Capturing profiles safely in production
+## How to capture profiles safely
 
-Importing \`_ "net/http/pprof"\` registers profiling handlers on \`http.DefaultServeMux\`. Never expose those endpoints on a public internet port, because they reveal internal symbols and can pause the process briefly while sampling. Bind them to \`localhost\` or an internal admin port instead.
+Importing \`_ "net/http/pprof"\` registers profiling handlers on \`http.DefaultServeMux\`. A handler is a function that serves an HTTP request. Do not expose these endpoints on a public internet port. They reveal internal function names. They can also pause the process briefly while sampling. Bind them to \`localhost\` or to an internal admin port.
 
-Always capture a heap profile or run \`-benchmem\` first, and only optimize the functions that appear at the top of the report.`,
-    exercise: `You are adding a basic startup check to confirm that \`runtime.MemStats\` reports live heap objects in your process.
+Capture a heap profile first. Or run \`-benchmem\` first. Optimize only the functions at the top of the report.`,
+    exercise: `Write code that prints whether your process has any live heap objects.
 
 1. Import \`fmt\` and \`runtime\`.
-2. Declare \`var m runtime.MemStats\` and populate it with \`runtime.ReadMemStats(&m)\`.
+2. Declare \`var m runtime.MemStats\`. Fill it with \`runtime.ReadMemStats(&m)\`.
 3. Print \`HeapObjects>0: true\` by checking \`m.HeapObjects > 0\`.
 
 \`\`\`
@@ -658,12 +675,12 @@ Expected output:
 HeapObjects>0: true
 \`\`\``,
     hints: [
-      "`runtime.MemStats` exposes `HeapObjects`, the count of currently allocated heap objects.",
-      "Call `runtime.ReadMemStats(&m)` before reading `m.HeapObjects`.",
-      "Use `fmt.Printf(\"HeapObjects>0: %v\\n\", m.HeapObjects > 0)`.",
+      "Use `HeapObjects` from `runtime.MemStats`. It counts heap objects in use now.",
+      "Call `runtime.ReadMemStats(&m)` before you read `m.HeapObjects`.",
+      "Write this line: `fmt.Printf(\"HeapObjects>0: %v\\n\", m.HeapObjects > 0)`.",
     ],
     keyTakeaway:
-      "Profile with `pprof` or `-benchmem` before optimizing, and check both `inuse_space` (leaks) and `alloc_space` (GC churn).",
+      "Measure with `pprof` or `-benchmem` before you optimize. Check `inuse_space` for leaks and `alloc_space` for GC churn.",
     starterCode: `package main
 
 import (
@@ -699,9 +716,9 @@ func main() {
     slug: "object-allocation",
     explanationMarkdown: `# Object Allocation
 
-An HTTP handler or JSON parser that allocates a fresh temporary buffer on every request creates steady work for the garbage collector. At 50,000 requests per second, even small temporary buffers add up to gigabytes of allocation churn per minute.
+Object allocation is creating a new object in memory each time you need one. An HTTP handler makes an HTTP request run. A JSON parser turns JSON text into Go values. If a handler or parser allocates a fresh temporary buffer for every request, the garbage collector gets steady work. At 50,000 requests per second, even small buffers add up to gigabytes of allocation churn per minute. Churn means many allocations and frees over time.
 
-\`sync.Pool\` lets you recycle temporary objects across requests without building your own thread-safe free list:
+\`sync.Pool\` lets you reuse temporary objects across requests. You do not need to build your own thread-safe free list. A free list is a list of unused objects kept for reuse.
 
 \`\`\`go
 pool := sync.Pool{
@@ -720,36 +737,36 @@ pool.Put(buf)
 | \`pool.Put(x)\` | Returns an item to the pool for future reuse |
 | \`buf.Reset()\` | Clears old contents before reusing the buffer |
 
-## How sync.Pool stays fast under contention
+## How sync.Pool stays fast
 
-A \`sync.Pool\` keeps per-processor local slots, so goroutines on different CPU cores rarely contend for locks. When a goroutine calls \`Get\`, it checks its own local slot first. Only if that slot is empty does it look elsewhere or call \`New\`.
+A \`sync.Pool\` keeps local slots per processor. A slot holds one pooled object. Goroutines on different CPU cores rarely fight for the same lock. When a goroutine calls \`Get\`, it checks its own local slot first. Only if that slot is empty does it look elsewhere. Or it calls \`New\` to make a new object.
 
-## Two rules you must follow with sync.Pool
+## Two rules for sync.Pool
 
-First, **always reset an object before or right after getting it**. Pooled buffers still hold whatever bytes the previous caller wrote. Skipping \`buf.Reset()\` leaks data between requests.
+Rule one: **always reset an object before or right after you get it**. A pooled buffer still holds the bytes the last caller wrote. If you skip \`buf.Reset()\`, data leaks from one request to the next.
 
-Second, **do not put huge buffers back into the pool**. If one request grows a buffer to 32 MB and you put it back, that 32 MB buffer can stay pinned in memory across requests. Standard library packages like \`fmt\` skip pooling buffers larger than 64 KB.
+Rule two: **do not put huge buffers back into the pool**. If one request grows a buffer to 32 MB and you put it back, that 32 MB buffer can stay in memory across requests. Standard library packages like \`fmt\` do not pool buffers larger than 64 KB.
 
-> **Gotcha:** The garbage collector can clear a \`sync.Pool\` at any GC cycle. Never use \`sync.Pool\` as a permanent cache or for database connections that need explicit closing.
+> **Gotcha:** The garbage collector can clear a \`sync.Pool\` at any GC cycle. Do not use \`sync.Pool\` as a permanent cache. Do not use it for database connections that need explicit closing.
 
-Use \`sync.Pool\` for short-lived, uniform temporary buffers on hot paths, and always call \`Reset()\` before reuse.`,
-    exercise: `You are optimizing a log formatter that builds short lines per request and want to reuse \`*bytes.Buffer\` instances with \`sync.Pool\`.
+Use \`sync.Pool\` for short-lived temporary buffers of the same size in hot code. Always call \`Reset()\` before reuse.`,
+    exercise: `Write code that reuses a \`*bytes.Buffer\` from a \`sync.Pool\`, writes a short line, and prints it.
 
 1. Create \`pool := sync.Pool{New: func() any { return new(bytes.Buffer) }}\`.
-2. Get a buffer with \`buf := pool.Get().(*bytes.Buffer)\`, call \`buf.Reset()\`, and write \`"pooled-ok"\`.
-3. Print \`buf.String()\` and return the buffer to the pool with \`pool.Put(buf)\`.
+2. Get a buffer with \`buf := pool.Get().(*bytes.Buffer)\`. Call \`buf.Reset()\`. Write \`"pooled-ok"\`.
+3. Print \`buf.String()\`. Return the buffer to the pool with \`pool.Put(buf)\`.
 
 \`\`\`
 Expected output:
 pooled-ok
 \`\`\``,
     hints: [
-      "`sync.Pool` takes a `New` function that returns `any` when the pool has no idle items.",
-      "Type-assert `pool.Get().(*bytes.Buffer)` and call `buf.Reset()` before writing.",
-      "Write `buf.WriteString(\"pooled-ok\")`, print `buf.String()`, and finish with `pool.Put(buf)`.",
+      "Set the `New` field of `sync.Pool`. `New` returns `any` and runs when the pool has no idle items.",
+      "Convert the result of `pool.Get()` to `*bytes.Buffer`. Call `buf.Reset()` before you write.",
+      "Write `buf.WriteString(\"pooled-ok\")`. Print `buf.String()`. End with `pool.Put(buf)`.",
     ],
     keyTakeaway:
-      "`sync.Pool` cuts GC churn by recycling temporary buffers across requests, as long as you reset them and expect the GC to clear the pool.",
+      "`sync.Pool` reuses temporary buffers across requests and cuts GC churn. Reset each buffer, and expect the GC to clear the pool.",
     starterCode: `package main
 
 import (
@@ -793,10 +810,18 @@ func main() {
     slug: "gogc",
     explanationMarkdown: `# GOGC
 
-\`GOGC\` (default \`100\`) controls the trade-off between CPU and memory: \`GOGC=100\` triggers a GC cycle whenever live heap doubles (+100% growth). Setting \`GOGC=200\` halves GC frequency at the cost of 2x heap growth.`,
-    exercise: `Use \`debug.SetGCPercent(100)\` to read the previous \`GOGC\` setting and print it.`,
-    hints: ["Import `\"runtime/debug\"`.", "Call `prev := debug.SetGCPercent(100)`.", "Print `prev`."],
-    keyTakeaway: "Higher `GOGC` trades extra RAM for lower CPU overhead; lower `GOGC` runs GC more often to save memory.",
+\`GOGC\` is a setting that controls when the garbage collector runs. The default value is \`100\`. With \`GOGC=100\`, the GC runs a cycle when the live heap doubles. Live heap means heap memory your program still uses. Doubling is +100% growth. With \`GOGC=200\`, the GC runs half as often. The heap can grow to 2x before the GC runs. You use more RAM and less CPU.
+
+## How to change GOGC
+
+Call \`debug.SetGCPercent\` with a new value. The function returns the previous value.`,
+    exercise: `Write code that reads the previous \`GOGC\` value and prints it.
+
+1. Import \`fmt\` and \`"runtime/debug"\`.
+2. Call \`prev := debug.SetGCPercent(100)\`.
+3. Print \`GOGC:\` followed by \`prev\`.`,
+    hints: ["Import `\"runtime/debug\"` and `\"fmt\"`.", "Call `prev := debug.SetGCPercent(100)`. The function returns the previous setting.", "Print the result with this line: `fmt.Println(\"GOGC:\", prev)`."],
+    keyTakeaway: "A higher `GOGC` uses more RAM and less CPU. A lower `GOGC` uses less RAM and runs the GC more often.",
     starterCode: `package main
 
 import (
@@ -830,10 +855,20 @@ func main() {
     slug: "gomemlimit",
     explanationMarkdown: `# GOMEMLIMIT
 
-Introduced in Go 1.19, \`GOMEMLIMIT\` (or \`debug.SetMemoryLimit\`) sets a **soft memory ceiling** (e.g. 80% of a Kubernetes container's RAM limit) so Go prevents OOM kills while keeping \`GOGC\` relaxed during normal traffic.`,
-    exercise: `Set a soft memory limit of 64 MiB with \`debug.SetMemoryLimit(64 << 20)\` and print \`limit_mb=64\`.`,
-    hints: ["Import `\"runtime/debug\"`.", "Call `debug.SetMemoryLimit(64 << 20)`.", "Print `limit_mb=64`."],
-    keyTakeaway: "Pair `GOMEMLIMIT` with container memory limits in Kubernetes to prevent OOM kills without over-tuning `GOGC`.",
+\`GOMEMLIMIT\` sets a soft memory limit for your program. Go added it in Go 1.19. A soft limit means Go tries to stay under the limit. It does not kill the program at the limit. An OOM kill means the operating system kills your program because it used too much RAM.
+
+Set \`GOMEMLIMIT\` to about 80% of your Kubernetes container RAM limit, for example. Kubernetes runs and limits containers. With this limit, Go prevents OOM kills. You can keep \`GOGC\` relaxed during normal traffic. Relaxed means a higher \`GOGC\` value, so the GC runs less often.
+
+## How to set the limit in code
+
+Call \`debug.SetMemoryLimit\` with the limit in bytes. For 64 MiB, write \`64 << 20\`. One MiB is 1,048,576 bytes, which is 1 shifted left by 20 bits.`,
+    exercise: `Write code that sets a soft memory limit of 64 MiB and prints \`limit_mb=64\`.
+
+1. Import \`fmt\` and \`"runtime/debug"\`.
+2. Call \`debug.SetMemoryLimit(64 << 20)\`.
+3. Print \`limit_mb=64\`.`,
+    hints: ["Import `\"runtime/debug\"` and `\"fmt\"`.", "Call `debug.SetMemoryLimit(64 << 20)` to set a 64 MiB limit.", "Print the result with this line: `fmt.Println(\"limit_mb=64\")`."],
+    keyTakeaway: "Set `GOMEMLIMIT` below your container RAM limit to prevent OOM kills. You do not need to tune `GOGC` as much.",
     starterCode: `package main
 
 import (
@@ -867,13 +902,19 @@ func main() {
     slug: "reducing-allocations",
     explanationMarkdown: `# Reducing allocations
 
-Top 3 ways to cut allocations in Go:
-1. Pre-size slices/maps with \`make(..., 0, n)\`
-2. Use \`strings.Builder\` instead of \`+\` in loops
-3. Use \`strconv.AppendInt\` onto a stack \`[]byte\` buffer instead of \`fmt.Sprintf\``,
-    exercise: `Format \`"id-42"\` into a pre-allocated \`buf := make([]byte, 0, 16)\` using \`strconv.AppendInt\`.`,
-    hints: ["Import `\"strconv\"`.", "Append `\"id-\"...` then `strconv.AppendInt(buf, 42, 10)`.", "Print `string(buf)`."],
-    keyTakeaway: "Pre-sizing slices and using `strconv.Append*` eliminates intermediate heap allocations.",
+Reducing allocations means creating fewer heap values. Fewer heap values mean less work for the garbage collector. Use these three ways:
+
+1. Pre-size slices and maps with \`make(..., 0, n)\`. The value \`n\` is the capacity you set at the start. The slice or map does not need to grow later.
+2. Use \`strings.Builder\` instead of \`+\` in loops. \`strings.Builder\` builds one string without many intermediate strings.
+3. Use \`strconv.AppendInt\` on a stack \`[]byte\` buffer instead of \`fmt.Sprintf\`. \`fmt.Sprintf\` often allocates a new string. \`AppendInt\` writes into the buffer you give it.`,
+    exercise: `Write code that builds \`"id-42"\` in a pre-allocated buffer.
+
+1. Import \`fmt\` and \`"strconv"\`.
+2. Create \`buf := make([]byte, 0, 16)\`.
+3. Append \`"id-"\` to \`buf\`. Then append the number 42 with \`strconv.AppendInt\`.
+4. Print \`string(buf)\`.`,
+    hints: ["Import `\"strconv\"` and `\"fmt\"`.", "Write `buf = append(buf, \"id-\"...)`. Then write `buf = strconv.AppendInt(buf, 42, 10)`.", "Print the result with this line: `fmt.Println(string(buf))`."],
+    keyTakeaway: "Pre-size slices and maps. Use `strconv.Append*` to avoid intermediate heap allocations.",
     starterCode: `package main
 
 import (
@@ -911,10 +952,16 @@ func main() {
     slug: "memory-optimization",
     explanationMarkdown: `# Memory optimization
 
-**Struct field alignment**: Ordering struct fields from largest alignment (8 bytes: \`int64\`, \`string\`, pointers) to smallest (1 byte: \`bool\`, \`uint8\`) eliminates padding waste!`,
-    exercise: `Compare \`unsafe.Sizeof\` of an unaligned struct \`{bool, int64, bool}\` (24 bytes) vs an aligned struct \`{int64, bool, bool}\` (16 bytes).`,
-    hints: ["Define both `Bad` and `Good` structs.", "Print `unsafe.Sizeof(Bad{})` and `unsafe.Sizeof(Good{})`.", "Observe `24 16`."],
-    keyTakeaway: "Ordering struct fields from largest to smallest alignment shrinks memory footprint for free.",
+Memory optimization means using less memory for the same data. Struct field alignment is one way to save memory. Alignment is the byte boundary a value must start on. For example, an \`int64\` must start on an 8-byte boundary.
+
+Go may add padding to meet alignment rules. Padding is unused bytes between fields. Order struct fields from largest alignment to smallest alignment. Large alignment is 8 bytes: \`int64\`, \`string\`, and pointers. Small alignment is 1 byte: \`bool\` and \`uint8\`. This order removes padding waste.`,
+    exercise: `Write code that compares the size of two structs.
+
+1. Define \`Bad\` with fields \`{bool, int64, bool}\`. Its size is 24 bytes.
+2. Define \`Good\` with fields \`{int64, bool, bool}\`. Its size is 16 bytes.
+3. Print \`unsafe.Sizeof(Bad{})\` and \`unsafe.Sizeof(Good{})\`.`,
+    hints: ["Define `Bad` with its `bool` fields around the `int64` field. Define `Good` with the `int64` field first.", "Print `unsafe.Sizeof(Bad{})` and `unsafe.Sizeof(Good{})` on one line.", "Write this line: `fmt.Println(unsafe.Sizeof(Bad{}), unsafe.Sizeof(Good{}))`. It prints `24 16`."],
+    keyTakeaway: "Order struct fields from largest alignment to smallest alignment. This removes padding and uses less memory.",
     starterCode: `package main
 
 import (

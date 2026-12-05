@@ -8,9 +8,9 @@ export const MODULE_02_LESSONS: Lesson[] = [
     slug: "arithmetic-operators",
     explanationMarkdown: `# Arithmetic Operators
 
-Almost every program does some math. Counting retries, averaging a latency, working out a percentage, splitting a bill. Go keeps arithmetic simple, but it is strict about types, and that strictness catches people on their first day.
+Arithmetic operators do math with numbers. Programs use them to count retries, average a latency, work out a percentage, and split a bill. Go is strict about types for arithmetic.
 
-Go has five arithmetic operators for numbers, plus \`+\` for joining strings:
+Go has five arithmetic operators for numbers. Go also uses \`+\` to join strings:
 
 | Operator | Name | Example | Result |
 | :--- | :--- | :--- | :--- |
@@ -30,47 +30,50 @@ fmt.Println(a / b) // 3
 fmt.Println(a % b) // 2
 \`\`\`
 
-## Division depends on the type
+## How division works
 
-If both sides are integers, Go does integer division. It throws away everything after the decimal point. It does not round, and it does not quietly turn into 3.4.
+If both sides are integers, Go does integer division. Go throws away everything after the decimal point. Go does not round. Go does not turn the result into 3.4.
 
 \`\`\`go
 fmt.Println(17 / 5)     // 3
 fmt.Println(17.0 / 5.0) // 3.4
 \`\`\`
 
-The result type follows the operands. So when you need the fractional part, convert first:
+The result type is the type of the operands. The fractional part is the part after the decimal point. If you need the fractional part, convert the values first:
 
 \`\`\`go
 a, b := 17, 5
 fmt.Printf("%.2f\\n", float64(a)/float64(b)) // 3.40
 \`\`\`
 
-> **Why it matters:** averages are the classic trap. \`total / count\` on two ints silently gives you a whole number, so an average of 4.7 becomes 4 and nobody notices until the dashboard is wrong.
+> **Why it matters:** \`total / count\` with two \`int\` values gives a whole number. An average of 4.7 becomes 4. You may not notice the error until the dashboard is wrong.
 
-## What % is actually for
+## What \`%\` is
 
-\`%\` gives you what is left over after division. It only works on integers, and it is the standard way to test for even/odd, wrap an index, or spread work across N workers.
+\`%\` gives the remainder. The remainder is what is left after division. \`%\` works only on integers. Use \`%\` to test for even or odd, to wrap an index, and to spread work across N workers. An index is a position number in a list.
 
 \`\`\`go
 fmt.Println(10 % 3) // 1
 fmt.Println(10 % 2) // 0 -> even
 \`\`\`
 
-## Three things that will bite you
+## Common mistakes
 
-- **Dividing an integer by zero panics at runtime.** With variables, the program crashes. With two constants, it does not even compile.
-- **\`%\` does not work on floats.** Use \`math.Mod(10.5, 3)\` instead.
-- **Overflow wraps silently.** An \`int8\` holding 127 plus 1 becomes -128. Go does not warn you.
+- **Dividing an integer by zero panics at runtime.** A panic stops the program with an error. With variables, the program crashes. With two constants, the code does not compile.
+- **\`%\` does not work on floats.** A float is a number with a decimal point. Use \`math.Mod(10.5, 3)\` instead.
+- **Overflow wraps silently.** Overflow means the value is too large for the type. An \`int8\` holding 127 plus 1 becomes -128. Go does not warn you.
 
-## Strings use + too
+## How to use \`+\` with strings
 
 \`\`\`go
 fmt.Println("level" + "up" + "go") // levelupgo
 \`\`\`
 
-That is concatenation, not addition. Using \`-\` on strings is a compile error.`,
-    exercise: `Compute \`+\`, \`-\`, \`*\`, \`/\`, and \`%\` on \`a = 17\` and \`b = 5\`, then compute the same division in floating point.
+Go calls joining strings concatenation. Concatenation means putting strings end to end. Concatenation is not addition. Using \`-\` on strings is a compile error.`,
+    exercise: `Write code that does these steps:
+
+1. Compute \`+\`, \`-\`, \`*\`, \`/\`, and \`%\` on \`a = 17\` and \`b = 5\`.
+2. Compute the same division in floating point.
 
 Print two lines:
 
@@ -83,14 +86,14 @@ sum=22 diff=12 prod=85 quot=3 rem=2
 floatDiv=3.40
 \`\`\`
 
-Careful: \`quot\` is \`17 / 5\`, which is \`3\`.`,
+\`quot\` is \`17 / 5\`. The result is \`3\`.`,
     hints: [
-      "Integer `/` truncates toward zero, so `17 / 5` is `3`, not `3.4`.",
-      "Cast both operands before dividing: `float64(a) / float64(b)`.",
-      "Use `fmt.Printf` so you can format the float with `%.2f`.",
+      "Use integer division for `quot`. `17 / 5` is `3`.",
+      "Convert both values to `float64` before dividing: `float64(a) / float64(b)`.",
+      "Use `fmt.Printf(\"floatDiv=%.2f\\n\", float64(a)/float64(b))`.",
     ],
     keyTakeaway:
-      "Dividing two integers in Go always yields an integer. Convert to `float64` first when you need the fractional part.",
+      "Dividing two integers gives a whole number, and you convert to `float64` first if you need the part after the decimal point.",
     starterCode: `package main
 
 import "fmt"
@@ -137,7 +140,7 @@ func main() {
     slug: "relational-operators",
     explanationMarkdown: `# Relational Operators
 
-Comparisons turn values into yes/no answers. Is this request fast enough? Is the user old enough? Do these two strings match? In Go every comparison produces a \`bool\`, and that \`bool\` is exactly what an \`if\` expects.
+Relational operators compare two values. They give a yes or no answer. In Go every comparison produces a \`bool\`. A \`bool\` is a value that is \`true\` or \`false\`. An \`if\` statement uses a \`bool\` to choose what to do.
 
 | Operator | Meaning | Works on |
 | :--- | :--- | :--- |
@@ -157,9 +160,9 @@ fmt.Println(latencyMs == slaMs) // false
 fmt.Println("go" < "rust")      // true
 \`\`\`
 
-## Both sides must be the same type
+## What must match for a comparison
 
-Go will not compare an \`int\` with a \`float64\`. This does not compile:
+Both sides must be the same type. Go will not compare an \`int\` with a \`float64\`. This code does not compile:
 
 \`\`\`go
 latencyMs < 50.0 // error: mismatched types int and float64
@@ -171,14 +174,14 @@ Convert one side so the types match:
 fmt.Println(float64(latencyMs) < 50.0) // true
 \`\`\`
 
-That rule feels annoying for about a week, then it saves you from a whole family of silent bugs.
+This rule helps you find mistakes early. Go stops the code at compile time instead of giving a wrong answer later.
 
-## What you can and cannot compare
+## What you can compare
 
-- **Numbers, strings, bools** compare with every operator in the table.
-- **Pointers** compare with \`==\` and \`!=\`. It asks "same address?", not "same value?".
-- **Structs** compare with \`==\` only if every field is comparable.
-- **Slices, maps, and functions** can only be compared to \`nil\`. Anything else is a compile error, because there is no obvious answer to "are these two slices equal?".
+- **Numbers, strings, and bools** compare with every operator in the table.
+- **Pointers** compare with \`==\` and \`!=\`. A pointer holds the memory address of a value. The comparison asks if the addresses are the same. It does not ask if the values are the same.
+- **Structs** compare with \`==\` only if every field is comparable. A struct is a value with named fields. A field can be compared if Go allows \`==\` for its type.
+- **Slices, maps, and functions** compare only to \`nil\`. \`nil\` means no value. Any other comparison is a compile error. Go has no clear answer for "are these two slices equal?".
 
 \`\`\`go
 var a []int
@@ -189,27 +192,27 @@ var b []int
 fmt.Println(a == b) // compile error
 \`\`\`
 
-## Strings compare alphabetically
+## How strings compare
 
-\`"go" < "rust"\` compares byte by byte, which is why it is faster than expected. Two consequences: it is case-sensitive, so \`"Z" < "a"\`, and it is not what you want for human-facing sorting.
+Go compares strings byte by byte. A byte is the smallest unit of storage for a character. The comparison is case-sensitive. Case-sensitive means \`\"Z\"\` and \`\"a\"\` are different. Do not use this comparison for sorting text for people to read.
 
-## Float equality is a trap
+## How to compare floats
 
 \`\`\`go
 fmt.Println(0.1 + 0.2 == 0.3) // false
 \`\`\`
 
-Floats are stored approximately. Compare with a tolerance instead:
+Go stores floats approximately. Approximate means the stored value is close but may not be exact. Compare floats with a tolerance instead. A tolerance is a small allowed difference:
 
 \`\`\`go
 diff := math.Abs((0.1 + 0.2) - 0.3)
 fmt.Println(diff < 1e-9) // true
 \`\`\``,
-    exercise: `A request took \`42ms\` and the SLA is \`50ms\`. Check three things and print the answer for each:
+    exercise: `Write code that does these steps. Use \`latencyMs = 42\` and \`slaMs = 50\`.
 
-- Is the request within the SLA? → \`Within SLA: true\`
-- Is it an exact match to the SLA? → \`Exact match: false\`
-- Does \`"go"\` sort before \`"rust"\`? → \`Alpha order: true\`
+1. Check if the request is within the SLA. Print \`Within SLA: true\`.
+2. Check if the request is an exact match to the SLA. Print \`Exact match: false\`.
+3. Check if \`"go"\` sorts before \`"rust"\`. Print \`Alpha order: true\`.
 
 \`\`\`
 Expected output:
@@ -219,11 +222,11 @@ Alpha order: true
 \`\`\``,
     hints: [
       "Use `<=` for \"within the SLA\" and `==` for \"exact match\".",
-      "Strings compare lexicographically with `<`, so `\"go\" < \"rust\"` is `true`.",
-      "Print each boolean with `fmt.Println`.",
+      "Use `<` to compare the strings: `\"go\" < \"rust\"` is `true`.",
+      "Print one line with `fmt.Println(\"Within SLA:\", latencyMs <= slaMs)`.",
     ],
     keyTakeaway:
-      "Relational operators require the same type on both sides and always return a `bool`. Slices, maps, and functions can only be compared to `nil`.",
+      "Relational operators need the same type on both sides and return a `bool`, and slices, maps, and functions compare only to `nil`.",
     starterCode: `package main
 
 import "fmt"
@@ -272,9 +275,9 @@ func main() {
     slug: "logical-operators",
     explanationMarkdown: `# Logical Operators
 
-Sometimes one condition isn't enough. You need to check if someone is old enough **and** has a ticket, or if they're an admin **or** the owner.
+Logical operators combine bool conditions. A condition is a statement that is \`true\` or \`false\`. Use logical operators when one condition is not enough. For example, check if someone is old enough **and** has a ticket. Or check if someone is an admin **or** the owner.
 
-Go gives you three logical operators to combine conditions:
+Go has three logical operators:
 
 | Operator | Meaning | Example |
 | :--- | :--- | :--- |
@@ -296,7 +299,7 @@ if !maintenance {
 }
 \`\`\`
 
-You can combine multiple operators in one expression. Use parentheses to make the grouping clear:
+You can use more than one logical operator in one expression. Use parentheses to show the grouping. Parentheses control which part runs first:
 
 \`\`\`go
 if (age >= 18 && hasTicket) || isVIP {
@@ -304,9 +307,9 @@ if (age >= 18 && hasTicket) || isVIP {
 }
 \`\`\`
 
-Without parentheses, \`&&\` binds tighter than \`||\` (just like \`*\` before \`+\` in math). But when in doubt, add parentheses to make your intent obvious.
+Without parentheses, \`&&\` runs before \`||\`. People say \`&&\` binds tighter than \`||\`. Bind tighter means group first and run first. This is like \`*\` before \`+\` in math. If you are not sure about the order, add parentheses.
 
-Go also **short-circuits**: if the left side of \`&&\` is false, it skips the right side entirely. If the left side of \`||\` is true, it skips the right side. This matters when the right side has a function call you might not want to run.
+Go also **short-circuits**. Short-circuit means Go stops early. Go does not run the right side. For \`&&\`, Go skips the right side if the left side is \`false\`. For \`||\`, Go skips the right side if the left side is \`true\`. Use this when the right side has a function call that must not run in some cases.
 
 \`\`\`go
 // Safe: the method never runs when user is nil
@@ -315,9 +318,9 @@ if user != nil && user.IsAdmin {
 }
 \`\`\`
 
-## Booleans are already booleans
+## How to use a bool variable
 
-If you have a \`bool\` variable, you don't need to compare it to \`true\`:
+If you have a \`bool\` variable, do not compare it to \`true\`:
 
 \`\`\`go
 if cpuHigh == true { ... } // works, but verbose
@@ -325,11 +328,11 @@ if cpuHigh { ... }         // same thing, idiomatic
 if !cpuHigh { ... }        // checks for false
 \`\`\`
 
-Extra \`== true\` checks are more typing and more places to typo a variable name. Just use the bool directly.
+Extra \`== true\` checks add typing. Each check is one more place to type the variable name wrong. Use the bool variable directly.
 
-## Mapping conditions to outcomes
+## How the rules map to outcomes
 
-When a rule depends on several bools, it helps to lay out every combination. For the exercise below, three inputs (\`cpuHigh\`, \`memoryHigh\`, \`diskFull\`) mean 2 × 2 × 2 = 8 cases, and the rules collapse them into three outcomes:
+When a rule uses several bools, write out every combination. For the exercise below, three inputs (\`cpuHigh\`, \`memoryHigh\`, \`diskFull\`) give 2 × 2 × 2 = 8 cases. The rules put these cases into three outcomes:
 
 | cpuHigh | memoryHigh | diskFull | result |
 | :--- | :--- | :--- | :--- |
@@ -339,8 +342,8 @@ When a rule depends on several bools, it helps to lay out every combination. For
 | false | false | true | WARNING |
 | false | false | false | OK |
 
-A "match any row" structure like this maps directly onto \`if\` / \`else if\` / \`else\`.`,
-    exercise: `You're building a server monitoring alert system. Update the \`status\` variable inside \`checkSystem\` based on these rules:
+This table maps directly to \`if\`, \`else if\`, and \`else\` code. Each row is one case. Check the rows in order.`,
+    exercise: `Write code in \`checkSystem\` that sets \`status\` by these rules:
 
 - If both \`cpuHigh\` and \`memoryHigh\` are true, set \`status\` to \`"CRITICAL"\`.
 - If at least one of \`cpuHigh\`, \`memoryHigh\`, or \`diskFull\` is true, set \`status\` to \`"WARNING"\`.
@@ -361,12 +364,12 @@ OK
 WARNING
 \`\`\``,
     hints: [
-      "Start with `if cpuHigh && memoryHigh` and set `status = \"CRITICAL\"`.",
-      "Use `else if cpuHigh || memoryHigh || diskFull` for the warning case.",
-      "The order matters: once the critical branch matches, the `else if` never runs.",
+      "Use `&&` for the critical case. Both `cpuHigh` and `memoryHigh` must be true.",
+      "Use `||` for the warning case. At least one of `cpuHigh`, `memoryHigh`, or `diskFull` must be true.",
+      "Write `if cpuHigh && memoryHigh {` and then `status = \"CRITICAL\"` on the next line.",
     ],
     keyTakeaway:
-      "`&&` and `||` short-circuit from left to right, which makes checks like `ptr != nil && ptr.Ready` safe. Order your branches from most specific to least specific.",
+      "`&&` and `||` short-circuit from left to right, so `ptr != nil && ptr.Ready` is safe, and you check the most specific branch first.",
     starterCode: `package main
 
 import "fmt"
@@ -425,7 +428,7 @@ func main() {
     slug: "assignment-operators",
     explanationMarkdown: `# Assignment Operators
 
-\`=\` stores a value in a variable. Go also gives you compound forms that do the arithmetic and the store in one step.
+Assignment operators store a value in a variable. \`=\` stores a value. Compound assignment operators do the math and store the result in one step. For example, \`+=\` adds a value and stores the result.
 
 | Operator | Meaning | Same as |
 | :--- | :--- | :--- |
@@ -446,20 +449,22 @@ score *= 2  // 230
 score /= 5  // 46
 \`\`\`
 
-## Assignments are statements, not expressions
+## What an assignment is
 
-In C or JavaScript, \`if (x = 5)\` compiles and quietly assigns instead of comparing. That bug has cost the world a lot of hours. Go removes it from the language.
+An assignment is a statement. A statement does an action. An expression produces a value. An assignment does not produce a value.
+
+In C or JavaScript, \`if (x = 5)\` compiles. The code assigns \`5\` to \`x\` instead of comparing \`x\` to \`5\`. This bug has wasted many hours. Go does not allow this code.
 
 \`\`\`go
 if x = 5 { }  // compile error
 a = b = 0     // compile error
 \`\`\`
 
-An assignment does not produce a value, so it cannot be used where a value is expected. This is also why you write \`x++\` on its own line instead of \`y := x++\`.
+An assignment does not produce a value. You cannot use an assignment where Go expects a value. This is also why you write \`x++\` on its own line instead of \`y := x++\`.
 
-## The declaration operators
+## How declaration and assignment differ
 
-Two different things, easily confused:
+Declaration creates a new variable. Assignment stores a value in a variable that already exists. People confuse declaration and assignment easily:
 
 | Syntax | Where | Meaning |
 | :--- | :--- | :--- |
@@ -475,11 +480,11 @@ func main() {
 }
 \`\`\`
 
-Using \`:=\` when the variable already exists in the same scope is a compile error: \`no new variables on left side of :=\`.
+Using \`:=\` when the variable already exists in the same scope is a compile error. Scope is the part of the code where a variable exists. The error is \`no new variables on left side of :=\`.
 
-## Swap two values in one line
+## How to swap two values in one line
 
-Go evaluates the right side before assigning, so this works with no temporary variable:
+Go calculates the right side first. Go then assigns the values. This works with no temporary variable. A temporary variable is a variable you use only to hold a value for a short time:
 
 \`\`\`go
 a, b := 1, 2
@@ -487,11 +492,11 @@ a, b = b, a
 fmt.Println(a, b) // 2 1
 \`\`\`
 
-This is also the pattern for returning multiple values.
+Use the same pattern to return more than one value.
 
-## Blank identifier
+## What the blank identifier is
 
-When you need to ignore a value, assign it to \`_\`:
+The blank identifier is \`_\`. Use \`_\` when you need to ignore a value. Assign the value to \`_\`:
 
 \`\`\`go
 _, err := fmt.Println("hi") // ignore the byte count
@@ -511,14 +516,14 @@ Expected output:
 Final score: 46
 \`\`\`
 
-If your answer is different, work through it one step at a time. The order is part of the exercise.`,
+If your answer is different, check it one step at a time. The order of the steps matters.`,
     hints: [
-      "Apply each compound assignment on its own line, in the order given.",
-      "`+=` is a statement, not an expression, so it cannot go inside a `fmt.Println`.",
+      "Use each compound assignment operator on its own line, in the order given.",
+      "Write `score += 25` as its own statement. Do not put `+=` inside `fmt.Println`.",
       "Print with `fmt.Println(\"Final score:\", score)`.",
     ],
     keyTakeaway:
-      "Assignments are statements in Go, never expressions, so `if x = 5` is a compile error. Compound operators like `+=` do the math and the store in one step.",
+      "Assignments are statements, not expressions, so `if x = 5` does not compile, and compound operators like `+=` do the math and the store in one step.",
     starterCode: `package main
 
 import "fmt"
@@ -561,9 +566,9 @@ func main() {
     slug: "bitwise-operators",
     explanationMarkdown: `# Bitwise Operators
 
-Sometimes a single number needs to hold several yes/no answers at once. Unix file permissions do this: one byte stores read, write, and execute together. Network protocols, hashing, and compression do it too.
+Bitwise operators work on the individual bits of integer types. A bit is one value that is \`0\` or \`1\`. One number can hold several yes/no answers at once. Each bit can hold one answer.
 
-Bitwise operators work on the individual bits of integer types:
+Unix file permissions do this. One byte stores read, write, and execute together. Network protocols, hashing, and compression also use bits. A protocol is a set of rules that define how data is sent:
 
 | Operator | Name | Description |
 | :--- | :--- | :--- |
@@ -583,9 +588,9 @@ fmt.Printf("%04b\\n", a|b)  // 1110
 fmt.Printf("%04b\\n", a^b)  // 0110
 \`\`\`
 
-## Flags: one number, many settings
+## How to use flags
 
-The usual pattern is to give each option its own bit with \`1 << iota\`:
+A flag is one bit that stores one yes/no setting. The usual pattern is to give each option its own bit with \`1 << iota\`:
 
 \`\`\`go
 const (
@@ -598,42 +603,42 @@ perms := PermRead | PermWrite   // 011 -> read + write
 hasWrite := perms&PermWrite != 0 // true
 \`\`\`
 
-To test a flag, AND it with the mask and compare to zero. To set a flag, OR it in. To clear a flag, use \`&^\`.
+A mask is a value that selects one or more bits. To test a flag, use \`&\` with the mask and compare the result to zero. To set a flag, use \`|\` to turn the bit on. To clear a flag, use \`&^\` to turn the bit off.
 
 \`\`\`go
 perms = perms &^ PermWrite // 001 -> write removed
 \`\`\`
 
-## Go's odd one out: &^
+## What \`&^\` is
 
-Most languages make you write \`x & ~y\` to clear bits. Go folds that into a single operator, \`&^\`, because the combination is so common.
+Most languages use \`x & ~y\` to clear bits. Go has one operator, \`&^\`, for this action. Go gives this common action one symbol.
 
 \`\`\`go
 perms := 0b111
 perms = perms &^ 0b010 // 101
 \`\`\`
 
-## Shifts
+## What shift operators do
 
-\`<<\` multiplies by a power of two. \`>>\` divides by a power of two, discarding the remainder.
+\`<<\` moves bits left and multiplies by a power of two. \`>>\` moves bits right and divides by a power of two. A power of two is 1, 2, 4, 8, and so on. Division by a power of two discards the remainder.
 
 \`\`\`go
 fmt.Println(1 << 3) // 8
 fmt.Println(16 >> 2) // 4
 \`\`\`
 
-A left shift can overflow silently, and a negative shift count panics at runtime. Keep shift amounts as unsigned integers when they come from outside your code.
+A left shift can overflow silently. Overflow means the value is too large for the type. A negative shift count panics at runtime. Keep shift amounts as unsigned integers when they come from outside your code. An unsigned integer cannot be negative.
 
-## When not to use bitwise tricks
+## When not to use bitwise operators
 
-If you only have two or three independent flags, plain bools are clearer. Reach for bitmasks when the set of options is fixed, you need to store them compactly, or you are talking to a protocol that defines the bits.`,
-    exercise: `Build a small permission set:
+If you have only two or three separate flags, plain bools are clearer. Use bitmasks when the set of options is fixed. Use bitmasks when you need to store the options in a small space. Use bitmasks when a protocol defines the bits.`,
+    exercise: `Write code that does these steps:
 
-1. Set \`perms\` to read **and** write using the \`|\` operator.
-2. Check whether write is present and print \`Has write: true\`.
-3. Clear write with \`&^\` and print \`After clear, has write: false\`.
+1. Set \`perms\` to read and write. Use the \`|\` operator.
+2. Check if write is present. Print \`Has write: true\`.
+3. Clear write with \`&^\`. Print \`After clear, has write: false\`.
 
-The starter code already defines the permission constants.
+The starter code defines the permission constants.
 
 \`\`\`
 Expected output:
@@ -641,12 +646,12 @@ Has write: true
 After clear, has write: false
 \`\`\``,
     hints: [
-      "Set bits with `|`: `perms := PermRead | PermWrite`.",
-      "Test a bit with `perms&PermWrite != 0`.",
-      "Clear a bit with `perms = perms &^ PermWrite`.",
+      "Use `|` to set the read and write bits.",
+      "Test the write bit with `perms&PermWrite != 0`.",
+      "Clear the write bit with `perms = perms &^ PermWrite`.",
     ],
     keyTakeaway:
-      "Go's `&^` (bit clear) zeroes any bit that is `1` on the right-hand side, which makes it the natural tool for permission masks.",
+      "Go's `&^` sets to 0 any bit that is 1 on the right side, so it clears bits in permission masks.",
     starterCode: `package main
 
 import "fmt"
@@ -705,7 +710,7 @@ func main() {
     slug: "unary-operators",
     explanationMarkdown: `# Unary Operators
 
-Unary operators act on a single value. They are the small signs and symbols you put in front of a variable, and Go has exactly six of them. That is a short list, which is good news.
+Unary operators act on one value. You put a unary operator in front of a variable or a value. Go has exactly six unary operators:
 
 | Operator | Meaning | Example |
 | :--- | :--- | :--- |
@@ -724,27 +729,27 @@ fmt.Println(-delta) // -12
 fmt.Println(!ready) // true
 \`\`\`
 
-## Go uses ^ instead of ~
+## What \`^\` does
 
-In C and Python, \`~x\` flips every bit. In Go that operator is \`^\`, because \`~\` was needed elsewhere in the grammar. It flips every bit in the type's width, not just the bits you care about.
+In C and Python, \`~x\` flips every bit. Go uses \`^\` for this action. Go uses \`~\` for other parts of the code rules. Go calls these rules grammar. \`^\` flips every bit in the type. The width of a type is the number of bits in the type. \`^\` flips all bits in the width, not only the bits you need.
 
 \`\`\`go
 var flags uint8 = 0b00001111
 fmt.Printf("%08b\\n", ^flags) // 11110000
 \`\`\`
 
-With a signed type the result is negative, which surprises people:
+With a signed type, the result is negative. A signed type can hold negative values:
 
 \`\`\`go
 var x int8 = 5      // 00000101
 fmt.Println(^x)     // -6
 \`\`\`
 
-That is correct two's-complement math, not a bug. If you want a mask, use an unsigned type.
+That result is correct. It is not a bug. Go uses two's complement to store signed values. If you want a mask, use an unsigned type. A mask is a value that selects bits. An unsigned type cannot hold negative values.
 
-## ! only works on bools
+## What \`!\` works on
 
-\`!0\` does not compile in Go. There is no "truthy" and "falsy". This is a feature: you never have to remember which values count as false in this language.
+\`!\` works only on bools. \`!0\` does not compile in Go. Go has no "truthy" values and no "falsy" values. Truthy means a value that code treats as true even though it is not a bool. Falsy means a value that code treats as false even though it is not a bool. You do not need to remember which values count as false in Go.
 
 \`\`\`go
 count := 0
@@ -752,14 +757,14 @@ if !count { } // compile error: cannot use ! on int
 if count == 0 { } // what you actually meant
 \`\`\`
 
-## & and * come back later
+## What \`&\` and \`*\` do
 
-\`&\` takes the address of a value and \`*\` reads the value behind an address. They are covered properly in the pointers module. For now just know they are unary operators, not multiplication and not a type.
+\`&\` takes the address of a value. An address identifies a location in memory. \`*\` reads the value at an address. The pointers module covers \`&\` and \`*\` in full. For now, know that \`&\` and \`*\` are unary operators. \`&\` is not multiplication here, and \`*\` is not a type here.
 
-## Unary plus does nothing
+## What unary plus does
 
-\`+x\` is legal and returns \`x\`. It exists for symmetry with \`-x\` and shows up occasionally in generated code. You will almost never write it by hand.`,
-    exercise: `Three small jobs, one per unary operator. All three happen inside the \`Printf\` call:
+\`+x\` is legal. \`+x\` returns \`x\` with no change. Go includes \`+x\` to match \`-x\`. Generated code uses \`+x\` sometimes. Generated code is code that a tool writes. You will almost never write \`+x\` by hand.`,
+    exercise: `Write code that does these steps inside the \`Printf\` call:
 
 1. Print the bitwise complement of \`flags\` instead of \`flags\`.
 2. Print the negation of \`temp\` instead of \`temp\`.
@@ -772,14 +777,14 @@ Expected output:
 inverted=11110000 negTemp=12 ready=true
 \`\`\`
 
-Use \`%08b\` for the bit pattern so you can see all eight bits.`,
+Use \`%08b\` to print all eight bits.`,
     hints: [
-      "Go uses `^` for bitwise NOT, not `~`.",
-      "Format the inverted value with `%08b` so the full byte is visible.",
-      "Negate with `-temp` and flip with `!ready`.",
+      "Use `^` for bitwise complement. Do not use `~`.",
+      "Use `%08b` to print the inverted value as eight bits.",
+      "Write `^flags`, `-temp`, and `!ready` inside the `Printf` call.",
     ],
     keyTakeaway:
-      "Go has six unary operators: `+`, `-`, `!`, `^`, `*`, and `&`. Bitwise complement is `^`, and `!` only works on booleans.",
+      "Go has six unary operators (`+`, `-`, `!`, `^`, `*`, `&`), `^` is bitwise complement, and `!` works only on bools.",
     starterCode: `package main
 
 import "fmt"
@@ -821,11 +826,11 @@ func main() {
     slug: "increment-and-decrement",
     explanationMarkdown: `# Increment and Decrement
 
-\`++\` adds one. \`--\` subtracts one. That is the whole feature, and Go deliberately keeps it smaller than other languages do.
+Increment and decrement operators change a numeric value by one. \`++\` adds one. \`--\` subtracts one.
 
-## They are statements, not expressions
+## What \`++\` and \`--\` are
 
-In Go, \`i++\` is a statement. It does not produce a value, so it cannot be used inside a bigger expression.
+In Go, \`i++\` is a statement. A statement does an action. An expression produces a value. \`i++\` does not produce a value. You cannot use \`i++\` inside a bigger expression. Go uses only the postfix form. Postfix means the operator comes after the value.
 
 \`\`\`go
 i := 0
@@ -837,18 +842,18 @@ j := i++     // compile error
 a[i] = i++   // compile error
 \`\`\`
 
-There is also no prefix form:
+Go has no prefix form. Prefix means the operator comes before the value:
 
 \`\`\`go
 ++i // compile error
 --i // compile error
 \`\`\`
 
-## Why Go removes the clever versions
+## Why Go allows only the statement form
 
-In C, \`a[i] = i++\` is undefined behaviour: nobody can tell you whether the index uses the old or new value. Go removes the whole category of bug by making the increment its own statement.
+In C, \`a[i] = i++\` has undefined behaviour. Undefined behaviour means the language does not define the result. You cannot tell if the index uses the old value or the new value. Go removes this bug. Go makes the increment its own statement.
 
-The cost is small. When you need the value first, write it clearly:
+The cost is small. When you need the old value first, write the steps clearly:
 
 \`\`\`go
 old := i
@@ -856,9 +861,9 @@ i++
 fmt.Println(old, i)
 \`\`\`
 
-## The loop case
+## How to use \`++\` in a loop
 
-This is where you will actually use them. A classic counting loop is the only place they feel natural:
+Use \`++\` most often in a counting loop. A counting loop repeats code and counts each repeat:
 
 \`\`\`go
 for i := 0; i < 3; i++ {
@@ -866,18 +871,18 @@ for i := 0; i < 3; i++ {
 }
 \`\`\`
 
-Note that Go has no \`while\` loop. \`for\` does the work, and \`i++\` lives in the post statement.
+Go has no \`while\` loop. Use \`for\` instead. \`i++\` sits in the post statement. The post statement runs after each loop pass. One loop pass is one run of the loop body.
 
-## They only work on numbers and named numeric types
+## What types \`++\` and \`--\` work on
 
-\`++\` and \`--\` need something you can add one to. A \`string\` or a struct does not qualify.
+\`++\` and \`--\` need a numeric value. A numeric value is a number. A \`string\` or a struct cannot use \`++\` or \`--\`.
 
 \`\`\`go
 name := "go"
 name++ // compile error
 \`\`\`
 
-They do work on floats and on your own numeric types, which occasionally surprises people:
+\`++\` and \`--\` do work on floats and on named numeric types. A named numeric type is a numeric type that you define yourself:
 
 \`\`\`go
 price := 9.99
@@ -888,19 +893,19 @@ var c Counter
 c++ // works, c is now 1
 \`\`\`
 
-For money, incrementing by one unit is almost never the operation you meant. That is a good sign the loop is the only place this operator belongs.
+For money, adding one is almost never what you mean. Use \`++\` in loops.
 
-> **Gotcha:** \`i++\` cannot appear inside a function call either. \`fmt.Println(i++)\` does not compile, because the argument list needs a value and the statement does not produce one. Write the increment first, then print.
+> **Gotcha:** \`i++\` cannot appear inside a function call. \`fmt.Println(i++)\` does not compile. An argument is a value you pass to a function. The argument list needs a value. The statement \`i++\` does not produce a value. Write the increment first. Then print.
 
-## You will use ++ rarely
+## When to use \`i += 1\` and when to use \`i++\`
 
-Idiomatic Go tends to use \`i += 1\` when the increment is part of real logic, and reserves \`i++\` for loop counters. Both compile. Pick the one that reads better in context.
+Idiomatic Go means normal Go style. Use \`i += 1\` when the add-one step is part of your main logic. Use \`i++\` for loop counters. Both forms compile. Pick the form that reads better in the code around it.
 
-The deeper habit is worth keeping: when a line does two things at once, split it. Go's syntax already forces that for \`++\`. Do the same for assignments that read a value, change it, and store it somewhere else. The extra line is cheaper than the bug.`,
-    exercise: `Start with \`retries := 0\`.
+Split a line that does two actions at once. Go syntax already forces this for \`++\`. Do the same for assignments that read a value, change the value, and store the value somewhere else. The extra line costs less than the bug.`,
+    exercise: `Write code that does these steps. Start with \`retries := 0\`.
 
-1. Increment it twice.
-2. Decrement it once.
+1. Add one to \`retries\` two times.
+2. Subtract one from \`retries\` one time.
 3. Print \`Retries: 1\`.
 
 \`\`\`
@@ -910,12 +915,12 @@ Retries: 1
 
 Each \`++\` and \`--\` goes on its own line.`,
     hints: [
-      "Write `retries++` as a standalone statement on each line.",
-      "Prefix `++retries` does not exist in Go.",
+      "Use `retries++` on its own line for each add-one step.",
+      "Do not write `++retries`. Go has no prefix form.",
       "Print with `fmt.Println(\"Retries:\", retries)`.",
     ],
     keyTakeaway:
-      "`++` and `--` are postfix statements in Go, never expressions, so they cannot be nested inside another expression like `a[i++]`.",
+      "`++` and `--` are postfix statements, not expressions, so you cannot put them inside another expression like `a[i++]`.",
     starterCode: `package main
 
 import "fmt"
@@ -957,9 +962,9 @@ func main() {
     slug: "operator-precedence",
     explanationMarkdown: `# Operator Precedence
 
-When an expression has more than one operator, something has to decide what runs first. Go settles this with just **five levels** for binary operators. C has fifteen. The smaller table is one of the reasons Go code stays readable.
+Operator precedence decides what runs first in an expression. An expression has more than one operator. A binary operator works on two values. Go has **five levels** for binary operators. C has fifteen levels. The smaller table helps you read Go code.
 
-## The five levels, highest first
+## What the five levels are
 
 | Level | Operators | Notes |
 | :--- | :--- | :--- |
@@ -969,7 +974,7 @@ When an expression has more than one operator, something has to decide what runs
 | 2 | \`&&\` | logical AND |
 | 1 | \`||\` | logical OR |
 
-Everything on the same level evaluates left to right.
+Go calculates operators on the same level from left to right. The table lists the highest level first:
 
 \`\`\`go
 2 + 3*4      // 14, not 20
@@ -977,19 +982,19 @@ Everything on the same level evaluates left to right.
 true || false && false // true
 \`\`\`
 
-## && binds tighter than ||
+## How \`&&\` and \`||\` group
 
-That last line is worth slowing down for. \`&&\` sits one level above \`||\`, so it groups first:
+\`&&\` sits one level above \`||\`. Binds tighter means groups first and runs first. \`&&\` groups first:
 
 \`\`\`go
 true || (false && false) // true || false -> true
 \`\`\`
 
-This matches normal English grouping in most cases: "A or B and C" usually means "A or (B and C)".
+This grouping matches normal English in most cases. "A or B and C" usually means "A or (B and C)".
 
-## Parentheses are free
+## How to use parentheses
 
-Precedence tables are a source of bugs in every language. Go has few levels, but you still should not make a reader remember them.
+Precedence tables cause bugs in every language. Go has few levels. Do not make the reader remember the levels:
 
 \`\`\`go
 // Hard to read, even if correct
@@ -999,24 +1004,24 @@ if isAdmin || isOwner && !suspended { }
 if isAdmin || (isOwner && !suspended) { }
 \`\`\`
 
-Parentheses cost nothing at runtime. The compiler removes them. Use them whenever two different operators meet.
+Parentheses cost nothing at runtime. Runtime is the time your code runs. The compiler removes the parentheses. A compiler turns your code into a program you can run. Use parentheses whenever two different operators meet.
 
-## A precedence trap worth knowing
+## Common mistake with precedence
 
-Comparisons sit above \`&&\`, which is what you want:
+Comparisons sit above \`&&\`. Above means a higher level, so comparisons run first. This is what you want:
 
 \`\`\`go
 if age >= 18 && hasTicket { } // (age >= 18) && hasTicket
 \`\`\`
 
-But bitwise operators sit above comparisons, which occasionally bites:
+Bitwise operators also sit above comparisons. Bitwise operators work on bits:
 
 \`\`\`go
 if flags&PermWrite != 0 { } // (flags & PermWrite) != 0, correct
 \`\`\`
 
-That works because \`&\` is level 5 and \`!=\` is level 3. It reads wrong to many people, so adding parentheses here is a kindness to whoever reads it next.`,
-    exercise: `Evaluate three expressions and print the results on one line:
+This works because \`&\` is level 5 and \`!=\` is level 3. Many people read this code as wrong. Add parentheses here to help the next reader.`,
+    exercise: `Write code that calculates three expressions and prints the results on one line:
 
 1. \`2 + 3*4\`
 2. \`(2 + 3) * 4\`
@@ -1027,14 +1032,14 @@ Expected output:
 a=14 b=20 c=true
 \`\`\`
 
-The third one is the interesting case. Work out the grouping before you run it.`,
+Work out the grouping for the third expression before you run the code.`,
     hints: [
-      "`*` binds tighter than `+`, so the first expression is `2 + 12`.",
-      "Parentheses override precedence, so the second is `5 * 4`.",
-      "`&&` binds tighter than `||`, so the third is `true || (false && false)`.",
+      "Use precedence: `*` runs before `+`, so calculate `3*4` first.",
+      "Parentheses run first, so calculate `2 + 3` inside the parentheses first.",
+      "Write `c := true || false && false`.",
     ],
     keyTakeaway:
-      "Go reduces binary precedence to five levels, with `*`/`/` above `+`/`-` and `&&` above `||`. When two operators meet, add parentheses.",
+      "Go has five levels for binary operators, `*` and `/` run before `+` and `-` and `&&` runs before `||`, and you add parentheses when two operators meet.",
     starterCode: `package main
 
 import "fmt"

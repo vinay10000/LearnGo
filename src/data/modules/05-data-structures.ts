@@ -9,15 +9,15 @@ export const MODULE_05_LESSONS: Lesson[] = [
     slug: "array-declaration",
     explanationMarkdown: `# Arrays Hold a Fixed Count
 
-A checksum is 32 bytes. An IPv4 address is 4 bytes. A colour is 3 channels. In each case the size is a fact about the data, not a choice you make at runtime. You want the compiler to know it too.
+An array in Go is a numbered list of values. All values have the same type. The count is fixed when you write the program.
 
-An array in Go is a numbered block of values, all the same type, with the count fixed when the program is written.
+Some data has a fixed size by nature. A checksum is 32 bytes. An IPv4 address is 4 bytes. A colour is 3 channels. The size is a fact about the data. It does not change when the program runs. An array lets the compiler know the size too.
 
 | Declaration | Meaning |
 | :--- | :--- |
 | \`var a [3]int\` | three ints, all zero |
 | \`b := [3]int{1, 2, 3}\` | three ints with values |
-| \`c := [...]int{1, 2, 3}\` | count inferred from the literal |
+| \`c := [...]int{1, 2, 3}\` | the compiler counts the values to get the size |
 
 \`\`\`go
 var ports [3]int
@@ -26,9 +26,11 @@ fmt.Println(ports)      // [0 0 0]
 fmt.Println(len(ports)) // 3
 \`\`\`
 
-## The length lives in the type
+## How the length works
 
-\`[3]int\` and \`[4]int\` are different types. You cannot assign one to the other, and you cannot pass a \`[4]int\` where a \`[3]int\` is expected. That is the point. The check happens at compile time, before anything runs.
+The length is part of the type. \`[3]int\` and \`[4]int\` are different types.
+
+You cannot assign a \`[4]int\` to a \`[3]int\`. You cannot pass a \`[4]int\` where a \`[3]int\` is expected. The compiler checks this before the program runs.
 
 \`\`\`go
 var a [3]int
@@ -37,15 +39,15 @@ var b [4]int
 a = b // compile error: cannot use b (variable of type [4]int) as [3]int value
 \`\`\`
 
-Because the count is part of the type, a function that takes \`[3]int\` only ever accepts exactly three elements. When the count can change, you want a slice.
+A function that takes \`[3]int\` accepts exactly three elements. Use a slice when the count can change.
 
-> **Gotcha:** a comma in a composite literal changes the count. \`[3]int{1, 2, 3,}\` and \`[3]int{1, 2, 3}\` are the same type, but \`[4]int{1, 2, 3}\` is not a \`[3]int\` with room to spare. It is a different type that will not compile where a \`[3]int\` is needed.
+> **Gotcha:** \`[3]int{1, 2, 3,}\` and \`[3]int{1, 2, 3}\` are the same type. A trailing comma does not change the count. \`[4]int{1, 2, 3}\` is a different type. It does not compile where a \`[3]int\` is needed.
 
-## Every slot starts at zero
+## What values a new array holds
 
-Go never hands you uninitialized memory. Declare an array and each element holds the zero value for its type: \`0\` for numbers, \`""\` for strings, \`false\` for bools.
+Go fills a new array with zero values. The zero value is the default value for the type. It is \`0\` for numbers. It is \`""\` for strings. It is \`false\` for bools.
 
-That removes a class of bugs from other languages, where a fresh buffer may contain whatever the last program left behind.
+Go never gives you memory that holds old data. In some other languages, a new buffer can hold data left by a previous program. Go does not do that.
 
 \`\`\`go
 var names [2]string
@@ -55,32 +57,32 @@ fmt.Println(names) // [ ]
 fmt.Println(flags) // [false false]
 \`\`\`
 
-## Arrays are values, not references
+## How assignment works
 
-An array variable holds the elements themselves. So \`b := a\` copies every element, and passing an array to a function copies it again.
+An array variable holds the elements themselves. \`b := a\` copies every element. Passing an array to a function copies every element again.
 
-For a \`[3]int\` that is cheap. For a \`[10000]int\` it is real work, and the function gets a copy it cannot use to change yours. That is why most Go code passes slices instead, and why arrays are rare outside fixed formats.
+Copying a \`[3]int\` is cheap. Copying a \`[10000]int\` takes real work. The function gets its own copy. It cannot use that copy to change your array.
 
-They still earn their place: hashes, protocol headers, small lookup tables, anything where the exact count is not negotiable.`,
-    exercise: `You are setting up a fixed buffer for three sensor readings that arrive at boot. Nothing has been measured yet, so no slot may hold leftover data.
+Most Go code passes slices instead of arrays. Arrays are rare outside fixed formats. Use an array when the exact count must not change. Examples are hashes, protocol headers, and small lookup tables.`,
+    exercise: `Declare an array for three int values. Print the whole array.
 
-1. Declare \`var nums [3]int\`.
-2. Print the whole array with one call.
-3. Confirm all three slots hold the zero value.
+1. Write \`var nums [3]int\`.
+2. Print the whole array with one \`fmt.Println\` call.
+3. Check that all three elements hold the zero value, \`0\`.
 
 \`\`\`
 Expected output:
 [0 0 0]
 \`\`\`
 
-The square brackets here are the output of printing an array, not part of your code.`,
+The square brackets are part of the printed output. You do not write them in your code.`,
     hints: [
-      "An array type carries its length, so `[3]int` means exactly three ints and nothing else.",
-      "Declare it with `var nums [3]int` and print the variable itself, not an element.",
-      "`fmt.Println(nums)` prints `[0 0 0]` because every int in a new array starts at zero.",
+      "Use an array type with the length in it: `[3]int` means exactly three ints.",
+      "Declare it with `var nums [3]int`. Print the variable itself, not one element.",
+      "`fmt.Println(nums)` prints `[0 0 0]`.",
     ],
     keyTakeaway:
-      "The length is part of an array's type, so `[3]int` and `[4]int` are never interchangeable. Go fills a new array with zero values, never garbage.",
+      "The length is part of an array type, so `[3]int` and `[4]int` are different types, and a new array holds zero values.",
     starterCode: `package main
 
 import "fmt"
@@ -108,9 +110,11 @@ func main() {
     slug: "array-initialization",
     explanationMarkdown: `# Let the Compiler Count
 
-Writing the length twice is a small chore with a real failure mode. You add a value, forget to bump the number, and the build fails with a message that points at the wrong line.
+\`[...]\` lets the compiler count the values in an array literal. A literal is the values you write in braces, like \`{1, 2, 3}\`. You do not write the length yourself.
 
-Go offers a form that counts for you. There are three ways to build an array, and they differ in who supplies the length.
+If you write the length yourself, you can add a value and forget to change the number. The build then fails. \`[...]\` removes that problem.
+
+There are three ways to build an array. They differ in who sets the length.
 
 | Form | Who sets the length | Example |
 | :--- | :--- | :--- |
@@ -125,11 +129,13 @@ fmt.Println(langs)      // [go rust zig]
 fmt.Println(len(langs)) // 3
 \`\`\`
 
-## The ellipsis is not a slice
+## How \`[...]\` works
 
-\`[...]\` looks like it removes the size, but it does not. After the compiler counts, the type is \`[3]string\`. You get a fixed array with the right number baked in, not a growable slice.
+\`[...]\` does not make a slice. A slice can grow. An array cannot grow.
 
-You can prove that with \`%T\`:
+After the compiler counts the values, the type is \`[3]string\`. You get a fixed array. The number is part of the type.
+
+You can check the type with \`%T\`. \`%T\` prints the type of a value.
 
 \`\`\`go
 a := [...]int{1, 2, 3}
@@ -138,53 +144,53 @@ b := []int{1, 2, 3}
 fmt.Printf("%T %T\\n", a, b) // [3]int []int
 \`\`\`
 
-## Too many values is a compile error
+## Common mistake: too many values
 
-Write \`[2]int{1, 2, 3}\` and the compiler stops you. That is useful. A typo in a literal is caught before the program ships, not when a customer hits that branch.
+\`[2]int{1, 2, 3}\` is a compile error. You wrote three values for a length of two. The compiler stops the build.
 
-Too few values is fine. The rest are zero:
+Too few values is fine. Go fills the rest with zero values.
 
 \`\`\`go
 fmt.Println([4]int{7, 8}) // [7 8 0 0]
 \`\`\`
 
-> **Gotcha:** \`[...]\` only works inside a literal. \`var a [...]int\` is a syntax error, because there is nothing for the compiler to count.
+> **Gotcha:** \`[...]\` only works inside a literal. \`var a [...]int\` is a syntax error. There are no values for the compiler to count.
 
-## An index can fill one slot
+## How to fill one slot by index
 
-Sparse literals let you name positions instead of padding with empty values:
+You can name a position in a literal. You write the index, a colon, and the value. The other positions stay at the zero value.
 
 \`\`\`go
 status := [3]string{1: "warn"}
 fmt.Println(status) // [ warn ]
 \`\`\`
 
-This is handy for small tables where slot 0 has a meaning and you would rather not write empty strings to reach slot 1. Keep it to short tables. A literal with indexes scattered across a hundred slots is harder to read than a map.
+Use this only in small tables. It saves you from writing empty strings to reach slot 1. A literal with indexes spread over a hundred slots is harder to read than a map. A map stores values by key instead of by position.
 
-## The count is still fixed afterwards
+## What stays fixed
 
-None of these forms make the array growable. \`append\` does not accept an array, and there is no way to add a fourth element to a \`[3]string\`. If you need that, declare a slice with \`[]string{...}\` and let it grow.
+None of these forms let an array grow. \`append\` does not accept an array. You cannot add a fourth element to a \`[3]string\`.
 
-The ellipsis saves you from counting. It does not save you from the size.`,
-    exercise: `You are filling the language list for a build matrix page. The list is fixed at three entries and the page shows the count beside it.
+Use a slice, \`[]string{...}\`, when the array must grow. \`[...]\` saves you from counting. The result is still a fixed array.`,
+    exercise: `Build an array with three strings. Print the array and its length on one line.
 
-1. Build the array with \`[...]string{"go", "rust", "zig"}\` so you never type the size.
-2. Print the array and \`len(langs)\` on one line.
-3. Use the format \`%v len=%d\` so the line reads as shown.
+1. Build \`langs := [...]string{"go", "rust", "zig"}\`. Do not write a size.
+2. Print \`langs\` and \`len(langs)\` on one line.
+3. Use the format \`%v len=%d\`.
 
 \`\`\`
 Expected output:
 [go rust zig] len=3
 \`\`\`
 
-If you see \`[go rust zig] len=0\`, you printed a different variable than the one you filled.`,
+If you see \`[go rust zig] len=0\`, you printed a different variable from the one you filled.`,
     hints: [
-      "`[...]string{...}` lets the compiler count the values, so you cannot get the number wrong.",
-      "`len(langs)` gives the count, and `%v` prints an array in `[a b c]` form.",
+      "Use `[...]string{...}`. The compiler counts the values, so you do not write the size.",
+      "Use `len(langs)` for the count. Use `%v` to print the array.",
       "Print with `fmt.Printf(\"%v len=%d\\n\", langs, len(langs))`.",
     ],
     keyTakeaway:
-      "`[...]T{...}` lets the compiler infer the fixed size from the literal, but the result is still an array with a length in its type.",
+      "`[...]T{...}` lets the compiler count the values to set the size, but the result is still a fixed array with the length in its type.",
     starterCode: `package main
 
 import "fmt"
@@ -212,9 +218,7 @@ func main() {
     slug: "accessing-array-elements",
     explanationMarkdown: `# Reading by Index
 
-A list you cannot read from is not a list. Array access in Go is a single pair of brackets, but the rules around it are strict: where the index starts, where it stops, and what happens when you get it wrong.
-
-The shape is always \`array[index]\`, and the index is an integer starting at zero.
+You read an array element with \`array[index]\`. The index is an integer. It tells Go which element you want. The first index is 0.
 
 | Expression | Meaning |
 | :--- | :--- |
@@ -230,15 +234,19 @@ fmt.Println(days[0]) // Mon
 fmt.Println(days[2]) // Wed
 \`\`\`
 
-## Zero is the first slot
+## What the indexes are
 
-There is no version of \`days[1]\` that means "first". A three-element array has valid indexes 0, 1 and 2. The value 3 is already out of range.
+Index 0 is the first element. \`days[1]\` is the second element. It never means first.
 
-That off-by-one habit is worth breaking early. In any loop over an array, the last valid index is \`len(a)-1\`.
+A three-element array has valid indexes 0, 1, and 2. Index 3 is out of range. Out of range means past the last valid index.
 
-## Out of range fails loudly
+In a loop over an array, the last valid index is \`len(a)-1\`.
 
-Go checks every access. With a constant index, the compiler rejects it before the program exists. With a variable index, the check happens at runtime and the program panics with a message naming the index and the length.
+## Common mistake: index out of range
+
+Go checks every index. A constant index is a fixed number written in the code. The compiler rejects a bad constant index before the program runs.
+
+A variable index can change when the program runs. Go checks it at runtime. If it is out of range, the program panics. Panic means the program stops with an error message. The message names the index and the length.
 
 \`\`\`go
 fmt.Println(days[3]) // compile error: index 3 out of bounds [0:3]
@@ -247,42 +255,42 @@ i := 3
 fmt.Println(days[i]) // panic: runtime error: index out of range [3] with length 3
 \`\`\`
 
-> **Why it matters:** a panic is ugly, but it is honest. The alternative, reading whatever memory sits past the end of the array, is how security bugs start. Go gives you a crash instead of a leak.
+> **Why it matters:** a panic stops the program. That is better than reading memory past the end of the array. Reading past the end can leak data and cause security bugs. Go stops instead.
 
-## The last element without counting
+## How to get the last element
 
-Hardcoding \`days[2]\` breaks the moment the array changes size. Use the length:
+Do not write \`days[2]\` directly. That breaks if the size changes. Use \`len(days)-1\`:
 
 \`\`\`go
 last := days[len(days)-1]
 \`\`\`
 
-A fixed array with a length above zero always has at least one element, so this is safe on an array. A slice can be empty, and the same expression on an empty slice panics. Guard with \`len(s) > 0\` when the data comes from outside your code.
+An array with a length above zero always has at least one element. This expression is safe on an array. A slice can be empty. This expression on an empty slice panics. Check \`len(s) > 0\` first when the data comes from outside your code.
 
-## Index only what you need
+## How to print elements by index
 
-You can print several elements in one call. \`fmt.Println(days[0], days[2])\` puts a single space between them, which is why the expected line below has no comma.
+\`fmt.Println(days[0], days[2])\` prints two elements in one call. It puts one space between them. There is no comma in the output.
 
-Reading is cheap: one bounds check and a load. There is no lookup, no hashing, no scan. That is the whole reason arrays and slices are the default collection in Go.`,
-    exercise: `You are building a small scheduler view that shows the first and last working day of a fixed three-day window.
+Reading by index is fast. Go does one bounds check and reads the element. There is no search and no hashing. Hashing means turning a key into a position with a formula. Arrays and slices do not need that.`,
+    exercise: `Print the first and last elements of a three-element array. Print them on one line.
 
 1. Create \`days := [3]string{"Mon", "Tue", "Wed"}\`.
-2. Read the first slot and the last slot, using indexes rather than the literal strings.
-3. Print both in one call so they land on the same line.
+2. Read \`days[0]\` and the last element by index. Do not write the strings directly.
+3. Print both values in one \`fmt.Println\` call.
 
 \`\`\`
 Expected output:
 Mon Wed
 \`\`\`
 
-If your line has a comma in it, you used \`Printf\` with a comma in the format instead of \`Println\`.`,
+If your line has a comma in it, you used \`Printf\` with a comma in the format. Use \`Println\` instead.`,
     hints: [
-      "Indexes start at 0, so the first element is `days[0]`.",
-      "The last valid index in a three-element array is `2`, or `len(days)-1`.",
+      "Indexes start at 0. The first element is `days[0]`.",
+      "The last valid index is `2`, or `len(days)-1`.",
       "Print with `fmt.Println(days[0], days[2])`.",
     ],
     keyTakeaway:
-      "Array indexes run from `0` to `len(a)-1`. Go checks every access, so an out-of-range index panics instead of reading past the end.",
+      "Array indexes run from `0` to `len(a)-1`. Go checks every index, so a bad index panics instead of reading past the end.",
     starterCode: `package main
 
 import "fmt"
@@ -310,17 +318,17 @@ func main() {
     slug: "modifying-array-elements",
     explanationMarkdown: `# Arrays Copy on Assignment
 
-Here is a line that looks harmless and is not:
+Assigning an array copies every element. Passing an array to a function copies every element.
 
 \`\`\`go
 b := a
 \`\`\`
 
-If \`a\` is an array, that line copies every element. If \`a\` is a slice, it copies a small header and both names point at the same data. Same syntax, very different behaviour. This lesson is about the array half.
+If \`a\` is an array, this line copies every element. If \`a\` is a slice, this line copies only a small header. Both names then point at the same data. The syntax is the same. The result is different. This lesson covers arrays.
 
-## Writing to a slot changes that array only
+## How to write to an element
 
-Indexed assignment mirrors indexed reading:
+You write to an element with an index. \`a[0] = 99\` sets the first element.
 
 \`\`\`go
 a := [2]int{1, 2}
@@ -329,9 +337,9 @@ a[0] = 99
 fmt.Println(a) // [99 2]
 \`\`\`
 
-Nothing subtle yet. The interesting part starts when there are two variables.
+With two variables, the copy matters. See the next section.
 
-## The copy is deep, not a reference
+## What assignment copies
 
 \`\`\`go
 a := [2]int{1, 2}
@@ -342,7 +350,9 @@ fmt.Println(a) // [1 2]
 fmt.Println(b) // [99 2]
 \`\`\`
 
-\`b\` has its own storage. Changing \`b\` cannot touch \`a\`. The same happens when you pass an array to a function: the function gets a copy, so writes inside it are lost when it returns.
+\`b\` has its own storage. Changing \`b\` does not change \`a\`.
+
+The same rule applies to function calls. The function gets a copy. Writes inside the function change only the copy. The caller does not see those writes.
 
 \`\`\`go
 func zero(a [2]int) {
@@ -350,41 +360,41 @@ func zero(a [2]int) {
 }
 \`\`\`
 
-> **Gotcha:** this is the opposite of C, where an array name decays to a pointer, and the opposite of Python and JavaScript, where lists and arrays are references. Code copied from those languages will behave differently here, and the bug looks like "my function did nothing".
+> **Gotcha:** in C, an array name becomes a pointer to the first element. In Python and JavaScript, lists and arrays are references. A reference means another name for the same data. Go arrays are not references. Code from those languages can behave in a different way here. The bug looks like the function did nothing.
 
-## Why Go chose copying
+## Why Go copies arrays
 
-Copying makes reasoning local. If a function takes an array by value, you know it cannot change your data. No defensive copies, no hidden aliasing, no action at a distance.
+If a function takes an array by value, it cannot change your data. You do not need extra copies to protect your data. No other variable shares your storage in secret.
 
-The price is size. Copying a \`[1000]int\` on every call moves 8 KB. When the data is large, pass a pointer (\`*[1000]int\`) or use a slice. For the small fixed arrays where arrays make sense, the copy is cheap and the safety is worth it.
+The cost is size. Copying a \`[1000]int\` on every call moves 8 KB. Use a pointer, \`*[1000]int\`, or a slice when the data is large. For small fixed arrays, the copy is cheap.
 
-## Reading the rule from the type
+## How to tell from the type
 
-The type tells you what to expect. \`[3]int\` is a value, so assignment copies. \`[]int\` is a header, so assignment shares. When you see a function signature, look for the brackets: no number means shared data, a number means a private copy.
+\`[3]int\` is a value type. Assignment copies it. \`[]int\` is a header. Assignment copies the header and shares the data.
 
-That single glance prevents most of the surprises in this module.
+Look at the brackets in a function signature. A number in the brackets means a private copy. No number means shared data.
 
-A useful check when you review code: if a function seems to change an array and the caller cannot see it, look at the signature. Chances are the parameter has a number in its brackets. Changing it to a pointer makes the mutation explicit, and every caller can see that the array may change.`,
-    exercise: `A bug report claims that clearing one reading also changes the original. You are writing a small reproduction to prove that arrays do not work that way.
+Common mistake: a function tries to change an array, but the caller sees no change. Check the parameter type. It probably has a number in its brackets. Use a pointer parameter when the function must change the caller's array. That makes the change clear at every call.`,
+    exercise: `Copy an array, change the copy, and print both first elements.
 
-1. Start with \`a := [2]int{1, 2}\`.
-2. Copy it into \`b\` with a plain assignment.
+1. Write \`a := [2]int{1, 2}\`.
+2. Copy it with \`b := a\`.
 3. Set \`b[0] = 99\`.
-4. Print the first element of each array on one line.
+4. Print \`a[0]\` and \`b[0]\` on one line.
 
 \`\`\`
 Expected output:
 a[0]=1 b[0]=99
 \`\`\`
 
-If both print 99, you assigned a slice, not an array.`,
+If both print 99, you used a slice, not an array.`,
     hints: [
-      "A plain `b := a` on an array copies every element, so the two variables stop sharing anything.",
-      "Write to the copy with `b[0] = 99`, then read `a[0]` and `b[0]` separately.",
+      "Use `b := a`. On an array, this copies every element.",
+      "Write `b[0] = 99`. Then read `a[0]` and `b[0]`.",
       "Print with `fmt.Printf(\"a[0]=%d b[0]=%d\\n\", a[0], b[0])`.",
     ],
     keyTakeaway:
-      "Go arrays are value types. Assigning one or passing one to a function copies every element, so the original cannot be changed through the copy.",
+      "Assigning a Go array copies every element, so changing the copy does not change the original.",
     starterCode: `package main
 
 import "fmt"
@@ -416,9 +426,9 @@ func main() {
     slug: "multidimensional-arrays",
     explanationMarkdown: `# Grids Made of Arrays
 
-A board, a matrix, a pixel buffer, a seating plan. All of them are rows and columns. When the size is known, Go builds them out of arrays of arrays.
+A two-dimensional array in Go is an array of arrays. It holds rows and columns. Use it when both sizes are known when you write the program.
 
-The type reads left to right: \`[2][3]int\` is an array of 2 things, each of which is a \`[3]int\`.
+Read the type from left to right. \`[2][3]int\` is an array of 2 elements. Each element is a \`[3]int\`.
 
 | Type | Shape | Valid indexes |
 | :--- | :--- | :--- |
@@ -434,55 +444,57 @@ grid := [2][2]int{
 fmt.Println(grid[1][1]) // 1
 \`\`\`
 
-## Row first, column second
+## How to read and write a cell
 
-The outer index picks the row. The inner index picks the column inside that row. \`grid[1][0]\` means "second row, first column".
+The first index picks the row. The second index picks the column in that row. \`grid[1][0]\` means second row, first column.
 
-Getting this backwards is the most common bug in grid code. It rarely crashes, because both indexes are in range. It just gives you a transposed result, and you find out when the image comes out rotated the wrong way.
+Common mistake: write the indexes in the wrong order. This often does not crash. Both indexes can be in range. You get a result with rows and columns swapped. You find the bug later, for example when an image comes out rotated the wrong way.
 
-## The whole grid is one block
+## How the values are stored
 
-A \`[2][3]int\` holds six ints next to each other in memory. There are no row pointers and no separate allocations. The compiler knows the total size, and iteration walks a straight line through memory.
+A \`[2][3]int\` holds six ints next to each other in memory. There are no pointers to rows. There are no separate allocations for each row. Allocation means reserving memory.
 
-That is what makes arrays good for image and matrix work you plan to scan in order. A slice of slices looks similar in code but can scatter rows across the heap.
+The compiler knows the total size. A loop goes through the values in order.
 
-## Each row must fit its own type
+Arrays fit image and matrix work that scans values in order. A slice of slices looks similar in code, but its rows can sit in different places in memory.
 
-The braces are not decoration. Every inner literal must match the row type exactly:
+## How each row is checked
+
+Every inner literal must match the row type exactly. The braces define each row.
 
 \`\`\`go
 ok := [2][2]int{{1, 0}, {0, 1}}     // fine
 bad := [2][2]int{{1, 0}, {0, 1, 2}} // compile error: too many values
 \`\`\`
 
-If you want rows of different lengths, you do not want a 2D array. You want a slice of slices, \`[][]int\`, where each row carries its own length.
+Use \`[][]int\` when rows have different lengths. Each row in a slice of slices has its own length.
 
-> **Gotcha:** \`len(grid)\` gives the number of rows, not the number of cells. For a \`[2][3]int\` that is 2. The cell count is \`len(grid) * len(grid[0])\`, and both numbers are fixed by the type.
+> **Gotcha:** \`len(grid)\` gives the number of rows. It does not give the number of cells. For a \`[2][3]int\`, \`len(grid)\` is 2. The cell count is \`len(grid) * len(grid[0])\`. Both numbers come from the type.
 
-## When a grid should be a slice instead
+## When to use a slice instead
 
-Fixed arrays only work when both dimensions are known in the source. Board games with a set board, small matrix math, colour tables: good fit. Anything loaded from a file or sized by a request: use \`[][]int\` and build the rows at runtime.
+Use a fixed two-dimensional array only when both sizes are known in the source code. Good uses are a board game with a set board, small matrix math, and colour tables.
 
-Choosing the wrong one shows up as a compile error when you try to pass a \`[2][2]int\` to a function that wants \`[][]int\`. They are not related types, even though they print the same way.`,
-    exercise: `You are writing the test fixture for a 2 by 2 identity matrix used by an image rotation function.
+Use \`[][]int\` when the size comes from a file or from a request. Build the rows when the program runs.
 
-1. Build \`grid := [2][2]int{{1, 0}, {0, 1}}\`.
-2. Read the two diagonal cells, \`grid[0][0]\` and \`grid[1][1]\`.
-3. Print them on one line with the label shown.
+\`[2][2]int\` and \`[][]int\` are different types. Passing one where the other is expected is a compile error, even though both print in a similar way.`,
+    exercise: `Build a 2 by 2 array. Print the two diagonal cells on one line.
+
+1. Write \`grid := [2][2]int{{1, 0}, {0, 1}}\`.
+2. Read \`grid[0][0]\` and \`grid[1][1]\`.
+3. Print the label \`diag:\` and both values on one line.
 
 \`\`\`
 Expected output:
 diag: 1 1
-\`\`\`
-
-The zeros on the other diagonal are the part that proves the rotation is correct.`,
+\`\`\``,
     hints: [
-      "A 2D array literal nests one brace per row inside the outer braces.",
-      "The diagonal cells are where the row index equals the column index.",
+      "Use one inner brace group for each row: `{{1, 0}, {0, 1}}`.",
+      "The diagonal cells are where the row index equals the column index: `grid[0][0]` and `grid[1][1]`.",
       "Print with `fmt.Println(\"diag:\", grid[0][0], grid[1][1])`.",
     ],
     keyTakeaway:
-      "`[R][C]T` is an array of rows, each row a fixed array, stored as one contiguous block. The outer index is the row and the inner index is the column.",
+      "`[R][C]T` is an array of fixed rows stored next to each other. The first index is the row. The second index is the column.",
     starterCode: `package main
 
 import "fmt"
@@ -516,7 +528,7 @@ func main() {
     slug: "array-length",
     explanationMarkdown: `# Length Is Known at Compile Time
 
-\`len\` looks like a function call. On an array it is resolved by the compiler, so \`len(a)\` for a \`[4]int\` is the constant 4. There is no work at runtime and no way for the answer to change while the program runs.
+On an array, \`len\` is a constant. A constant is a value fixed when the program is compiled. Compile time is when the compiler builds the program. For a \`[4]int\`, \`len(a)\` is always 4. The program does no work to find it at runtime. The answer cannot change while the program runs.
 
 | Call | On an array | On a slice |
 | :--- | :--- | :--- |
@@ -530,9 +542,9 @@ fmt.Println(len(scores))      // 4
 fmt.Println(len(scores) == 4) // true
 \`\`\`
 
-## Looping without hardcoding
+## How to loop over an array
 
-\`range\` gives you the index and the value, and it stops at the array's length by itself. That keeps the loop correct if the array changes size later.
+\`range\` gives you the index and the value. It stops at the length of the array. You do not write the length yourself.
 
 \`\`\`go
 sum := 0
@@ -543,52 +555,54 @@ for _, s := range scores {
 fmt.Println(sum) // 100
 \`\`\`
 
-The blank identifier matters. Go refuses to compile an unused variable, so when you ignore the index you must write \`_\` in its place.
+Use \`_\` for the index when you do not need it. \`_\` is the blank identifier. Go does not compile a variable that you do not use. \`_\` lets you ignore the index.
 
-## The count and the total belong together
+## What \`len\` costs
 
-Once you have the array, \`len\` costs nothing. So printing "4 scores totalling 100" is two cheap reads, not a pass over the data. The same is not true of a slice: its length is a field in the header, also cheap, but it changes as you append.
+\`len\` on an array costs nothing. The length is already in the type. Printing the count and a total does not require a pass over the data.
 
-That difference is the whole reason arrays are predictable. A function that receives a \`[4]int\` knows it has four elements without a check and without trusting a caller.
+A slice length is also cheap to read. It is a field in the slice header. A header is the small record that describes a slice. But a slice length changes when you use \`append\`.
 
-> **Why it matters:** a shared buffer with a length field can be wrong. A \`[4]int\` cannot be. When the size is part of the contract, put it in the type and let the compiler hold both sides to it.
+A function that takes a \`[4]int\` knows it has four elements. It does not need a check. It does not need to trust the caller.
 
-## Most collections should still be slices
+> **Why it matters:** a buffer with a separate length field can hold the wrong length. A \`[4]int\` cannot. Put the size in the type when the size must be exact. The compiler then checks both sides.
 
-In real programs, sizes come from data: lines in a file, rows in a response, items in a cart. Arrays only fit the cases where the size is a fact about the format.
+## When to use a slice instead
 
-A SHA-256 digest is the clean example:
+In most programs, the size comes from data. Examples are lines in a file, rows in a response, and items in a cart. Use a slice for these.
+
+Use an array only when the size is fixed by the format. A SHA-256 digest is always 32 bytes. SHA-256 is a hash function. A hash turns data into a fixed-size value.
 
 \`\`\`go
 var digest [32]byte
 \`\`\`
 
-Now a function that fills a digest cannot hand back 31 bytes, and one that reads one cannot be given a longer buffer. The type carries the guarantee.
+A function that fills a digest cannot return 31 bytes. A function that reads a digest cannot get a longer buffer. The type enforces the size.
 
-> **Gotcha:** you cannot grow an array. \`append\` does not take one, and \`scores = append(scores, 50)\` is a compile error. If the count is not final, start with a slice.
+> **Gotcha:** you cannot grow an array. \`append\` does not accept an array. \`scores = append(scores, 50)\` is a compile error. Use a slice when the count is not final.
 
-## A size you can trust
+## When to use an array
 
-Use an array when the number is part of the problem: a hash, a header, a fixed grid. Use a slice when the number comes from the world. The compiler can only defend a size it knows.`,
-    exercise: `A quiz page shows four fixed scores and a summary line. The summary must not repeat the number 4 anywhere, because the question count is set by the data.
+Use an array when the number is part of the problem. Examples are a hash, a header, and a fixed grid. Use a slice when the number comes from data outside the program. The compiler can check only a size that it knows.`,
+    exercise: `Add the values in a four-element array. Print the length and the total. Do not write the number 4 in your print code.
 
-1. Start with \`scores := [4]int{10, 20, 30, 40}\`.
-2. Add the elements with a \`range\` loop and a running total.
-3. Print the count from \`len\` and the total in the format shown.
+1. Write \`scores := [4]int{10, 20, 30, 40}\`.
+2. Use a \`range\` loop to add each value to a running total.
+3. Print \`len(scores)\` and the total in the format shown.
 
 \`\`\`
 Expected output:
 len=4 sum=100
 \`\`\`
 
-If you get \`sum=0\`, you put the total inside the loop instead of before it.`,
+If you get \`sum=0\`, you set the total inside the loop. Set it to 0 before the loop.`,
     hints: [
-      "`range` over an array gives index and value. Use `_` for the index you do not need.",
-      "`len(scores)` gives the count, and `sum += s` adds each value to the running total.",
+      "Use `range` over the array. Write `_` for the index you do not need.",
+      "Use `len(scores)` for the count. Use `sum += s` to add each value.",
       "Print with `fmt.Printf(\"len=%d sum=%d\\n\", len(scores), sum)`.",
     ],
     keyTakeaway:
-      "`len` on an array is a compile-time constant, which makes arrays safe for fixed-size data like hashes and headers. If the count can change, use a slice.",
+      "`len` on an array is fixed at compile time, so arrays fit fixed data like hashes. Use a slice when the count can change.",
     starterCode: `package main
 
 import "fmt"
@@ -626,15 +640,15 @@ func main() {
     slug: "slice-declaration",
     explanationMarkdown: `# Slices Describe a Window
 
-Most lists in real code have no fixed size. Log lines, search results, items in a cart. You do not know the count when you write the program, so an array is the wrong tool.
+A slice is a list of values with no fixed size in its type. Use a slice when you do not know the count when you write the program. Examples are log lines, search results, and items in a cart.
 
-A slice is the answer. It is a small value that describes a window onto a larger array: where the data starts, how much of it you can see, and how much room the underlying array has.
+A slice is a small value that describes part of a larger array. The array under the slice is called the backing array. The slice stores three things. A pointer says where the data starts. The length says how many elements you can use. The capacity says how far the slice can grow before new memory is needed. A pointer is a value that holds a memory address.
 
 | Part | Meaning |
 | :--- | :--- |
-| pointer | where the window starts |
+| pointer | where the data starts |
 | length | how many elements you can read and write |
-| capacity | how far the window can grow before new memory is needed |
+| capacity | how far it can grow before new memory is needed |
 
 \`\`\`go
 var s []int
@@ -644,17 +658,17 @@ fmt.Println(len(s))   // 0
 fmt.Println(cap(s))   // 0
 \`\`\`
 
-## The type has no number in it
+## What the slice type means
 
-\`[]int\` is a slice of ints. There is no count in the type, because the count changes as the program runs. An array is \`[3]int\`; a slice is \`[]int\`. That empty pair of brackets is the whole difference.
+\`[]int\` is a slice of ints. There is no count in the type. The count changes as the program runs. An array is \`[3]int\`. A slice is \`[]int\`. The empty brackets are the difference.
 
-Because the size is not in the type, a function that takes \`[]int\` can accept a slice of any length. That flexibility is why slices carry almost every list in Go.
+A function that takes \`[]int\` accepts a slice of any length. Slices carry almost every list in Go because the size can change.
 
-## nil is the natural zero
+## What \`var s []int\` gives you
 
-A slice declared with \`var\` has no backing array at all. It is \`nil\`, with length and capacity zero.
+\`var s []int\` declares a slice with no backing array. The slice is \`nil\`. \`nil\` means no value. Its length is 0. Its capacity is 0.
 
-That sounds fragile, but Go makes \`nil\` slices pleasant. \`len\` returns 0, \`range\` does nothing, and \`append\` allocates on the first write. You do not need to initialise a slice before using it.
+A nil slice is safe to use. \`len\` returns 0. A \`range\` loop runs zero times. \`append\` allocates memory on the first write. You do not need to set up a slice before you use it.
 
 \`\`\`go
 var s []int
@@ -663,9 +677,9 @@ s = append(s, 1)
 fmt.Println(s) // [1]
 \`\`\`
 
-> **Gotcha:** a nil slice and an empty slice behave the same in Go but print differently in JSON. \`var s []string\` encodes as \`null\`, while \`s := []string{}\` encodes as \`[]\`. If an API contract needs an empty array, allocate one.
+> **Gotcha:** a nil slice and an empty slice act the same in Go. They differ in JSON. JSON is a text format for data. \`var s []string\` becomes \`null\` in JSON. \`s := []string{}\` becomes \`[]\` in JSON. If an API needs an empty array, create an empty slice, not a nil slice. An API is a set of functions or endpoints that other code calls.
 
-## Array or slice, at a glance
+## Array or slice
 
 | Question | Array | Slice |
 | :--- | :--- | :--- |
@@ -674,30 +688,30 @@ fmt.Println(s) // [1]
 | Does assignment copy the data? | yes, all of it | no, just the header |
 | Safe zero value? | yes, all zeros | yes, nil |
 
-The last two rows are where most bugs live. Assignment copying is the array surprise from the previous lessons. Header copying is the slice surprise coming up.
+Assignment is where most bugs happen. Assigning an array copies all elements. Assigning a slice copies only the header.
 
-## Start with a slice unless you cannot
+## When to use a slice
 
-Reach for \`[]T\` by default. Pick \`[N]T\` only when the count is a fact about the data and you want the compiler to enforce it. That choice keeps your functions flexible and your memory use normal.`,
-    exercise: `You are writing the collector for a service health check. Before any probe has reported, the result list must exist, be empty, and cost nothing.
+Use \`[]T\` by default. Use \`[N]T\` only when the count is fixed by the data and you want the compiler to check it.`,
+    exercise: `Declare an empty slice. Print whether it is nil and its length.
 
-1. Declare \`var s []int\` with no literal and no \`make\`.
-2. Print whether it is nil.
-3. Print its length on the same line using \`%v\` and \`%d\`.
+1. Write \`var s []int\`. Write no values. Do not use \`make\`.
+2. Compare \`s\` with \`nil\`.
+3. Print the comparison result and \`len(s)\` on one line with \`%v\` and \`%d\`.
 
 \`\`\`
 Expected output:
 nil=true len=0
 \`\`\`
 
-The word \`nil\` never appears in the output. \`%v\` prints the boolean result of the comparison.`,
+The word \`nil\` does not appear in the output. \`%v\` prints \`true\` or \`false\` for the comparison.`,
     hints: [
-      "A slice declared with `var` and no value is nil, with length 0.",
-      "Compare with `s == nil` and read the size with `len(s)`.",
+      "Use `var s []int`. A slice declared this way is nil and has length 0.",
+      "Compare with `s == nil`. Read the length with `len(s)`.",
       "Print with `fmt.Printf(\"nil=%v len=%d\\n\", s == nil, len(s))`.",
     ],
     keyTakeaway:
-      "A slice is a header of pointer, length and capacity. `var s []int` gives you a nil slice with length 0 that is still safe to append to.",
+      "A slice stores a pointer, a length, and a capacity. `var s []int` gives a nil slice with length 0, and `append` works on it.",
     starterCode: `package main
 
 import "fmt"
@@ -725,13 +739,13 @@ func main() {
     slug: "slice-initialization",
     explanationMarkdown: `# Make Reserves Room
 
-If you know a list will hold a thousand entries, telling Go that up front saves repeated copying. \`make\` is how you say it.
+\`make\` creates a slice with a set length and capacity. Use it when you know the final size in advance. Go then copies less often.
 
 \`\`\`go
 s := make([]int, 2, 5)
 \`\`\`
 
-That line reads as: a slice of ints, with 2 elements ready to use, backed by room for 5.
+This line means: a slice of ints with 2 elements ready to use, and room for 5 elements in total.
 
 | Call | Length | Capacity | Elements |
 | :--- | :--- | :--- | :--- |
@@ -739,9 +753,11 @@ That line reads as: a slice of ints, with 2 elements ready to use, backed by roo
 | \`make([]int, 2, 5)\` | 2 | 5 | two zeros, room for three more |
 | \`make([]int, 0, 5)\` | 0 | 5 | none, room for five |
 
-## Length is usable now, capacity is room later
+## How length and capacity differ
 
-With a length of 2, \`s[0]\` and \`s[1]\` are valid. You can assign to them straight away because the elements exist and hold zeros.
+Length is the number of elements you can use now. Capacity is the total room in the backing array.
+
+With length 2, \`s[0]\` and \`s[1]\` are valid. The elements exist and hold zero values. You can assign to them at once.
 
 \`\`\`go
 s := make([]int, 2, 5)
@@ -750,13 +766,13 @@ s[0], s[1] = 10, 20
 fmt.Println(s) // [10 20]
 \`\`\`
 
-With a length of 0, indexing panics. The capacity does not make \`s[0]\` valid. Capacity only tells \`append\` how far it can write before it must allocate.
+Capacity does not make an index valid. With length 0, \`s[0]\` panics. Panic means the program stops with an error. Use \`append\` to increase the length.
 
-> **Gotcha:** \`make([]int, 0, 5)\` followed by \`s[0] = 1\` panics with "index out of range". The room exists, but the slice says it is empty. Use \`append\` to move the length forward.
+> **Gotcha:** \`make([]int, 0, 5)\` then \`s[0] = 1\` panics with "index out of range". The room exists, but the length is 0. Use \`append\` to move the length forward.
 
-## Why the third argument exists
+## Why set a capacity
 
-Every \`append\` that exceeds capacity copies the whole backing array into a bigger one. In a loop that builds a large list, that copy happens many times.
+When \`append\` goes past the capacity, Go allocates a new backing array. It copies all elements into the new array. In a loop that builds a large list, this copy happens many times.
 
 \`\`\`go
 results := make([]int, 0, len(input))
@@ -765,34 +781,34 @@ for _, v := range input {
 }
 \`\`\`
 
-Here the slice is empty but the buffer is sized. Every append fits, so the loop does one allocation instead of a dozen.
+The slice starts empty, but the backing array has enough room. Every \`append\` fits. The loop allocates once instead of many times.
 
-## Capacity is a hint, not a limit
+## What capacity does not do
 
-You cannot append past capacity without allocation, but you can always reach capacity. \`cap(s)\` reports the current ceiling, and it grows when needed. Passing a capacity to \`make\` does not cap the final size; it only avoids early reallocations.
+Capacity is a starting size, not a maximum size. \`cap(s)\` reports the current capacity. When \`append\` needs more room, Go allocates a larger array. The slice can always grow past the first capacity.
 
-If you guess low, the code is still correct. It just copies more. If you guess high, you hold memory you may not use. For a thousand items the guess is easy. For a value you cannot predict, leave it out and let \`append\` handle it.
+If you guess the capacity too low, the code still works. Go just copies more often. If you guess too high, you hold memory you may not use. Leave capacity out when you cannot predict the size. Let \`append\` handle it.
 
-One constraint: the capacity must be at least the length. \`make([]int, 5, 2)\` is a compile error, and a negative size panics at runtime.`,
-    exercise: `You are pre-building a fixed-size report buffer that starts with two known totals and can grow to five rows before it needs more memory.
+The capacity must be at least the length. \`make([]int, 5, 2)\` is a compile error. A negative size panics when the program runs.`,
+    exercise: `Create a slice with length 2 and capacity 5. Fill the two elements. Print the contents, length, and capacity.
 
-1. Create \`s := make([]int, 2, 5)\`.
-2. Fill the two existing slots with 10 and 20.
-3. Print the contents, the length and the capacity in one line.
+1. Write \`s := make([]int, 2, 5)\`.
+2. Set \`s[0]\` to 10 and \`s[1]\` to 20.
+3. Print the slice, \`len(s)\`, and \`cap(s)\` on one line.
 
 \`\`\`
 Expected output:
 [10 20] len=2 cap=5
 \`\`\`
 
-If you get \`len=0\`, you passed 0 as the length and then indexed a slot that did not exist yet.`,
+If you get \`len=0\`, you passed 0 as the length. Indexing then fails because no elements exist yet.`,
     hints: [
-      "`make([]T, len, cap)` sets both numbers, and the length is what you can index today.",
-      "Assign the two slots with `s[0], s[1] = 10, 20`.",
+      "Use `make([]T, len, cap)`. The length is the number of elements you can index now.",
+      "Assign with `s[0], s[1] = 10, 20`.",
       "Print with `fmt.Printf(\"%v len=%d cap=%d\\n\", s, len(s), cap(s))`.",
     ],
     keyTakeaway:
-      "`make([]T, len, cap)` gives you `len` usable elements and `cap` total room. Pre-setting capacity avoids repeated copying when you know the final size.",
+      "`make([]T, len, cap)` creates `len` usable elements with `cap` total room. Set the capacity when you know the final size to avoid extra copies.",
     starterCode: `package main
 
 import "fmt"
@@ -822,13 +838,13 @@ func main() {
     slug: "slice-literals",
     explanationMarkdown: `# Slice Literals Skip the Count
 
-When you already know the values and the count does not matter, a slice literal is the shortest way to write them.
+A slice literal writes a slice with its values in one line. Use it when you know the values and do not need a fixed size.
 
 \`\`\`go
 tags := []string{"api", "v1", "prod"}
 \`\`\`
 
-Notice what is missing: a number between the brackets, and an ellipsis. The type is \`[]string\`, a slice. Go allocates a backing array just large enough and points the slice at it.
+There is no number in the brackets. There is no \`...\`. The type is \`[]string\`. Go allocates a backing array just large enough for the values. The slice points at that array.
 
 | Literal | Type | Fixed size |
 | :--- | :--- | :--- |
@@ -836,15 +852,17 @@ Notice what is missing: a number between the brackets, and an ellipsis. The type
 | \`[...]string{"a", "b"}\` | \`[2]string\` | yes |
 | \`[2]string{"a", "b"}\` | \`[2]string\` | yes |
 
-## One bracket pair decides the type
+## How the brackets decide the type
 
-The difference between a slice literal and an array literal is only what sits inside the brackets. Nothing means slice. A number or \`...\` means array.
+Empty brackets mean slice. A number in the brackets means array. \`...\` also means array.
 
-That one character changes assignment behaviour, function signatures, and whether \`append\` accepts the value. Read it carefully when you review code. A dropped pair of brackets in a struct field type is a real bug, and it compiles.
+This one difference changes three things. It changes what assignment copies. It changes what a function accepts. It changes whether \`append\` accepts the value.
 
-## A literal is already usable
+Check the brackets when you read code. If a struct field needs \`[3]int\` but you write \`[]int\`, the code still compiles. The bug appears later.
 
-You do not need \`make\` when you have the values. The slice comes with a length equal to the number of items and a capacity that matches.
+## How to use a slice literal
+
+You do not need \`make\` when you have the values. The length equals the number of values. The capacity equals the length.
 
 \`\`\`go
 tags := []string{"api", "v1", "prod"}
@@ -854,42 +872,42 @@ fmt.Println(len(tags)) // 3
 fmt.Println(cap(tags)) // 3
 \`\`\`
 
-Appending after that works normally. The first append will allocate, because the backing array is already full.
+\`append\` works on the slice. The first \`append\` allocates new memory, because the backing array is full.
 
-> **Gotcha:** an empty literal \`[]string{}\` is not nil. It has length 0 and a non-nil header, which is why it encodes as \`[]\` in JSON. \`var s []string\` encodes as \`null\`. Pick the one your API contract expects.
+> **Gotcha:** \`[]string{}\` is an empty slice. It is not nil. Its length is 0. It becomes \`[]\` in JSON. \`var s []string\` is nil. It becomes \`null\` in JSON. Choose the one your API expects.
 
-## Literals are for known, small lists
+## When to use a slice literal
 
-This form shines for defaults, allowed values, test fixtures and small lookup lists. It is a poor fit for data you read at runtime, because the compiler needs every element in the source.
+Use literals for small lists that you know in advance. Examples are default values, allowed values, test data, and small lookup lists.
 
-A common pattern is a package-level table of allowed methods:
+Do not use a literal for data the program reads at runtime. The compiler needs every element in the source code.
+
+A common use is a package-level list of allowed methods:
 
 \`\`\`go
 var allowedMethods = []string{"GET", "POST", "PUT"}
 \`\`\`
 
-Slices are values too, so treat that variable as read-only. Anyone in the package can append to it or overwrite a slot, and there is no \`const\` for slices in Go. If that matters, keep it unexported and hand out copies.
+Treat that variable as read-only. Anyone in the package can append to it or change an element. Go has no \`const\` for slices. Keep the variable unexported when other packages must not change it. Unexported means the name starts with a small letter. Other packages cannot use it. Hand out copies when callers need the values.`,
+    exercise: `Create a slice literal with three strings. Print the slice.
 
-Treat a shared literal as a constant even though the compiler cannot enforce it. One package changing that slice is enough to break every other caller, and the bug will look random.`,
-    exercise: `You are adding the default tag list for a container image. Three tags are known at build time and the list must be a slice so more can be appended later.
-
-1. Create \`tags\` as a slice literal holding \`api\`, \`v1\` and \`prod\`, in that order.
-2. Do not write a length anywhere.
-3. Print the slice with one call.
+1. Write \`tags\` as \`[]string{"api", "v1", "prod"}\`, in that order.
+2. Write no length or number in the brackets.
+3. Print \`tags\` with one \`fmt.Println\` call.
 
 \`\`\`
 Expected output:
 [api v1 prod]
 \`\`\`
 
-If your output has \`api v1 prod\` and no brackets, you printed the elements one by one instead of the slice.`,
+If the output has no brackets, you printed the elements one by one. Print the slice itself.`,
     hints: [
-      "A slice literal has empty brackets: `[]string{...}`. A number inside makes it an array.",
-      "Write the three values in order inside the braces, separated by commas.",
-      "`fmt.Println(tags)` prints a slice as `[api v1 prod]`.",
+      "Use empty brackets for a slice: `[]string{...}`. A number inside makes it an array.",
+      "Write the three values in order in the braces, with commas between them.",
+      "Print with `fmt.Println(tags)`. It prints `[api v1 prod]`.",
     ],
     keyTakeaway:
-      "`[]T{...}` builds a slice, while `[N]T{...}` and `[...]T{...}` build fixed arrays. The brackets decide the type before the values matter.",
+      "`[]T{...}` builds a slice. `[N]T{...}` and `[...]T{...}` build fixed arrays. The brackets decide the type.",
     starterCode: `package main
 
 import "fmt"
@@ -917,7 +935,7 @@ func main() {
     slug: "len-and-cap",
     explanationMarkdown: `# len Counts, cap Reserves
 
-Two numbers describe every slice, and they answer different questions. Mixing them up is how people write loops that skip data or panic on the last element.
+Every slice has two numbers. \`len(s)\` is the number of elements you can use now. \`cap(s)\` is the room in the backing array before \`append\` needs new memory. Do not mix them up. Mixing them up skips data in loops or panics on the last element.
 
 | Call | Question it answers |
 | :--- | :--- |
@@ -932,17 +950,17 @@ fmt.Println(len(s)) // 2
 fmt.Println(cap(s)) // 4
 \`\`\`
 
-## Length is the safe boundary
+## How far you can index
 
-Indexing is legal from 0 to \`len(s)-1\`. Capacity does not extend that range. A slice with length 2 and capacity 4 still panics on \`s[2]\`.
+Valid indexes run from 0 to \`len(s)-1\`. Capacity does not extend that range. A slice with length 2 and capacity 4 panics on \`s[2]\`.
 
-That surprises people who assume the room is usable. It is not. The elements past the length are either zero values waiting to be written by \`append\`, or leftover data from a previous use of the backing array.
+The room past the length is not usable elements. Those slots hold zero values, or old data from a previous use of the backing array.
 
-> **Gotcha:** \`for i := 0; i < cap(s); i++\` is a bug when \`len(s) < cap(s)\`. Loop to \`len(s)\` and let \`append\` move the boundary when you need more.
+> **Gotcha:** \`for i := 0; i < cap(s); i++\` is a bug when \`len(s) < cap(s)\`. Loop to \`len(s)\`. Use \`append\` when you need more elements.
 
-## Appending inside capacity is cheap
+## How \`append\` uses capacity
 
-When \`append\` fits in the current capacity, it writes into the existing backing array and returns a slice with a larger length. No allocation, no copy of the data.
+When \`append\` fits in the capacity, it writes into the existing backing array. It returns a slice with a larger length. It allocates no new memory. It copies no data.
 
 \`\`\`go
 s := make([]int, 0, 4)
@@ -955,36 +973,34 @@ s = append(s, 20)
 fmt.Println(len(s), cap(s)) // 2 4
 \`\`\`
 
-The capacity stays put until it runs out. That is why a capacity hint pays off in a loop: every append inside the budget avoids a copy.
+The capacity stays the same until \`append\` runs out of room. Setting a capacity saves copies in a loop. Each \`append\` inside the capacity avoids a copy.
 
-## Capacity growth is not a promise
+## What capacity growth means
 
-Once you exceed capacity, Go allocates a new backing array and copies the elements across. The new capacity is usually larger, but the exact number is an implementation detail. It has changed between Go versions.
+When \`append\` goes past the capacity, Go allocates a new backing array. It copies the elements into the new array. The new capacity is usually larger. The exact number is an implementation detail. It has changed between Go versions.
 
-So never compute a result from \`cap(s)\`. Print it for teaching, use it for allocation decisions, but do not write logic that depends on it being 8 or 16.
+Do not compute a result from \`cap(s)\`. Do not write logic that expects a capacity of 8 or 16. You may print \`cap(s)\` or use it to decide how much memory to reserve. The safe rule is this: capacity is at least the length. It may be more. It can grow.
 
-The safe mental model is: capacity is at least the length, it may be more, and it can grow. Anything beyond that is not yours to rely on.
+Length is the limit for indexing. \`s := make([]int, 0, 4)\` then \`s[0] = 1\` panics, even though the backing array has room. Capacity is only reserve room.`,
+    exercise: `Create an empty slice with capacity 4. Add two values. Print the length and capacity.
 
-That is also the reason a fresh slice can panic on the first write. \`s := make([]int, 0, 4)\` followed by \`s[0] = 1\` fails even though the backing array has room. Length is the contract. Capacity is only the reserve.`,
-    exercise: `You are filling a small queue with two jobs and want to confirm it never had to grow.
-
-1. Start with \`s := make([]int, 0, 4)\`.
-2. Append \`1\` and \`2\` as separate values in one call.
-3. Print the length and the capacity in the format shown.
+1. Write \`s := make([]int, 0, 4)\`.
+2. Write \`s = append(s, 1, 2)\`.
+3. Print \`len(s)\` and \`cap(s)\` in the format shown.
 
 \`\`\`
 Expected output:
 len=2 cap=4
 \`\`\`
 
-If \`cap\` is larger than 4, you probably appended before setting the capacity, or used a literal instead of \`make\`.`,
+If \`cap\` is larger than 4, you used a literal, or you appended before you set the capacity.`,
     hints: [
-      "`make([]int, 0, 4)` creates an empty slice with room for four elements.",
-      "`append(s, 1, 2)` adds both values and returns the updated slice.",
+      "Use `make([]int, 0, 4)`. Length is 0. Capacity is 4.",
+      "Use `s = append(s, 1, 2)`. Assign the result back to \`s\`.",
       "Print with `fmt.Printf(\"len=%d cap=%d\\n\", len(s), cap(s))`.",
     ],
     keyTakeaway:
-      "`len` is how much you can touch, `cap` is how much room exists before a reallocation. Index only up to `len`, and let `append` handle growth.",
+      "`len` is the number of usable elements. `cap` is the room before \`append\` needs new memory. Index only up to `len`.",
     starterCode: `package main
 
 import "fmt"
@@ -1014,7 +1030,7 @@ func main() {
     slug: "append",
     explanationMarkdown: `# append Returns a New Slice
 
-This is the line that trips up every new Go programmer at least once:
+\`append\` adds elements to a slice. It does not change your variable. It returns a new slice value. You must store that return value.
 
 \`\`\`go
 s := []int{1, 2}
@@ -1023,11 +1039,11 @@ append(s, 3)      // result thrown away
 fmt.Println(s)    // [1 2]
 \`\`\`
 
-\`append\` does not modify the variable you pass. It returns a slice, and you have to store it.
+In this code, \`s\` stays \`[1 2]\`. The new slice from \`append\` is thrown away.
 
-## The return value is the slice
+## How to store the result
 
-The reason is mechanical. A slice is a header of pointer, length and capacity. \`append\` may need a bigger backing array, so it creates a new one and returns a header that points at it. Your old variable still describes the old array.
+A slice is a header with a pointer, a length, and a capacity. \`append\` may need a bigger backing array. It then creates a new array. It returns a header that points at the new array. Your variable still points at the old array until you assign the result.
 
 \`\`\`go
 s := []int{1, 2}
@@ -1036,19 +1052,19 @@ s = append(s, 3)
 fmt.Println(s) // [1 2 3]
 \`\`\`
 
-The idiom is always \`s = append(s, x)\`. If you see a bare \`append(...)\` with no assignment, it is a bug, even if it compiles.
+Always write \`s = append(s, x)\`. A bare \`append(s, x)\` with no assignment is a bug, even though it compiles.
 
-> **Gotcha:** the compiler will not warn you. \`append(s, 3)\` is a valid expression, and its result is a valid value. Discarding it is legal Go, and the data silently never lands.
+> **Gotcha:** the compiler does not warn you. \`append(s, 3)\` is legal Go. Its result is a valid value. If you discard the result, the data is never added and no error appears.
 
-## Several values, then a whole slice
+## How to add several values
 
-\`append\` accepts more than one new element:
+\`append\` accepts more than one value in one call:
 
 \`\`\`go
 s = append(s, 3, 4)
 \`\`\`
 
-To add every element of another slice, use \`...\` after it. That spreads the slice into individual arguments:
+To add every element of another slice, write \`...\` after that slice. The \`...\` spreads the elements into separate arguments.
 
 \`\`\`go
 more := []int{5, 6}
@@ -1057,11 +1073,11 @@ s = append(s, more...)
 fmt.Println(s) // [1 2 3 4 5 6]
 \`\`\`
 
-Without the \`...\` you get a compile error, because \`append\` would see a \`[]int\` where an \`int\` is expected. It cannot guess that you meant the elements.
+Without \`...\`, you get a compile error. \`append\` expects an \`int\` there. You gave it a \`[]int\`.
 
-## nil is a fine starting point
+## How to append to a nil slice
 
-\`append\` works on a nil slice. The first call allocates exactly enough room, and the result is a normal slice.
+\`append\` works on a nil slice. The first call allocates enough room. The result is a normal slice.
 
 \`\`\`go
 var s []string
@@ -1070,33 +1086,35 @@ s = append(s, "ready")
 fmt.Println(s) // [ready]
 \`\`\`
 
-That makes a common pattern safe: declare the result with \`var out []T\`, fill it in a loop, return it. No pre-check, no \`make\` needed. When the loop runs zero times you return nil, which ranges and len handle without complaint.
+This pattern is common: declare \`var out []T\`, add values in a loop, and return \`out\`. You need no check first. You need no \`make\`. If the loop runs zero times, you return nil. \`len\` and \`range\` work on nil with no error.
 
-## Appending to a shared backing array
+## Common mistake with shared backing arrays
 
-If two slices share an array and there is spare capacity, an append to one can write into space the other can see. The next lesson on backing arrays covers that. For now, remember the simple rule: own your result by assigning it, and copy when you need a true clone.
+If two slices share one backing array and there is spare capacity, \`append\` on one slice can write into space the other slice can see. A later lesson covers backing arrays in detail.
 
-One detail that confuses people: when the append fits in spare capacity, it writes into the existing array. The returned header is still the one you must keep, because only it has the new length. That is why the assignment is never optional, even when the data looks like it is already in place.`,
-    exercise: `You are assembling a list of job IDs from two sources: two known IDs, then a batch that arrives as its own slice.
+For now, keep two rules. Assign the result of \`append\`. Copy the data when you need a separate clone.
 
-1. Start with \`s := []int{1, 2}\`.
-2. Append \`3\` and \`4\` in one call.
-3. Put \`5\` and \`6\` in a slice called \`more\`, then append all of it with \`...\`.
-4. Print the final slice.
+When \`append\` fits in spare capacity, it writes into the existing array. You still must keep the returned header. Only that header has the new length.`,
+    exercise: `Append two values, then append a whole slice. Print the result.
+
+1. Write \`s := []int{1, 2}\`.
+2. Write \`s = append(s, 3, 4)\`.
+3. Write \`more := []int{5, 6}\`. Then write \`s = append(s, more...)\`.
+4. Print \`s\`.
 
 \`\`\`
 Expected output:
 [1 2 3 4 5 6]
 \`\`\`
 
-If the output is \`[1 2]\`, you forgot to assign the result of \`append\` back to \`s\`.`,
+If the output is \`[1 2]\`, you did not assign the result of \`append\` back to \`s\`.`,
     hints: [
-      "`append` returns the updated slice, so it must be assigned: `s = append(s, ...)`.",
-      "Several values go in one call, and a whole slice is spread with `more...`.",
-      "Finish with `fmt.Println(s)` to print all six values.",
+      "`append` returns the new slice. Assign it: `s = append(s, ...)`.",
+      "Put several values in one call. Spread a whole slice with `more...`.",
+      "Print with `fmt.Println(s)`.",
     ],
     keyTakeaway:
-      "`append` never mutates your variable. It returns a slice, so always write `s = append(s, x)`, and use `other...` to add a whole slice.",
+      "`append` returns a new slice instead of changing your variable. Always write `s = append(s, x)`. Use `other...` to add a whole slice.",
     starterCode: `package main
 
 import "fmt"
@@ -1130,7 +1148,7 @@ func main() {
     slug: "copy",
     explanationMarkdown: `# Copy Makes an Independent Clone
 
-A slice assignment does not clone. It copies the header, so both names keep pointing at the same elements. If you need a real second copy, \`copy\` is the tool.
+Assigning a slice does not make a clone. It copies the header. Both names point at the same elements. Use \`copy\` when you need a separate copy with its own backing array.
 
 \`\`\`go
 src := []int{10, 20, 30}
@@ -1138,11 +1156,11 @@ dst := make([]int, len(src))
 copy(dst, src)
 \`\`\`
 
-Now \`dst\` has its own backing array. Writing to one cannot change the other.
+\`dst\` now has its own backing array. Writing to \`dst\` does not change \`src\`. Writing to \`src\` does not change \`dst\`.
 
-## copy stops at the shorter side
+## How much \`copy\` copies
 
-\`copy(dst, src)\` moves \`min(len(dst), len(src))\` elements and returns that count. It never panics on a length mismatch. It just copies less than you might expect.
+\`copy(dst, src)\` copies the smaller of \`len(dst)\` and \`len(src)\` elements. It returns that number. It does not panic when the lengths differ. It copies less.
 
 | Lengths | Elements copied |
 | :--- | :--- |
@@ -1150,11 +1168,11 @@ Now \`dst\` has its own backing array. Writing to one cannot change the other.
 | \`len(dst) = 2\`, \`len(src) = 5\` | 2 |
 | \`len(dst) = 0\`, \`len(src) = 5\` | 0 |
 
-That last row is the classic bug. \`dst := []int{}\` has length zero, so \`copy(dst, src)\` copies nothing and returns 0. You need to allocate first.
+Common mistake: \`dst := []int{}\` has length 0. \`copy(dst, src)\` then copies nothing and returns 0. Allocate the destination first.
 
-> **Gotcha:** \`copy\` fills the destination from the start. It does not append and it does not grow the destination. Size the destination with \`make([]T, len(src))\` when you want a full clone.
+> **Gotcha:** \`copy\` fills the destination from the start. It does not append. It does not grow the destination. Use \`make([]T, len(src))\` to size the destination for a full clone.
 
-## The clone pattern
+## How to make a clone
 
 \`\`\`go
 src := []int{10, 20, 30}
@@ -1167,19 +1185,19 @@ fmt.Println(src[0]) // 10
 fmt.Println(dst[0]) // 99
 \`\`\`
 
-That is four lines, and it is worth memorising. Since Go 1.21 there is also \`slices.Clone(src)\`, which does the same thing and reads better. \`copy\` is still everywhere in older code and in code that reuses a buffer.
+Memorise these steps: allocate with \`make\`, then call \`copy\`. Since Go 1.21, \`slices.Clone(src)\` does the same and reads more clearly. \`copy\` is still common in older code and in code that reuses a buffer.
 
-## When you must copy
+## When to use \`copy\`
 
-Three situations come up often:
+Copy in these three cases:
 
-- **You are keeping a small piece of a huge buffer.** A sub-slice pins the whole backing array in memory. Copy the part you need and let the big one go.
-- **You are handing data to another goroutine.** Two goroutines writing the same backing array without a lock is a race. A copy gives each side its own memory.
-- **You are caching a result.** If a caller can mutate the slice you returned, your cache changes underneath you. Return a copy.
+- **You keep a small part of a huge buffer.** A sub-slice keeps the whole backing array in memory. Copy the part you need. Then the big buffer can be freed.
+- **You pass data to another goroutine.** A goroutine is a lightweight thread of execution run by Go. Two goroutines writing the same backing array without a lock cause a data race. A race means two parts read and write the same data at the same time with no order. A copy gives each side its own memory.
+- **You cache a result.** If a caller changes the slice you return, your cache changes too. Return a copy.
 
-## Copying part of a slice
+## How to copy part of a slice
 
-Because \`copy\` works on ranges, you can move a section without slicing:
+\`copy\` works on a range of a slice. You can copy into the middle without slicing syntax for the source.
 
 \`\`\`go
 whole := make([]int, 5)
@@ -1188,27 +1206,27 @@ n := copy(whole[1:], []int{7, 8})
 fmt.Println(whole, n) // [0 7 8 0 0] 2
 \`\`\`
 
-The destination window is two slots wide, so only two values move. This is how people insert into the middle of a slice without a loop.`,
-    exercise: `You are returning a configuration slice from a cache. A caller mutates the first element, and the next caller gets corrupted data. Fix it by cloning.
+The destination range \`whole[1:]\` starts at index 1. Only two values move because the source has two values. This is one way to insert values in the middle of a slice without a loop.`,
+    exercise: `Clone a slice with \`copy\`. Change the clone. Print both first elements.
 
-1. Start with \`src := []int{10, 20, 30}\`.
-2. Allocate \`dst\` with the same length as \`src\`.
-3. Copy the values across.
-4. Change \`dst[0]\` to 99 and print the first element of each slice.
+1. Write \`src := []int{10, 20, 30}\`.
+2. Allocate \`dst\` with length \`len(src)\` with \`make\`.
+3. Write \`copy(dst, src)\`.
+4. Set \`dst[0] = 99\`. Print \`src[0]\` and \`dst[0]\` on one line.
 
 \`\`\`
 Expected output:
 src[0]=10 dst[0]=99
 \`\`\`
 
-If both print 99, \`dst\` is an alias, not a clone. Check that you called \`make\`, not \`dst := src\`.`,
+If both print 99, \`dst\` shares the same backing array. Check that you used \`make\`. Do not write \`dst := src\`.`,
     hints: [
-      "`copy(dst, src)` only works on a destination that already has length.",
-      "Allocate with `dst := make([]int, len(src))` before calling `copy`.",
-      "After `copy(dst, src)`, set `dst[0] = 99` and print both first elements.",
+      "Use `copy(dst, src)`. It copies only into a destination that already has length.",
+      "Allocate first with `dst := make([]int, len(src))`. Then call `copy(dst, src)`.",
+      "Print with `fmt.Printf(\"src[0]=%d dst[0]=%d\\n\", src[0], dst[0])` after you set `dst[0] = 99`.",
     ],
     keyTakeaway:
-      "`copy(dst, src)` copies `min(len(dst), len(src))` elements into space that already exists. Allocate with `make` first, or you clone nothing.",
+      "`copy(dst, src)` copies the smaller length into space that already exists. Allocate with `make` first or it copies nothing.",
     starterCode: `package main
 
 import "fmt"
@@ -1242,9 +1260,9 @@ func main() {
     slug: "slicing-arrays-and-slices",
     explanationMarkdown: `# Slicing Takes a Half Open Range
 
-Paging, trimming a prefix, taking the first ten results. All of that is slicing, and Go does it with one syntax: \`s[low:high]\`.
+Slicing takes part of a slice or an array. You write \`s[low:high]\`. \`low\` is the first index. \`high\` is the stop index.
 
-The most important thing to know is that \`high\` is excluded. \`nums[1:4]\` gives you indexes 1, 2 and 3. That half-open choice is not an accident; it makes lengths add up without plus-one arithmetic.
+\`high\` is excluded. Excluded means not included. \`nums[1:4]\` gives indexes 1, 2, and 3. It does not give index 4. This is called a half-open range. The length is \`high - low\`, so lengths add up with no plus-one arithmetic.
 
 | Expression | Elements | Length |
 | :--- | :--- | :--- |
@@ -1261,61 +1279,61 @@ fmt.Println(mid)      // [20 30 40]
 fmt.Println(len(mid)) // 3
 \`\`\`
 
-## Missing bounds have defaults
+## What missing bounds mean
 
-\`low\` defaults to 0 and \`high\` defaults to \`len(s)\`. So \`s[:2]\` means the first two elements, and \`s[2:]\` means everything from index 2 to the end.
+\`low\` defaults to 0. \`high\` defaults to \`len(s)\`. So \`s[:2]\` means the first two elements. \`s[2:]\` means all elements from index 2 to the end.
 
-Both are common in real code because they survive a change in length. \`s[len(s)-1:]\` still gives the last element when the slice grows.
+These forms stay correct when the length changes. \`s[len(s)-1:]\` gives the last element even after the slice grows.
 
-> **Gotcha:** the bounds are checked against capacity, not against length, when you slice a slice. \`s[0:cap(s)]\` is legal even when \`len(s)\` is smaller. It re-exposes the spare room as elements, including whatever data was there before. That is useful for buffers and dangerous for data you thought was hidden.
+> **Gotcha:** when you slice a slice, Go checks the bounds against capacity, not length. \`s[0:cap(s)]\` is legal even when \`len(s)\` is smaller. It makes the spare room into elements again. Those elements hold old data. This is useful for buffers. It is dangerous when you thought the data was hidden.
 
-## The result shares memory
+## How slicing shares memory
 
-Slicing does not copy. \`mid\` points into the same backing array as \`nums\`, just starting later and ending sooner.
+Slicing does not copy data. \`mid\` points into the same backing array as \`nums\`. It starts later and ends sooner.
 
-That makes slicing O(1). It also means writing to \`mid[0]\` changes \`nums[1]\`. The next lessons cover that in detail, because it causes real bugs in real code.
+Slicing is O(1). O(1) means the work does not grow with the size of the slice. Writing to \`mid[0]\` changes \`nums[1]\`. Later lessons cover this in detail.
 
-For a slice of strings this is usually fine. For a slice of byte buffers, shared memory plus an append is how one request corrupts another.
+Shared memory is usually fine for a slice of strings. For byte buffers, shared memory plus an \`append\` can let one request change another request's data.
 
-## Cap the slice when you need isolation
+## How to cap a slice
 
-The three-index form controls capacity as well:
+The three-index form \`s[low:high:max]\` also sets capacity:
 
 \`\`\`go
 part := nums[1:3:3]
 \`\`\`
 
-Here the length is 2 and the capacity is 2. An append to \`part\` must allocate, so it cannot overwrite \`nums[3]\`. Use this when you hand a sub-slice to code that might append to it.
+Length is 2. Capacity is 2. An \`append\` to \`part\` must allocate new memory. It cannot overwrite \`nums[3]\`. Use this form when you pass a sub-slice to code that might append to it.
 
-## Slicing an array works too
+## How to slice an array
 
-The same syntax applies to arrays, and the result is a slice that points at the array:
+The same syntax works on an array. The result is a slice that points at the array:
 
 \`\`\`go
 var buf [8]byte
 head := buf[:4]
 \`\`\`
 
-This is how you pass part of a fixed buffer to code that wants a slice. The array stays fixed; the slice is just a window onto it.`,
-    exercise: `A log viewer needs the middle three events from a five-event page. You want the sub-slice, not a new copy.
+Use this to pass part of a fixed buffer to code that wants a slice. The array stays fixed. The slice shows part of it.`,
+    exercise: `Slice indexes 1 to 3 from a five-element slice. Print the result. Do not copy the data.
 
-1. Start with \`nums := []int{10, 20, 30, 40, 50}\`.
-2. Take the range that starts at index 1 and stops before index 4.
-3. Print the result.
+1. Write \`nums := []int{10, 20, 30, 40, 50}\`.
+2. Write \`mid := nums[1:4]\`.
+3. Print \`mid\`.
 
 \`\`\`
 Expected output:
 [20 30 40]
 \`\`\`
 
-A result of \`[20 30 40 50]\` means your upper bound was 5, not 4.`,
+If you get \`[20 30 40 50]\`, your upper bound was 5. Use 4.`,
     hints: [
-      "The lower bound is included and the upper bound is excluded, so start at 1 and stop at 4.",
-      "Write `nums[1:4]` and store it in a variable.",
-      "`fmt.Println(mid)` prints `[20 30 40]`.",
+      "The lower bound is included. The upper bound is excluded. Start at 1 and stop at 4.",
+      "Write `mid := nums[1:4]`.",
+      "Print with `fmt.Println(mid)`. It prints `[20 30 40]`.",
     ],
     keyTakeaway:
-      "`s[low:high]` includes `low` and excludes `high`, costs no allocation, and shares the original backing array.",
+      "`s[low:high]` includes `low` and excludes `high`. It allocates no new memory and shares the backing array.",
     starterCode: `package main
 
 import "fmt"
@@ -1345,7 +1363,7 @@ func main() {
     slug: "nil-slices",
     explanationMarkdown: `# A Nil Slice Is Ready to Use
 
-Most languages make you initialise a list before you use it. Go does not. A nil slice is a working, empty slice, and \`append\` will allocate on the first write.
+A nil slice is an empty slice with no backing array. \`var s []T\` declares one. You can use it at once. \`append\` allocates memory on the first write.
 
 \`\`\`go
 var s []string
@@ -1355,9 +1373,9 @@ s = append(s, "ready")
 fmt.Println(s)      // [ready]
 \`\`\`
 
-No \`make\`, no constructor, no nil check. That is the intended way to build a slice you fill later.
+You need no \`make\`. You need no constructor. You need no nil check. This is the normal way to start a slice you fill later.
 
-## Which operations are safe
+## Which operations work on a nil slice
 
 | Operation | On a nil slice |
 | :--- | :--- |
@@ -1368,13 +1386,13 @@ No \`make\`, no constructor, no nil check. That is the intended way to build a s
 | \`copy(dst, s)\` | copies nothing, returns 0 |
 | \`s[0]\` | panics |
 
-Reading is safe because there is nothing to read. Writing by index panics because there is no backing array and no length to index into. Growing by \`append\` is safe because it allocates a new array first.
+Reading is safe because there is nothing to read. Writing by index panics because there is no backing array and no length. Growing with \`append\` is safe because \`append\` allocates a new array first.
 
-> **Gotcha:** \`append\` returns a new slice, so a nil slice only becomes usable when you assign the result. \`append(s, "x")\` on its own leaves \`s\` nil and throws the new slice away.
+> **Gotcha:** \`append\` returns a new slice. Assign the result, or \`s\` stays nil. \`append(s, "x")\` alone leaves \`s\` nil and throws the new slice away.
 
-## nil and empty are different values
+## How nil differs from empty
 
-Both have length 0 and behave the same in Go code. They differ when they leave Go:
+Both nil and empty slices have length 0. Both act the same in Go code. They differ when data leaves Go, for example in JSON. JSON is a text format for data.
 
 \`\`\`go
 var a []string   // nil  -> JSON null
@@ -1384,13 +1402,13 @@ json.Marshal(a) // null
 json.Marshal(b) // []
 \`\`\`
 
-If a client expects a list, \`null\` can break it. That is the one case where the choice matters. Otherwise, prefer \`var s []T\`: it allocates nothing and reads cleanly.
+If a client expects a list, \`null\` can break it. That is the one case where the choice matters. In other cases, use \`var s []T\`. It allocates nothing.
 
-\`s == nil\` is also a useful signal. Some APIs return nil to mean "not loaded" and an empty slice to mean "loaded, found nothing". Go can express both, and callers can tell them apart.
+\`s == nil\` can also carry meaning. Some APIs return nil for "not loaded". They return an empty slice for "loaded, found nothing". Go can express both. Callers can tell them apart.
 
-## Where the pattern shows up
+## How a nil slice is used to collect values
 
-The most common shape is a function that collects results:
+A common pattern is a function that collects results:
 
 \`\`\`go
 func activeUsers(users []User) []User {
@@ -1404,30 +1422,30 @@ func activeUsers(users []User) []User {
 }
 \`\`\`
 
-If no user matches, \`out\` is nil. The caller can call \`len\` on it, range over it, or append to it without a check. That is a lot of safety for one \`var\`.
+If no user matches, \`out\` is nil. The caller can call \`len\` on it, loop over it with \`range\`, or append to it with no check first.
 
-## Do not test for nil by reflex
+## When to check for nil
 
-Since nil slices work, a nil check before ranging or appending is noise. The one place to check is when nil versus empty carries meaning in your own API. Everywhere else, let the language handle it and keep the function shorter.`,
-    exercise: `You are writing a queue that starts empty and takes its first job from a normal append. No constructor, no make call.
+Do not check for nil before a \`range\` loop or an \`append\`. Nil slices work with both. Check for nil only when nil versus empty means something in your own API. In all other cases, let Go handle it.`,
+    exercise: `Start with a nil slice. Append one string. Print the slice. Use no \`make\` call.
 
-1. Declare \`var s []string\` with no value.
-2. Append \`"ready"\` to it and assign the result back.
-3. Print the slice.
+1. Write \`var s []string\`.
+2. Write \`s = append(s, "ready")\`.
+3. Print \`s\`.
 
 \`\`\`
 Expected output:
 [ready]
 \`\`\`
 
-If the output is \`[]\`, you called \`append\` without assigning the result.`,
+If the output is \`[]\`, you called \`append\` and did not assign the result back to \`s\`.`,
     hints: [
-      "A nil slice needs no setup; `append` will allocate the backing array on the first call.",
-      "Write `s = append(s, \"ready\")`, with the assignment.",
-      "`fmt.Println(s)` prints `[ready]`.",
+      "Use a nil slice. `append` allocates the backing array on the first call.",
+      "Write `s = append(s, \"ready\")`. Include the assignment.",
+      "Print with `fmt.Println(s)`. It prints `[ready]`.",
     ],
     keyTakeaway:
-      "A nil slice is safe to `len`, `range` and `append`. It only becomes a problem when you index it before anything has been added.",
+      "A nil slice works with `len`, `range`, and `append`. It fails only when you index it before any value has been added.",
     starterCode: `package main
 
 import "fmt"
@@ -1457,7 +1475,7 @@ func main() {
     slug: "slice-internals",
     explanationMarkdown: `# A Slice Is Three Words
 
-A slice looks like a list, but it is really a tiny struct passed by value. On a 64-bit machine it is 24 bytes: a pointer, a length and a capacity.
+A slice is a small struct passed by value. On a 64-bit machine it is 24 bytes. It holds a pointer, a length, and a capacity.
 
 \`\`\`go
 type sliceHeader struct {
@@ -1467,17 +1485,17 @@ type sliceHeader struct {
 }
 \`\`\`
 
-That is not the real declaration in the runtime, but it is accurate enough to reason about every slice bug you will meet.
+This code is not the real declaration in the runtime. It is accurate enough to reason about slice bugs.
 
 | Word | What it holds |
 | :--- | :--- |
-| pointer | address of the first visible element |
-| length | how many elements you can index |
-| capacity | how many fit before \`append\` reallocates |
+| pointer | address of the first element you can see |
+| length | number of elements you can index |
+| capacity | number that fit before \`append\` allocates a new array |
 
-## Passing a slice copies the header
+## How passing a slice works
 
-When you call a function with a slice, Go copies those 24 bytes. The new header points at the same backing array.
+When you pass a slice to a function, Go copies those 24 bytes. The new header points at the same backing array.
 
 \`\`\`go
 func zeroFirst(s []int) {
@@ -1492,13 +1510,13 @@ zeroFirst(nums)
 fmt.Println(nums) // [0 6 7]
 \`\`\`
 
-The function did not receive the slice variable. It received a copy of the description, and that description points at your data. So writing \`s[0]\` lands in your array.
+The function gets a copy of the header. It does not get your slice variable. The copy points at your data. So writing \`s[0]\` changes your array.
 
-> **Why it matters:** this is the opposite of an array, where the call copies every element. A slice gives a function cheap access to your data, and the bill is that the function can change it. That is why the standard library documents which functions mutate their input.
+> **Why it matters:** an array copies every element when you pass it. A slice does not. A function gets cheap access to your data, and it can change that data. The standard library documents which functions change their input.
 
-## What does not travel back
+## What does not change in the caller
 
-The function can write elements. It cannot change your length or capacity, because those live in your copy of the header.
+The function can write elements. It cannot change your length or capacity. Your length and capacity stay in your copy of the header.
 
 \`\`\`go
 func addOne(s []int) {
@@ -1511,7 +1529,7 @@ addOne(nums)
 fmt.Println(nums) // [5 6 7]
 \`\`\`
 
-Inside the function the append may allocate a new array and fill the local header. The caller's header still points at the old array with length 3. The work is lost.
+Inside the function, \`append\` may allocate a new array. It fills the local header with the new array. Your header still points at the old array with length 3. The new element is lost to the caller.
 
 To return more data, return the slice:
 
@@ -1523,30 +1541,31 @@ func addOne(s []int) []int {
 nums = addOne(nums)
 \`\`\`
 
-## Reading a signature with this in mind
+## What a slice parameter means
 
-When a function takes \`[]T\`, assume it may change the elements. When it returns \`[]T\`, it may have grown or replaced the slice. When you need both, take a slice and return a slice.
+If a function takes \`[]T\`, assume it may change the elements. If it returns \`[]T\`, it may have grown or replaced the slice. If you need both, take a slice and return a slice.
 
-You cannot see the header fields directly in Go. \`len\` and \`cap\` read them for you, and there is no API to set them. The mental model is enough: element writes are shared, header changes are local.`,
-    exercise: `You are testing a helper that clears the first slot of a reading buffer before reuse. The call must change the caller's slice, and you want to prove it does.
+You cannot see the header fields directly in Go. \`len\` and \`cap\` read them for you. There is no API to set them. Element writes are shared. Header changes are local.`,
+    exercise: `Write a function that clears the first element of a slice.
 
-1. Define \`func zeroFirst(s []int)\` that sets \`s[0]\` to 0 when the slice is not empty.
+1. Define \`func zeroFirst(s []int)\`. Set \`s[0]\` to 0 if the slice is not empty.
 2. Create \`nums := []int{5, 6, 7}\` in \`main\`.
-3. Call the function and print \`nums\`.
+3. Call \`zeroFirst(nums)\`.
+4. Print \`nums\`.
 
 \`\`\`
 Expected output:
 [0 6 7]
 \`\`\`
 
-If the output is \`[5 6 7]\`, you returned a new slice from the function instead of writing through the one you were given.`,
+If the output is \`[5 6 7]\`, you returned a new slice. Write through the slice you were given.`,
     hints: [
-      "A slice argument shares the backing array, so writing `s[0]` is visible to the caller.",
-      "Guard the write with `if len(s) > 0` before touching index 0.",
-      "In `main`, call `zeroFirst(nums)` and then `fmt.Println(nums)`.",
+      "Use `s[0] = 0`. A slice argument uses the same backing array, so the caller sees the write.",
+      "Put the write inside `if len(s) > 0`.",
+      "In `main`, write `zeroFirst(nums)` and then `fmt.Println(nums)`.",
     ],
     keyTakeaway:
-      "A slice is a pointer, a length and a capacity passed by value. Element writes are visible to the caller, but reassigning the slice is not.",
+      "A slice passed to a function shares its backing array, so element writes are visible to the caller, but header changes are not.",
     starterCode: `package main
 
 import "fmt"
@@ -1588,7 +1607,7 @@ func main() {
     slug: "backing-arrays",
     explanationMarkdown: `# Sub Slices Share Memory
 
-Slicing is cheap because it does not copy. The cost is that two slices can describe the same memory, and a write through one shows up in the other.
+Slicing a slice does not copy data. Two slices can use the same memory. A write through one slice changes the other slice.
 
 \`\`\`go
 orig := []int{1, 2, 3, 4}
@@ -1600,22 +1619,22 @@ fmt.Println(orig) // [1 99 3 4]
 fmt.Println(sub)  // [99 3]
 \`\`\`
 
-\`sub[0]\` and \`orig[1]\` are the same slot. Changing one is changing both.
+\`sub[0]\` and \`orig[1]\` are the same slot. Change one and you change both.
 
-## One array, two windows
+## How lengths and capacities work
 
-Picture the backing array as a row of boxes. \`orig\` starts at box 0 and sees four. \`sub\` starts at box 1 and sees two. Neither owns the boxes; both can write to the ones they can see.
+\`orig\` starts at index 0 and has four elements. \`sub\` starts at index 1 and has two elements. Both slices use the same backing array. Both can write to the elements they see.
 
 | Slice | Starts at | Length | Capacity |
 | :--- | :--- | :--- | :--- |
 | \`orig\` | 0 | 4 | 4 |
 | \`orig[1:3]\` | 1 | 2 | 3 |
 
-Capacity is measured from the start of the window to the end of the array, so \`sub\` has 3 slots of room even though its length is 2.
+Capacity starts at the first index of the slice. It ends at the end of the array. So \`sub\` has capacity 3, even though its length is 2.
 
-## append can write past the window
+## How append can change the parent slice
 
-That spare capacity is where the nasty bug lives. An append to \`sub\` can write into \`orig[3]\`, because the slot is inside \`sub\`'s capacity.
+Extra capacity can cause a bug. \`append\` on \`sub\` can write into \`orig[3]\`. That slot is inside the capacity of \`sub\`.
 
 \`\`\`go
 orig := []int{1, 2, 3, 4}
@@ -1627,47 +1646,47 @@ fmt.Println(sub)  // [2 3 99]
 fmt.Println(orig) // [1 2 3 99]
 \`\`\`
 
-Nothing was reallocated, so the append landed in the parent array. A function that appends to a sub-slice it was given can silently change your data.
+No new array was allocated. The append wrote into the parent array. A function that appends to a sub-slice can change your data without a warning.
 
-> **Gotcha:** this is why slicing to the end is safer than slicing a small piece. \`orig[1:]\` has capacity 3 and length 3, so the first append must allocate and the parent is safe.
+> **Gotcha:** slicing to the end is safer than slicing a small piece. \`orig[1:]\` has length 3 and capacity 3. The first append must allocate a new array, so the parent slice stays safe.
 
-## The three index form
+## How to use the three index form
 
-You can cap the slice at the point where it ends:
+You can limit the capacity when you slice:
 
 \`\`\`go
 safe := orig[1:3:3]
 \`\`\`
 
-The third number is the maximum index the slice may reach by slicing, which sets capacity to 2. Now an append has no room and must allocate. The parent array cannot be touched.
+The third number sets the capacity. Here it sets capacity to 2. Now \`append\` has no room in the array. It must allocate a new array. It cannot change the parent array.
 
-The rule is short: if you hand a sub-slice to code that might append, cap it.
+Rule: if you pass a sub-slice to code that might append, limit its capacity.
 
-## When sharing is the feature
+## When to share memory
 
-Sharing is not a bug in itself. It saves memory and copies. Parsing a large buffer into fields, where each field is a sub-slice of the input, works well because the bytes are already there.
+Sharing memory is useful. It saves memory and copies. For example, you can parse a large buffer into fields. Each field can be a sub-slice of the input. The bytes are already there, so no copy is needed.
 
-The danger is ownership. Two pieces of code think they own the same memory, and one of them changes it. Decide who owns the data, then either share deliberately or copy.`,
-    exercise: `You are reproducing a report where a helper edited data the caller thought it owned. Show the shared memory in one run.
+Sharing is a problem when two parts of your code both think they own the same memory. One part changes the memory. The other part sees the change. Decide who owns the data. Then share it on purpose, or copy it.`,
+    exercise: `Write code that shows two slices sharing one array.
 
-1. Start with \`orig := []int{1, 2, 3, 4}\`.
-2. Take \`sub := orig[1:3]\`.
+1. Create \`orig := []int{1, 2, 3, 4}\`.
+2. Create \`sub := orig[1:3]\`.
 3. Set \`sub[0]\` to 99.
-4. Print \`orig\` and confirm the change landed.
+4. Print \`orig\`.
 
 \`\`\`
 Expected output:
 [1 99 3 4]
 \`\`\`
 
-If the output is \`[1 2 3 4]\`, you copied the slice with \`make\` plus \`copy\` somewhere.`,
+If the output is \`[1 2 3 4]\`, you copied the slice with \`make\` and \`copy\`. Do not copy it. Slice it.`,
     hints: [
-      "Slicing does not copy, so both variables describe the same backing array.",
-      "`orig[1:3]` starts at index 1. Its first slot is the same slot as `orig[1]`.",
-      "Set `sub[0] = 99` and print `orig`.",
+      "Use slicing. Slicing does not copy, so both variables use the same backing array.",
+      "Write `sub := orig[1:3]`. This slice starts at index 1, so `sub[0]` is `orig[1]`.",
+      "Write `sub[0] = 99`. Then write `fmt.Println(orig)`.",
     ],
     keyTakeaway:
-      "Sub-slices alias the parent array. Writing through one changes the other, and an append inside spare capacity can overwrite the parent too.",
+      "A sub-slice uses the same backing array as its parent slice, so a write through one changes the other.",
     starterCode: `package main
 
 import "fmt"
@@ -1699,17 +1718,17 @@ func main() {
     slug: "slice-capacity-and-reallocation",
     explanationMarkdown: `# Growth Happens Behind append
 
-\`append\` looks like it just adds an item. Under the surface it may allocate a new array, copy everything, and return a new slice. Most of the time you never notice.
+\`append\` adds an item to a slice. If the slice has no room, \`append\` allocates a new array. It copies the old elements. It returns a new slice header.
 
-You should still know when it happens, because the cost is not free and the memory address changes.
+\`append\` costs time and money when it allocates. The memory address also changes. You should know when this happens.
 
-## The three step reallocation
+## What happens when a slice grows
 
-When an append needs more room than \`cap(s)\`:
+When \`append\` needs more room than \`cap(s)\`, Go does three things:
 
 1. Go allocates a new backing array with more capacity.
-2. It copies the existing elements into it.
-3. It writes the new value and returns a header pointing at the new array.
+2. Go copies the existing elements into the new array.
+3. Go writes the new value. It returns a header that points at the new array.
 
 \`\`\`go
 s := make([]int, 0, 2)
@@ -1719,31 +1738,31 @@ s = append(s, 3)    // no room, new array
 fmt.Println(len(s), cap(s)) // 3 4 or more
 \`\`\`
 
-The extra capacity is not specified by the language. It is chosen by the runtime to keep future appends cheap.
+The language does not specify the extra capacity. The runtime chooses it. The runtime chooses it to keep future appends cheap.
 
-## Growth is geometric
+## How fast slices grow
 
-If each append allocated exactly one more slot, building a list of a million elements would copy about half a trillion values. Growth avoids that by adding a chunk each time.
+If each append added exactly one slot, building a list of a million elements would copy about half a trillion values. Instead, each growth adds a chunk of space.
 
-Small slices roughly double. Large slices grow by a smaller factor, around 1.25. Either way, the number of reallocations is logarithmic, so the total copying stays proportional to the final size.
+Small slices roughly double in size. Large slices grow by a smaller factor, around 1.25. The number of reallocations grows logarithmically. Total copying stays proportional to the final size.
 
-That is what people mean by amortized O(1). A single append can be expensive; a million appends average out to cheap.
+This is what people mean by amortized O(1). One append can be expensive. A million appends average to a low cost per append.
 
-> **Gotcha:** old slices keep pointing at the old array after a reallocation. If two slices were sharing memory and one grows, they stop sharing. Writes through the other one will not appear in the grown slice.
+> **Gotcha:** old slices keep pointing at the old array after a reallocation. If two slices shared memory and one grows, they stop sharing memory. Writes through the other slice do not appear in the grown slice.
 
-## Do not hardcode the capacity
+## Common mistake: hardcoding the capacity
 
-The exact capacity after growth is an implementation detail and has changed between Go releases. Code that expects 8, or 16, or exactly double, breaks on an upgrade.
+The exact capacity after growth is an implementation detail. It has changed between Go releases. Code that expects 8, or 16, or exactly double breaks when Go changes.
 
 \`\`\`go
 fmt.Println(cap(s) >= 5) // safe: only assumes enough room
 \`\`\`
 
-Compare against a bound, not an exact number, and only for logging or allocation decisions.
+Compare capacity to a bound. Do not compare it to an exact number. Use the comparison only for logging or allocation decisions.
 
-## Give append a budget when you can
+## How to give append enough room
 
-If you know the final size, say so:
+If you know the final size, say so with \`make\`:
 
 \`\`\`go
 out := make([]int, 0, len(input))
@@ -1752,28 +1771,28 @@ for _, v := range input {
 }
 \`\`\`
 
-One allocation, no copying, no old arrays left for the garbage collector. This is the single easiest performance win in most Go programs, and it costs one extra argument.
+This makes one allocation. It makes no copies. It leaves no old arrays for the garbage collector. In most Go programs, this is the easiest performance win. It costs one extra argument.
 
-It also changes sharing. Two slices that pointed at the same array before a growth point at different arrays afterwards. If a function kept the old slice, its view is now frozen at the old data.`,
-    exercise: `You are appending five values to a nil slice one at a time, then reporting whether the slice ever had to grow.
+Growth also changes sharing. Two slices can point at the same array before growth. After growth, they point at different arrays. If a function kept the old slice, it still sees the old data.`,
+    exercise: `Append five values to a nil slice, one at a time. Print the length. Print whether the capacity is at least 5.
 
 1. Declare \`var s []int\`.
-2. Loop from 0 to 4, appending the loop counter each time.
-3. Print the length and whether capacity reached at least 5.
+2. Loop from 0 to 4. Append the loop counter each time.
+3. Print the length and whether \`cap(s) >= 5\`.
 
 \`\`\`
 Expected output:
 len=5 cap>=5:true
 \`\`\`
 
-The exact capacity is not printed on purpose. It is a runtime detail and may differ between Go versions.`,
+Do not print the exact capacity. It is a runtime detail. It may differ between Go versions.`,
     hints: [
-      "A nil slice starts with capacity 0, so the first append must allocate.",
-      "Loop with `for i := 0; i < 5; i++` and call `s = append(s, i)` inside.",
+      "Use `append` in a loop. A nil slice starts with capacity 0, so the first append must allocate.",
+      "Write `for i := 0; i < 5; i++` and call `s = append(s, i)` inside the loop.",
       "Print with `fmt.Printf(\"len=%d cap>=5:%v\\n\", len(s), cap(s) >= 5)`.",
     ],
     keyTakeaway:
-      "When `append` runs out of capacity it allocates a bigger array and copies the elements. Growth is geometric, so the average cost per append stays constant.",
+      "When `append` runs out of capacity, it allocates a bigger array and copies the elements, and growth is geometric so the average cost per append stays constant.",
     starterCode: `package main
 
 import "fmt"
@@ -1807,69 +1826,69 @@ func main() {
     slug: "memory-behavior-of-slices",
     explanationMarkdown: `# Small Slices Can Pin Big Buffers
 
-Here is a memory bug that no test will catch. You read a 10 MB file into a byte slice, keep the first three bytes as a header, and throw the rest away. The program still holds 10 MB.
+A sub-slice keeps the whole backing array alive. Example: you read a 10 MB file into a byte slice. You keep the first three bytes as a header. You do not need the rest. Your program still holds 10 MB.
 
 \`\`\`go
 big := []byte("abcdefghij")
 header := big[:3]
 \`\`\`
 
-\`header\` points into \`big\`'s array. The garbage collector keeps an array alive if any slice still points at it, and it cannot free part of an array. So the whole buffer stays.
+\`header\` points into the array of \`big\`. The garbage collector keeps an array alive if any slice still points at it. The collector cannot free part of an array. So the whole buffer stays in memory.
 
-## The pointer is the reason
+## Why the pointer keeps the array alive
 
-A slice header holds a pointer to the first element. It has no way to say "only these bytes matter, you can free the rest". As far as the collector is concerned, the pointer is a live reference to the start of the allocation.
+A slice header holds a pointer to the first element. The header cannot say that only these bytes matter. It cannot say that the rest can be freed. For the collector, the pointer is a live reference to the start of the allocation.
 
-This matters most with large buffers: request bodies, file contents, decompressed data, image pixels. Keeping a tiny piece of one is common, and the cost is invisible.
+This problem matters most with large buffers. Examples are request bodies, file contents, decompressed data, and image pixels. Code often keeps a tiny piece of a large buffer. The cost is hidden.
 
-> **Why it matters:** a service that handles 10 MB uploads and stores a 20 byte ID from each one can hold gigabytes of dead weight. Memory profiles show the big arrays, but the code that allocated them is long gone.
+> **Why it matters:** a service handles 10 MB uploads. It stores a 20 byte ID from each upload. It can hold gigabytes of dead data. Memory profiles show the big arrays. The code that allocated them may no longer be running.
 
-## Copy out what you need
+## How to copy out the part you need
 
-The fix is one allocation and one copy:
+Fix this with one allocation and one copy:
 
 \`\`\`go
 small := make([]byte, 3)
 copy(small, big[:3])
 \`\`\`
 
-Now \`small\` has its own three byte array. When \`big\` goes out of scope, nothing references it and the collector can take it back.
+Now \`small\` has its own three byte array. When \`big\` goes out of scope, nothing points at it. The collector can free it.
 
-The same rule applies to strings from a large buffer, though there is no \`copy\` shortcut. \`string(b)\` always makes a new string, so converting a sub-slice to a string already detaches it. \`string(b[:3])\` is safe; \`b[:3]\` is not.
+The same rule applies to strings made from a large buffer. There is no \`copy\` shortcut for strings. \`string(b)\` always makes a new string. So converting a sub-slice to a string already separates it. \`string(b[:3])\` is safe. \`b[:3]\` is not.
 
-## When not to bother
+## When not to copy
 
-Do not copy everything by reflex. If the buffer is small, or it lives as long as the program, or you are keeping most of the data, copying just adds work.
+Do not copy everything by habit. Copying adds work. Do not copy if the buffer is small. Do not copy if the buffer lives as long as the program. Do not copy if you keep most of the data.
 
-The question is simple: will the original array be freed soon while I hold a small piece of it? If yes, copy. If no, share.
+Ask one question: will the original array be freed soon while I hold a small piece of it? If yes, copy. If no, share.
 
-A test can help. Read the memory profile before and after, or benchmark the allocation. Guessing at memory behaviour is how people optimise the wrong loop.
+A test can help. Read the memory profile before and after. Benchmark the allocation. Guessing about memory use leads people to optimize the wrong loop.
 
-## Strings have the same shape
+## How strings keep memory alive
 
-A Go string is a pointer and a length, and a substring shares the bytes. \`s[2:5]\` on a 1 MB string keeps the whole megabyte alive. \`strings.Clone(s[2:5])\` detaches it when that matters.
+A Go string is a pointer and a length. A substring uses the same bytes as the original string. \`s[2:5]\` on a 1 MB string keeps the whole megabyte alive. \`strings.Clone(s[2:5])\` makes a separate copy when that matters.
 
-The lesson is not "always copy". It is that a slice or a string is a view, and a view keeps the original alive. Know when you are holding one.`,
-    exercise: `A worker reads a large payload and needs only the three byte magic header. You want the header to survive without keeping the whole payload in memory.
+Do not always copy. A slice or a string is a view of the original data. A view keeps the original data alive. Know when you hold a view.`,
+    exercise: `Copy the first three bytes of a large byte slice into a new slice. Print the new slice.
 
 1. Create \`big := []byte("abcdefghij")\`.
 2. Allocate \`small\` with room for exactly 3 bytes.
 3. Copy the first three bytes of \`big\` into \`small\`.
-4. Print the header as a string, then its length and capacity.
+4. Print \`small\` as a string, then its length and capacity.
 
 \`\`\`
 Expected output:
 abc len=3 cap=3
 \`\`\`
 
-If \`cap\` is 10, you sliced \`big\` instead of copying it, so the big array is still pinned.`,
+If \`cap\` is 10, you sliced \`big\`. Copy \`big\` instead, so the big array can be freed.`,
     hints: [
-      "A sub-slice keeps the whole backing array alive, so you need a fresh allocation.",
-      "Allocate with `small := make([]byte, 3)` and call `copy(small, big[:3])`.",
+      "Use a new allocation. A sub-slice keeps the whole backing array alive.",
+      "Write `small := make([]byte, 3)` and then `copy(small, big[:3])`.",
       "Print with `fmt.Printf(\"%s len=%d cap=%d\\n\", string(small), len(small), cap(small))`.",
     ],
     keyTakeaway:
-      "A sub-slice keeps its whole backing array alive. Copy the small piece you need with `copy` so the large buffer can be freed.",
+      "A sub-slice keeps its whole backing array alive, so copy the small piece you need with `copy` to let the large buffer be freed.",
     starterCode: `package main
 
 import "fmt"
@@ -1903,15 +1922,15 @@ func main() {
     slug: "map-declaration",
     explanationMarkdown: `# Maps Are Lookup Tables
 
-A slice answers "what is at position 7". A map answers "what is stored under this name". That second question shows up everywhere: a cache keyed by URL, a count keyed by word, a config keyed by environment variable.
+A map stores values under keys. You find a value by its key. You do not find it by its position. Maps are used for a cache keyed by URL, a count keyed by word, and config keyed by environment variable name.
 
-A map type names both sides of the lookup:
+A map type names the key type and the value type:
 
 \`\`\`go
 var scores map[string]int
 \`\`\`
 
-The key type is \`string\`. The value type is \`int\`. Every key in this map is a string and every value is an int. Go will not let you mix them.
+The key type is \`string\`. The value type is \`int\`. Every key in this map is a string. Every value is an int. Go does not let you mix types.
 
 | Type | Key | Value |
 | :--- | :--- | :--- |
@@ -1919,9 +1938,9 @@ The key type is \`string\`. The value type is \`int\`. Every key in this map is 
 | \`map[int]string\` | int | string |
 | \`map[string][]byte\` | string | byte slice |
 
-## The zero value is nil
+## What a nil map is
 
-A map declared with \`var\` has no storage. It is nil, and its length is 0.
+A map declared with \`var\` has no storage. It is nil. Its length is 0.
 
 \`\`\`go
 var m map[string]int
@@ -1931,15 +1950,15 @@ fmt.Println(len(m))   // 0
 fmt.Println(m["x"])   // 0
 \`\`\`
 
-Reading works. Looking up a key in a nil map returns the value type's zero value, which is why the last line prints 0 and does not panic.
+You can read a nil map. A lookup on a nil map returns the zero value of the value type. The last line prints 0. It does not panic.
 
-Writing does not work. \`m["x"] = 1\` on a nil map panics with "assignment to entry in nil map". You must initialise it first, which is the next lesson.
+You cannot write to a nil map. \`m["x"] = 1\` panics with "assignment to entry in nil map". You must create the map first. The next lesson shows how.
 
-> **Gotcha:** this is the one place where Go's friendly zero values stop being friendly. A nil slice accepts an append. A nil map rejects an assignment. The asymmetry catches everybody once.
+> **Gotcha:** a nil slice accepts \`append\`. A nil map does not accept an assignment. The zero value behaves differently for a slice and for a map.
 
-## Keys must be comparable
+## What types can be keys
 
-Not every type can be a key. Go needs to compare keys, so the key type must support \`==\`.
+Not every type can be a key. A map must compare keys. So the key type must support \`==\`.
 
 | Key type | Allowed |
 | :--- | :--- |
@@ -1948,19 +1967,19 @@ Not every type can be a key. Go needs to compare keys, so the key type must supp
 | arrays of comparable elements | yes |
 | slices, maps, functions | no |
 
-A \`map[[]int]string\` does not compile, because two slices are not comparable in the way a map needs.
+A \`map[[]int]string\` does not compile. Go cannot compare two slices in the way a map needs.
 
-If you need a composite key, build a comparable one. \`fmt.Sprintf("%d:%d", a, b)\` is a quick string key. A small struct with two int fields works and avoids the formatting cost.
+To make a composite key, build a comparable key. \`fmt.Sprintf("%d:%d", a, b)\` makes a string key quickly. A small struct with two int fields also makes a key. It avoids the cost of formatting.
 
-## Values are copied on the way in and out
+## How values are copied
 
-Assigning \`m[k] = v\` stores a copy of \`v\`. Reading \`m[k]\` gives you a copy too. That is fine for numbers and strings, and it matters for large structs.
+Assigning \`m[k] = v\` stores a copy of \`v\`. Reading \`m[k]\` returns a copy. This is fine for numbers and strings. It matters for large structs.
 
-It also means you cannot take the address of a map value. \`&m[k]\` does not compile, because the value in the table is not the same object you would be pointing at. Read, change the local copy, then write it back.
+You cannot take the address of a map value. \`&m[k]\` does not compile. The value in the map is not the same object as your local copy. Read the value. Change your local copy. Write it back.
 
-## A map is a reference type in practice
+## What happens when you copy a map variable
 
-Copying a map variable does not copy the entries. Both names refer to the same table:
+Copying a map variable does not copy the entries. Both variables refer to the same map:
 
 \`\`\`go
 a := map[string]int{"x": 1}
@@ -1970,26 +1989,26 @@ b["x"] = 2
 fmt.Println(a["x"]) // 2
 \`\`\`
 
-That is the opposite of an array and the same as a slice. Keep it in mind when you pass a map to a function: the function can add and remove entries, and you will see it.`,
-    exercise: `You are writing the first step of a word frequency tool. Before any text is read, the table must exist as an empty map, and you want to confirm it is still nil.
+This is the opposite of an array. It is the same as a slice. Remember this when you pass a map to a function. The function can add and remove entries. You will see those changes.`,
+    exercise: `Declare a nil map. Print whether it is nil. Print its length.
 
-1. Declare \`var m map[string]int\` with no literal and no \`make\`.
-2. Print whether it is nil.
-3. Print its length on the same line.
+1. Declare \`var m map[string]int\`. Do not use a literal. Do not use \`make\`.
+2. Print whether \`m\` is nil.
+3. Print the length of \`m\` on the same line.
 
 \`\`\`
 Expected output:
 nil=true len=0
 \`\`\`
 
-Do not write to the map. A write on a nil map panics, which is the point of the next lesson.`,
+Do not write to the map. A write on a nil map panics.`,
     hints: [
-      "A map declared with `var` and no value is nil, not an empty table.",
-      "Compare with `m == nil` and read the size with `len(m)`.",
+      "Use `var m map[string]int`. This map is nil. It is not an empty map.",
+      "Test with `m == nil`. Read the length with `len(m)`.",
       "Print with `fmt.Printf(\"nil=%v len=%d\\n\", m == nil, len(m))`.",
     ],
     keyTakeaway:
-      "`var m map[K]V` gives you a nil map you can read from but not write to. Keys must be comparable, so slices, maps and functions are out.",
+      "`var m map[K]V` declares a nil map that you can read but cannot write to, and keys must be comparable so slices, maps, and functions cannot be keys.",
     starterCode: `package main
 
 import "fmt"
@@ -2017,7 +2036,7 @@ func main() {
     slug: "map-initialization",
     explanationMarkdown: `# Initialize Before You Write
 
-A nil map can be read but not written. So the first real step with any map is creating it, and Go gives you two ways.
+A nil map can be read. It cannot be written to. So you must create a map before the first write. Go gives you two ways to create a map.
 
 \`\`\`go
 // literal: values known now
@@ -2027,11 +2046,11 @@ ports := map[string]int{"http": 80, "https": 443}
 counts := make(map[string]int)
 \`\`\`
 
-Both produce a usable, empty table. The difference is whether you have the data at the point of declaration.
+Both ways make a map you can use. Use a literal if you have the data now. Use \`make\` if the data arrives later.
 
-## The literal form
+## How to use a map literal
 
-A map literal lists key-value pairs inside braces, with a colon between key and value:
+A map literal lists key-value pairs inside braces. Put a colon between each key and its value:
 
 \`\`\`go
 ports := map[string]int{
@@ -2042,11 +2061,11 @@ ports := map[string]int{
 fmt.Println(ports["https"]) // 443
 \`\`\`
 
-The compiler counts the pairs and sizes the table for you. This is the right form for static lookup tables: status codes, port numbers, unit conversions.
+The compiler counts the pairs. It sizes the map for you. Use a literal for fixed lookup tables. Examples are status codes, port numbers, and unit conversions.
 
-## The make form
+## How to use make
 
-When entries come from a loop or a request, start empty:
+Use \`make\` when entries come from a loop or a request. Start with an empty map:
 
 \`\`\`go
 m := make(map[string]int)
@@ -2056,29 +2075,29 @@ m["oranges"] = 5
 fmt.Println(len(m)) // 2
 \`\`\`
 
-\`make\` also takes a size hint. It is not a limit, just an estimate that saves rehashing as the table grows:
+\`make\` also takes a size hint. The hint is an estimate. It is not a limit. It reduces rehashing as the map grows:
 
 \`\`\`go
 m := make(map[string]int, 1000)
 \`\`\`
 
-That is worth doing when you know roughly how many keys you will add. For ten entries it makes no difference you can measure.
+Use a hint when you know roughly how many keys you will add. For ten entries, the hint makes no measurable difference.
 
-A map made with \`make\` still has no entries. Creating it only allocates the bucket array. \`len\` stays at 0 until you assign a key.
+A map made with \`make\` has no entries at first. \`len\` is 0 until you assign a key.
 
-> **Gotcha:** \`make(map[string]int)\` with no size is not the same as \`var m map[string]int\`. The first is empty and writable. The second is nil and panics on write. If you see a panic about a nil map, find the declaration.
+> **Gotcha:** \`make(map[string]int)\` is not the same as \`var m map[string]int\`. The first map is empty and writable. The second map is nil and panics on write. If you see a panic about a nil map, find the declaration.
 
-## Reading a missing key is safe
+## What a missing key returns
 
-Once the map exists, any key you ask for returns something. Missing keys produce the value type's zero value:
+Once the map exists, you can read any key. A missing key returns the zero value of the value type:
 
 \`\`\`go
 fmt.Println(m["bananas"]) // 0
 \`\`\`
 
-No error, no panic, no special case. That is convenient for counters and dangerous when 0 is a real value. The lesson on the comma-ok idiom covers how to tell the difference.
+There is no error and no panic. This is convenient for counters. It is dangerous when 0 is a real value. The lesson on the comma-ok idiom shows how to tell a missing key from a stored zero.
 
-## Choose by where the data comes from
+## When to use each form
 
 | Data source | Use |
 | :--- | :--- |
@@ -2086,28 +2105,28 @@ No error, no panic, no special case. That is convenient for counters and dangero
 | built in a loop | \`make(map[K]V)\` |
 | size known up front | \`make(map[K]V, n)\` |
 
-The hint is not required. It never changes behaviour, only how often the table rebuilds itself as it fills.
+The hint is not required. It does not change behaviour. It only changes how often the map rebuilds itself as it fills.
 
-One last thing to notice: the value type decides what a missing key returns. Change it from \`int\` to \`string\` and every absent lookup becomes an empty string. Code that tested for 0 will now test for "" and quietly do the wrong thing.`,
-    exercise: `You are adding a small port table for a service config page. The two values are known now, and the page only needs the secure one.
+The value type decides what a missing key returns. If you change the value type from \`int\` to \`string\`, a missing key returns "". Code that tested for 0 now tests for "" and does the wrong thing without an error.`,
+    exercise: `Write a map literal with two ports. Print the value for \`https\`.
 
 1. Build a map literal with \`http\` set to 80 and \`https\` set to 443.
 2. Read the value stored under \`https\`.
-3. Print just that value.
+3. Print that value only.
 
 \`\`\`
 Expected output:
 443
 \`\`\`
 
-If you print \`map[http:80 https:443]\`, you printed the whole map instead of one lookup.`,
+If you print \`map[http:80 https:443]\`, you printed the whole map. Print one lookup instead.`,
     hints: [
-      "A map literal is `map[string]int{...}` with `\"key\": value` pairs inside.",
-      "Look up the secure port with `ports[\"https\"]`.",
-      "`fmt.Println(ports[\"https\"])` prints `443`.",
+      "Use a map literal: `map[string]int{...}` with `\"key\": value` pairs inside.",
+      "Read the value with `ports[\"https\"]`.",
+      "Write `fmt.Println(ports[\"https\"])`. This prints `443`.",
     ],
     keyTakeaway:
-      "Use a literal when the entries are known now and `make` when they arrive later. A nil map must be created before the first write.",
+      "Use a literal when entries are known now and `make` when entries arrive later, and create a nil map before the first write.",
     starterCode: `package main
 
 import "fmt"
@@ -2135,7 +2154,7 @@ func main() {
     slug: "adding-elements",
     explanationMarkdown: `# Writing a Key Inserts It
 
-Maps have no \`add\` method and no \`push\`. You write to a key and the map figures out whether that key is new.
+Maps have no \`add\` method and no \`push\` method. You write a value to a key. The map decides whether the key is new.
 
 \`\`\`go
 m := make(map[string]int)
@@ -2144,17 +2163,17 @@ m["apples"] = 3
 m["oranges"] = 5
 \`\`\`
 
-Two new entries, two lines. It reads like assignment because it is assignment.
+Two new entries take two lines. Writing to a key is assignment.
 
 | Statement | Effect |
 | :--- | :--- |
-| \`m[k] = v\` on a new key | inserts |
-| \`m[k] = v\` on an existing key | overwrites |
-| \`m[k]++\` | reads, adds one, writes back |
+| \`m[k] = v\` on a new key | inserts a new entry |
+| \`m[k] = v\` on an existing key | overwrites the old value |
+| \`m[k]++\` | reads the value, adds one, writes it back |
 
-## Insert and update are the same operation
+## How insert and update work
 
-There is no separate insert call because the syntax cannot tell the two cases apart, and it does not need to:
+There is no separate insert call. The syntax is the same for a new key and for an existing key:
 
 \`\`\`go
 m["apples"] = 3
@@ -2164,25 +2183,25 @@ fmt.Println(m["apples"]) // 7
 fmt.Println(len(m))      // 1
 \`\`\`
 
-The second write replaces the value. The size stays at 1. If you expected two entries, the bug is in your key, not in the map.
+The second write replaces the value. The size stays at 1. If you expected two entries, your key is wrong. The map is not wrong.
 
-That behaviour is what makes maps good for counters, caches and last-write-wins state. It is also why a typo in a key creates a silent second entry instead of an error.
+This behaviour makes maps good for counters, caches, and last-write-wins state. It also means a typo in a key creates a second entry. You get no error.
 
-## Order does not exist
+## What order means for maps
 
-Printing a map does not show insertion order. Go sorts keys when it prints, so \`fmt.Println(m)\` looks tidy, but that is a printing detail.
+A map does not keep insertion order. Go sorts keys when it prints a map. So \`fmt.Println(m)\` looks tidy. That sorting is only in the printing code.
 
 \`\`\`go
 fmt.Println(m) // map[apples:3 oranges:5] on this run
 \`\`\`
 
-Do not read that output as a guarantee. The next lesson on iteration covers why the order is deliberately unstable.
+Do not treat printed order as a guarantee. The next lesson on iteration explains why map order is deliberately unstable.
 
-> **Gotcha:** the key expression is evaluated with the value type in mind. Writing \`m["apples"]++\` works because the missing value reads as 0. Writing \`m["apples"] += 1\` works for the same reason. Both are shorthand for a read and a write.
+> **Gotcha:** \`m["apples"]++\` works because a missing value reads as 0. \`m["apples"] += 1\` works for the same reason. Both forms read the value, change it, and write it back.
 
-## Writing costs more as the table fills
+## What happens as a map fills
 
-A map keeps its entries in buckets. When the load gets high, it allocates more buckets and moves entries across. That rehash is invisible but not free.
+A map keeps entries in buckets. When the load gets high, the map allocates more buckets. It moves entries to the new buckets. This rehash costs time.
 
 If you know the count in advance, pass a size hint to \`make\`:
 
@@ -2193,30 +2212,31 @@ for _, id := range ids {
 }
 \`\`\`
 
-One allocation instead of several. For a handful of entries, skip the hint and keep the code simple.
+A hint gives you one allocation instead of several. For a handful of entries, skip the hint. Keep the code simple.
 
-## Keys are copied
+## How keys are stored
 
-The key you pass is copied into the table. For a string that is a header copy, not the bytes. For a struct it is the whole struct. Mutating the original afterwards does not change the stored key, which is good, because a changed key would be unfindable.`,
-    exercise: `You are building the inventory summary for a fruit stand. Two products arrive in one request, and the page shows how many distinct products there are.
+The map copies the key you pass. For a string, it copies the header, not the bytes. For a struct, it copies the whole struct. Changing the original key later does not change the stored key. This is good. A changed key could not be found.`,
+    exercise: `Write two entries to a map. Print the number of entries.
 
 1. Create \`m := make(map[string]int)\`.
-2. Add \`apples\` with 3 and \`oranges\` with 5.
-3. Print the number of entries with the label shown.
+2. Write \`apples\` with value 3.
+3. Write \`oranges\` with value 5.
+4. Print the number of entries with the label shown.
 
 \`\`\`
 Expected output:
 count: 2
 \`\`\`
 
-If the count is 0, you declared the map with \`var\` and never created it.`,
+If the count is 0, you declared the map with \`var\`. Create it with \`make\` first.`,
     hints: [
-      "`make(map[string]int)` creates an empty map you can write to.",
-      "Assign each pair with `m[\"apples\"] = 3` and `m[\"oranges\"] = 5`.",
-      "`len(m)` gives the entry count. Print it with `fmt.Println(\"count:\", len(m))`.",
+      "Use `make(map[string]int)`. This creates an empty map you can write to.",
+      "Assign each pair: `m[\"apples\"] = 3` and `m[\"oranges\"] = 5`.",
+      "Print the count with `fmt.Println(\"count:\", len(m))`.",
     ],
     keyTakeaway:
-      "`m[k] = v` inserts a new key or overwrites an existing one, and `len(m)` counts distinct keys, not writes.",
+      "`m[k] = v` inserts a new key or overwrites an existing key, and `len(m)` counts distinct keys, not writes.",
     starterCode: `package main
 
 import "fmt"
@@ -2248,7 +2268,7 @@ func main() {
     slug: "updating-elements",
     explanationMarkdown: `# Count With the Zero Value
 
-Counting things is the most common map job in the world: words in a document, requests per endpoint, errors per code. Go makes it a one-liner.
+A map can count things. Examples are words in a document, requests per endpoint, and errors per code. In Go, counting takes one line in a loop.
 
 \`\`\`go
 counts := make(map[string]int)
@@ -2258,11 +2278,11 @@ for _, w := range words {
 }
 \`\`\`
 
-That loop has no existence check and no special case for the first time a word appears. It still works.
+The loop has no existence check. It has no special case for the first time a word appears. It still works.
 
-## Missing keys read as zero
+## What a missing key returns
 
-Reading a key that is not in the map does not fail. It returns the zero value for the value type:
+Reading a key that is not in the map does not fail. It returns the zero value of the value type:
 
 | Value type | Missing key returns |
 | :--- | :--- |
@@ -2271,7 +2291,7 @@ Reading a key that is not in the map does not fail. It returns the zero value fo
 | \`bool\` | false |
 | \`[]T\` | nil |
 
-So \`counts[w]\` is 0 the first time, and \`counts[w]++\` becomes 1 and writes that back.
+So \`counts[w]\` is 0 the first time. \`counts[w]++\` makes it 1 and writes 1 back.
 
 \`\`\`go
 words := []string{"go", "rust", "go"}
@@ -2284,9 +2304,9 @@ for _, w := range words {
 fmt.Println(counts["go"]) // 2
 \`\`\`
 
-> **Why it matters:** this removes the "if not present, set to zero" branch that other languages need. The result is shorter code and one less place to get the initial value wrong.
+> **Why it matters:** you do not need an "if not present, set to zero" branch. The code is shorter. There is one less place to set the wrong initial value.
 
-## The same trick works for other accumulators
+## How to use the zero value for totals and sets
 
 Any value type that supports the operator works:
 
@@ -2298,18 +2318,18 @@ totals["mem"] += 0.25
 fmt.Println(totals["mem"]) // 0.25
 \`\`\`
 
-Building a set of strings uses a different pattern, because there is nothing to add:
+Use a different pattern to build a set of strings. There is nothing to add:
 
 \`\`\`go
 seen := make(map[string]bool)
 seen[word] = true
 \`\`\`
 
-The zero value matters either way. An unset entry is false, so a membership test is just \`seen[word]\`.
+The zero value matters here too. An unset entry is false. So \`seen[word]\` tests whether the word is in the set.
 
-## Zero is not proof of absence
+## Common mistake: treating zero as proof of absence
 
-Here is the catch. If 0 is a valid stored value, a read cannot tell you whether the key exists.
+If 0 is a valid stored value, a read cannot tell you whether the key exists.
 
 \`\`\`go
 m := map[string]int{"retries": 0}
@@ -2318,19 +2338,19 @@ fmt.Println(m["retries"]) // 0
 fmt.Println(m["missing"]) // 0
 \`\`\`
 
-Both lines print 0. One key exists with the value 0, the other does not exist. When that difference matters, use the two-value read from the next lesson.
+Both lines print 0. The first key exists with value 0. The second key does not exist. When this difference matters, use the two-value read from the next lesson.
 
-## Resetting a counter
+## How to reset a counter
 
-There is no "clear this key" operation, but there are two useful ones. \`delete(m, k)\` removes the entry, and Go 1.21 added \`clear(m)\` to empty the whole map. Setting the value back to 0 is a third option when you want to keep the key visible.
+There is no operation to clear one key to a usable empty state in one named form, but you have options. \`delete(m, k)\` removes the entry. Go 1.21 added \`clear(m)\` to empty the whole map. Setting the value back to 0 is a third option if you want to keep the key.
 
-Decide which one you mean. Removing a key frees the slot. Setting zero keeps the key in \`len\` and in iteration.
+Choose the option you mean. Deleting a key frees the slot. Setting the value to zero keeps the key in \`len(m)\` and in iteration.
 
-Order matters when you rebuild a count. Setting the key to 1 and then incrementing gives 2, which is rarely what you meant. Increment alone is correct because the missing value already starts at 0.`,
-    exercise: `You are counting languages in a short list of repositories. The output must show how many times \`go\` appears.
+Order matters when you rebuild a count. Setting the key to 1 and then incrementing gives 2. That is rarely what you mean. Increment alone is correct because a missing value already starts at 0.`,
+    exercise: `Count how many times \`go\` appears in a list. Print the count.
 
 1. Create \`counts := make(map[string]int)\`.
-2. Loop over \`[]string{"go", "rust", "go"}\` and increment the count for each word.
+2. Loop over \`[]string{"go", "rust", "go"}\`. Increment the count for each word.
 3. Print the count for \`go\` in the format shown.
 
 \`\`\`
@@ -2338,14 +2358,14 @@ Expected output:
 go=2
 \`\`\`
 
-If you get \`go=1\`, you reset the count on each pass instead of adding to it.`,
+If you get \`go=1\`, you reset the count on each pass. Add to it instead.`,
     hints: [
-      "A missing key reads as 0, so you can increment without checking first.",
+      "Use `counts[w]++`. A missing key reads as 0, so you do not need to check first.",
       "Inside the loop, write `counts[w]++` for each word.",
       "Print with `fmt.Printf(\"go=%d\\n\", counts[\"go\"])`.",
     ],
     keyTakeaway:
-      "A missing key returns the value type's zero value, so `counts[k]++` counts from zero with no existence check.",
+      "A missing key returns the zero value of the value type, so `counts[k]++` counts from zero with no existence check.",
     starterCode: `package main
 
 import "fmt"
@@ -2379,7 +2399,7 @@ func main() {
     slug: "deleting-elements",
     explanationMarkdown: `# delete Removes a Key
 
-Removing an entry from a map is one call, and it never fails.
+\`delete\` removes one entry from a map. It never fails.
 
 \`\`\`go
 m := map[string]int{"keep": 1, "temp": 2}
@@ -2388,76 +2408,76 @@ delete(m, "temp")
 fmt.Println(len(m)) // 1
 \`\`\`
 
-\`delete\` takes the map and the key. There is no return value, because there is nothing to report.
+\`delete\` takes the map and the key. It returns nothing. There is nothing to report.
 
-## A missing key is not an error
+## What happens if the key is missing
 
-Deleting a key that is not there is a no-op. The map is unchanged and the program continues:
+Deleting a key that is not in the map does nothing. The map does not change. The program continues:
 
 \`\`\`go
 delete(m, "never-existed") // fine
 \`\`\`
 
-That is deliberate. In most code you want "make sure this key is gone", not "tell me whether it was there". If you need the second question, use the two-value read before deleting.
+This is deliberate. Most code wants "make sure this key is gone". It does not need "tell me whether it was there". If you need the second fact, use the two-value read before you delete.
 
-The same applies to a nil map. \`delete\` on a nil map is safe and does nothing.
+The same rule applies to a nil map. \`delete\` on a nil map is safe. It does nothing.
 
 | Operation | On a nil map |
 | :--- | :--- |
-| \`delete(m, k)\` | safe, no-op |
+| \`delete(m, k)\` | safe, does nothing |
 | \`len(m)\` | 0 |
 | \`m[k]\` read | zero value |
 | \`m[k] = v\` | panic |
 
-> **Gotcha:** \`delete\` is a built-in statement, not a function. You cannot pass it around or use its result. \`x := delete(m, k)\` does not compile, and there is no \`delete\` value to test.
+> **Gotcha:** \`delete\` is a built-in statement, not a function. You cannot pass it around. You cannot use its result. \`x := delete(m, k)\` does not compile. There is no \`delete\` value to test.
 
-## delete is not free
+## What delete does to memory
 
-Removing a key marks the slot as empty. The memory for the bucket stays with the map, and the map keeps its capacity. If you add more keys later, it may reuse those slots instead of allocating.
+Removing a key marks the slot as empty. The map keeps the bucket memory. The map keeps its capacity. If you add keys later, the map may reuse those slots instead of allocating new memory.
 
-That is good for churn: a cache that adds and removes keys all day stays roughly the same size. It is bad when you keep one key out of a million and expect the memory to drop. It will not.
+This is good for churn. A cache that adds and removes keys all day stays roughly the same size. It is bad if you keep one key out of a million and expect memory to fall. Memory will not fall.
 
-To release everything, make a new map and let the old one go:
+To release all memory, make a new map. Let the old map go:
 
 \`\`\`go
 m = make(map[string]int)
 \`\`\`
 
-To release most of it, build a new map with only the entries you want. Both are O(n) work, so do it when the memory actually matters.
+To release most of the memory, build a new map with only the entries you want. Both methods are O(n) work. Do them only when memory matters.
 
-## Clearing the whole map
+## How to clear a whole map
 
-Go 1.21 added \`clear(m)\`, which removes every entry but keeps the map usable and its allocated space. Before that, people looped over the keys and deleted them.
+Go 1.21 added \`clear(m)\`. It removes every entry. The map stays usable. The map keeps its allocated space. Before Go 1.21, people looped over the keys and deleted them.
 
 \`\`\`go
 clear(m)
 fmt.Println(len(m)) // 0
 \`\`\`
 
-You cannot delete while ranging with confidence about iteration order, but deleting during a range is allowed in Go. The entry you delete simply will not be visited if it has not been reached yet. If that sounds subtle, collect the keys first and delete after the loop.
+Deleting during a \`range\` is allowed in Go. You cannot rely on the iteration order. If you delete an entry before the loop reaches it, the loop will not visit it. If this is unclear, collect the keys first. Delete them after the loop.
 
-## Deleting by value
+## How to delete by value
 
-There is no "delete where value is 3". A map is keyed by key, not by value. To remove entries by value you must range, collect the matching keys, then delete each one. Two passes, and one slice to hold the keys.`,
-    exercise: `A temporary feature flag was added during a migration and now needs to come out of the config map. One real flag must stay.
+There is no "delete where value is 3". A map is indexed by key, not by value. To remove entries by value, range over the map. Collect the matching keys. Then delete each key. This takes two passes and one slice to hold the keys.`,
+    exercise: `Delete one key from a map. Print the number of remaining entries.
 
-1. Start with \`m := map[string]int{"keep": 1, "temp": 2}\`.
+1. Create \`m := map[string]int{"keep": 1, "temp": 2}\`.
 2. Delete the \`temp\` key.
-3. Print the remaining entry count with the label shown.
+3. Print the remaining number of entries with the label shown.
 
 \`\`\`
 Expected output:
 len: 1
 \`\`\`
 
-If you print 2, the delete targeted a different key string.`,
+If you print 2, you deleted the wrong key string.`,
     hints: [
-      "`delete(m, key)` removes one entry and returns nothing.",
-      "The key is the string `temp`: `delete(m, \"temp\")`.",
+      "Use `delete(m, key)`. It removes one entry and returns nothing.",
+      "Write `delete(m, \"temp\")`.",
       "Print with `fmt.Println(\"len:\", len(m))`.",
     ],
     keyTakeaway:
-      "`delete(m, k)` removes a key and is safe on missing keys and nil maps. It frees the slot, not the memory the map already holds.",
+      "`delete(m, k)` removes a key and is safe on missing keys and nil maps, but it frees the slot, not the memory the map already holds.",
     starterCode: `package main
 
 import "fmt"
@@ -2487,7 +2507,7 @@ func main() {
     slug: "checking-key-existence",
     explanationMarkdown: `# The Comma Ok Idiom
 
-A map read cannot fail, and that is the problem. If a key is missing, you get the zero value, so a stored 0 and an absent key look identical.
+A map read cannot fail. A missing key returns the zero value. So a stored 0 and a missing key look the same.
 
 \`\`\`go
 m := map[string]int{"retries": 0}
@@ -2496,17 +2516,17 @@ fmt.Println(m["retries"]) // 0
 fmt.Println(m["missing"]) // 0
 \`\`\`
 
-Same output, different facts. When the difference matters, ask for a second value.
+Both lines print 0. The facts are different. When the difference matters, read a second value.
 
-## Two values from one read
+## How to read a value and a boolean
 
-Any map index expression can return a second boolean:
+A map index can return a second value, a boolean:
 
 \`\`\`go
 v, ok := m[key]
 \`\`\`
 
-\`v\` is the value, or the zero value if the key is absent. \`ok\` is true only when the key was actually in the map.
+\`v\` is the stored value. If the key is absent, \`v\` is the zero value. \`ok\` is true only if the key was in the map.
 
 \`\`\`go
 m := map[string]int{"retries": 0}
@@ -2518,13 +2538,13 @@ fmt.Println(v1, ok1) // 0 true
 fmt.Println(v2, ok2) // 0 false
 \`\`\`
 
-This is called the comma-ok idiom, and it is not specific to maps. Type assertions and channel receives use the same shape.
+This pattern is called the comma-ok idiom. It is not only for maps. Type assertions and channel receives use the same form.
 
-> **Why it matters:** JSON APIs, config files and caches all use zero as a real value. Without \`ok\` you cannot tell "the user set retries to 0" from "the user never set retries". One is a decision, the other is a default.
+> **Why it matters:** JSON APIs, config files, and caches use zero as a real value. Without \`ok\`, you cannot tell "the user set retries to 0" from "the user never set retries". One is a decision. The other is the absence of a decision.
 
-## You can drop the value
+## How to test only for existence
 
-If you only care whether the key exists, use the blank identifier:
+If you only need to know whether the key exists, use the blank identifier for the value:
 
 \`\`\`go
 if _, ok := m[key]; ok {
@@ -2532,11 +2552,11 @@ if _, ok := m[key]; ok {
 }
 \`\`\`
 
-The \`if\` statement allows a short declaration before the condition, separated by a semicolon. That keeps \`ok\` scoped to the branch, which is exactly where it belongs.
+An \`if\` statement can have a short declaration before the condition. The declaration and the condition are separated by a semicolon. This keeps \`ok\` inside the branch.
 
-## The pattern for defaults
+## How to apply a default
 
-The comma-ok read is how you apply a default without overwriting a real zero:
+Use the comma-ok read to apply a default. Do not overwrite a real zero:
 
 \`\`\`go
 timeout, ok := config["timeout"]
@@ -2545,11 +2565,11 @@ if !ok {
 }
 \`\`\`
 
-If you wrote \`if timeout == 0 { timeout = 30 }\` instead, a deliberate timeout of 0 would be replaced. For some settings 0 means "no limit", and that is a real value.
+If you wrote \`if timeout == 0 { timeout = 30 }\` instead, a deliberate timeout of 0 would be replaced. For some settings, 0 means "no limit". That is a real value.
 
-## Three-state values
+## How to show three states
 
-Sometimes you need a third state: present with a value, present with null, absent. A map of pointers can express that:
+Sometimes you need three states: present with a value, present with null, and absent. A map of pointers can show all three:
 
 \`\`\`go
 var m = map[string]*int{"a": nil}
@@ -2557,12 +2577,12 @@ var m = map[string]*int{"a": nil}
 v, ok := m["a"] // v is nil, ok is true
 \`\`\`
 
-Here \`ok\` tells you the key was set, and \`v == nil\` tells you the value was explicitly null. That distinction shows up in patch APIs, where "do not change this field" and "clear this field" are different requests.
+Here \`ok\` is true because the key was set. \`v == nil\` is true because the value was explicitly null. This distinction appears in patch APIs. "Do not change this field" and "clear this field" are different requests.
 
-> **Gotcha:** do not use \`v != 0\` as an existence check. It is wrong for zero values and it hides the real question. Reach for \`ok\` and let the language answer it directly.`,
-    exercise: `A retry policy stores \`0\` to mean "no retries allowed". The loader must tell that apart from a key that was never configured.
+> **Gotcha:** do not use \`v != 0\` to test whether a key exists. It is wrong for zero values. Use \`ok\` instead.`,
+    exercise: `Read two keys with the comma-ok form. Print the value and the boolean for each key.
 
-1. Build \`m := map[string]int{"retries": 0}\`.
+1. Create \`m := map[string]int{"retries": 0}\`.
 2. Read \`retries\` with the two-value form.
 3. Read \`missing\` with the two-value form.
 4. Print both results in the format shown.
@@ -2572,14 +2592,14 @@ Expected output:
 retries=(0,true) missing=(0,false)
 \`\`\`
 
-If \`missing\` prints true, you checked the value instead of the ok flag.`,
+If \`missing\` prints true, you checked the value. Check the \`ok\` boolean instead.`,
     hints: [
-      "`v, ok := m[key]` gives you the value and a boolean that says whether the key existed.",
-      "Use two separate reads, one for `retries` and one for `missing`.",
+      "Use `v, ok := m[key]`. It gives you the value and a boolean that says whether the key existed.",
+      "Make two separate reads. Read `retries` once and `missing` once.",
       "Print with `fmt.Printf(\"retries=(%d,%v) missing=(%d,%v)\\n\", v1, ok1, v2, ok2)`.",
     ],
     keyTakeaway:
-      "Use `v, ok := m[k]` whenever a zero value is meaningful. The boolean is the only reliable way to tell a stored zero from a missing key.",
+      "Use `v, ok := m[k]` when zero is a real value, because `ok` is the only reliable way to tell a stored zero from a missing key.",
     starterCode: `package main
 
 import "fmt"
@@ -2611,7 +2631,7 @@ func main() {
     slug: "iterating-over-maps",
     explanationMarkdown: `# Map Order Is Deliberately Random
 
-Loop over a map twice and you may get two different orders. That is not a bug and you cannot turn it off.
+Map iteration order is random. Loop over a map twice and you may get two different orders. This is not a bug. You cannot turn it off.
 
 \`\`\`go
 m := map[string]int{"b": 2, "a": 1}
@@ -2621,19 +2641,19 @@ for k, v := range m {
 }
 \`\`\`
 
-Run that a few times. Sometimes \`a\` comes first, sometimes \`b\`.
+Run that code a few times. Sometimes \`a\` comes first. Sometimes \`b\` comes first.
 
-## Why Go does this on purpose
+## Why map order is random
 
-A hash table stores keys by hash, not by insertion. The order you see depends on bucket layout and on a random starting point that Go picks for each range.
+A hash table stores keys by hash value. It does not store them in insertion order. The order you see depends on the bucket layout. It also depends on a random starting point that Go picks for each \`range\`.
 
-That randomness is a feature. In languages where maps happen to iterate in insertion order, code silently depends on it, and then a rehash or a version change breaks it. Go removes the temptation by making the order unstable from day one.
+Random order is a feature. In languages where maps iterate in insertion order by chance, code comes to depend on that order. A rehash or a version change then breaks the code. Go makes the order unstable from the start. Code cannot depend on it.
 
-> **Gotcha:** printing a map with \`fmt.Println(m)\` does sort the keys, because the formatting package does that for readability. Do not read that as proof that range is ordered. The two paths are different.
+> **Gotcha:** \`fmt.Println(m)\` sorts the keys when it prints a map. The formatting package does this for readability. This does not prove that \`range\` is ordered. Printing and ranging are different operations.
 
-## Sorting keys when output must be stable
+## How to get a stable order
 
-Tests, API responses, CLI output and logs all need a fixed order. The pattern is three steps: collect, sort, then loop.
+Tests, API responses, CLI output, and logs need a fixed order. Use three steps: collect the keys, sort the keys, then loop over the sorted keys.
 
 \`\`\`go
 keys := make([]string, 0, len(m))
@@ -2648,13 +2668,13 @@ for _, k := range keys {
 fmt.Println()
 \`\`\`
 
-The \`make\` with a capacity hint avoids reallocating the key slice. The final \`Println\` ends the line, because the loop prints a trailing space after each pair.
+The \`make\` call gives the key slice enough capacity. So the slice does not reallocate. The final \`Println\` ends the line. The loop prints a trailing space after each pair.
 
-Since Go 1.21 you can replace the import and the sort call with \`slices.Sort(keys)\`, which works on any ordered type.
+Since Go 1.21, you can use \`slices.Sort(keys)\` instead of the import and the sort call. \`slices.Sort\` works on any ordered type.
 
-## Sorting other key types
+## How to sort other key types
 
-\`sort.Strings\` only handles strings. For numbers, use \`sort.Ints\`. For anything else, use \`sort.Slice\` with a comparison:
+\`sort.Strings\` handles strings only. For numbers, use \`sort.Ints\`. For other types, use \`sort.Slice\` with a comparison function:
 
 \`\`\`go
 sort.Slice(keys, func(i, j int) bool {
@@ -2662,39 +2682,40 @@ sort.Slice(keys, func(i, j int) bool {
 })
 \`\`\`
 
-That form works for structs, timestamps, or custom priority. It is slower than the typed helpers but far more flexible.
+This form works for structs, timestamps, and custom priority. It is slower than the typed helpers. It is more flexible.
 
-## Two loops are the cost of order
+## What stable order costs
 
-Collecting keys is a second pass over the map, and sorting is O(n log n). For a hundred entries that is nothing. For a million it is real work.
+Collecting keys is a second pass over the map. Sorting is O(n log n). For a hundred entries, this cost is small. For a million entries, it is real work.
 
-If order matters that often, ask whether a map is the right structure. A slice of structs keeps order for free and iterates in a cache-friendly way. A map earns its place when lookup by key is the main operation, not when you need a sorted walk every time.
+If order matters often, ask whether a map is the right structure. A slice of structs keeps order at no extra cost. It also iterates in a cache-friendly way. Use a map when lookup by key is the main operation. Do not use a map when you need a sorted walk every time.
 
-## Deleting during a range
+## How delete works during a range
 
-Go allows \`delete\` inside a \`range\` over the same map. Entries you have already visited can be deleted safely. Entries you have not reached yet will not be visited.
+Go allows \`delete\` inside a \`range\` over the same map. You can safely delete entries you have already visited. Entries you have not reached yet will not be visited.
 
-That rule is easy to get wrong, so the safer habit is to collect keys first and delete after the loop. Same result, no reliance on iteration details.`,
-    exercise: `You are printing a small score table for a CLI. The output is checked by a test, so the order must be stable even though the data lives in a map.
+This rule is easy to get wrong. The safer habit is to collect keys first. Delete after the loop. You get the same result. You do not depend on iteration details.`,
+    exercise: `Print a map in stable order. Collect the keys. Sort the keys. Print each pair.
 
-1. Start with \`m := map[string]int{"b": 2, "a": 1}\`.
+1. Create \`m := map[string]int{"b": 2, "a": 1}\`.
 2. Collect the keys into a slice with enough capacity for every key.
-3. Sort the keys, then print each pair as \`key:value\` followed by a space.
-4. End the line with a newline.
+3. Sort the keys.
+4. Print each pair as \`key:value\` followed by a space.
+5. End the line with a newline.
 
 \`\`\`
 Expected output:
 a:1 b:2
 \`\`\`
 
-There is a trailing space after \`b:2\` because the loop prints one after each pair. That is why the newline is printed separately.`,
+There is a trailing space after \`b:2\`. The loop prints a space after each pair. Print the newline separately.`,
     hints: [
-      "Range over the map once to collect keys, because the order of that loop is random.",
-      "`sort.Strings(keys)` puts the keys in ascending order before you print.",
-      "Print each pair with `fmt.Printf(\"%s:%d \", k, m[k])`, then call `fmt.Println()` once after the loop.",
+      "Range over the map once to collect the keys. The order of that loop is random.",
+      "Call `sort.Strings(keys)` to put the keys in ascending order.",
+      "Print each pair with `fmt.Printf(\"%s:%d \", k, m[k])`. Call `fmt.Println()` once after the loop.",
     ],
     keyTakeaway:
-      "Map iteration order is intentionally random. Collect the keys and sort them whenever the output has to be stable.",
+      "Map iteration order is intentionally random, so collect the keys and sort them when the output must be stable.",
     starterCode: `package main
 
 import (
@@ -2744,32 +2765,32 @@ func main() {
     slug: "nested-maps",
     explanationMarkdown: `# Nested Maps Need Two Steps
 
-Grouping data by two keys is common: permissions by role and action, metrics by service and endpoint, stock by warehouse and SKU.
+A nested map groups data by two keys. Examples are permissions by role and action, metrics by service and endpoint, and stock by warehouse and SKU.
 
 \`\`\`go
 var roles map[string]map[string]bool
 \`\`\`
 
-That type reads as "a map from string to a map from string to bool". You can look up \`roles["admin"]["write"]\`.
+This type is a map from string to a map from string to bool. You can look up \`roles["admin"]["write"]\`.
 
-Looks simple. It panics on the first write.
+The lookup looks simple. The first write panics.
 
-## The inner map starts nil
+## Why the inner map starts nil
 
-Reading \`roles["admin"]\` on an empty map returns the zero value for the value type. Here the value type is \`map[string]bool\`, so the zero value is nil.
+Reading \`roles["admin"]\` on an empty map returns the zero value of the value type. Here the value type is \`map[string]bool\`. So the zero value is nil.
 
-Then you index that nil map and assign:
+Then you index that nil map and assign a value:
 
 \`\`\`go
 roles["admin"]["write"] = true
 // panic: assignment to entry in nil map
 \`\`\`
 
-Go reads the inner map, finds nil, and tries to write to it. The outer map was never told to store anything.
+Go reads the inner map. It finds nil. It tries to write to the nil map. The outer map never stored an inner map for \`admin\`.
 
-## Create the inner map first
+## How to create the inner map
 
-The fix is a guard before the first write:
+Add a guard before the first write:
 
 \`\`\`go
 roles := make(map[string]map[string]bool)
@@ -2781,13 +2802,13 @@ if roles["admin"] == nil {
 roles["admin"]["write"] = true
 \`\`\`
 
-That is the full pattern. Check the inner map, create it if missing, then write.
+The pattern has three steps. Check the inner map. Create it if it is missing. Then write to it.
 
-> **Why it matters:** the panic message names a nil map, not a missing key, so it reads like the outer map is broken. It is not. The outer map is fine; the inner one was never created.
+> **Why it matters:** the panic message names a nil map. It does not name a missing key. The outer map is not broken. The inner map was never created.
 
-## A small helper removes the repetition
+## How to use a helper function
 
-When you write this in more than one place, wrap it:
+If you write this guard in more than one place, put it in a helper function:
 
 \`\`\`go
 func setRole(m map[string]map[string]bool, role, action string) {
@@ -2798,20 +2819,20 @@ func setRole(m map[string]map[string]bool, role, action string) {
 }
 \`\`\`
 
-Then the call site is one line. That helper also documents the invariant: every role key in this map has a non-nil inner map.
+The call site is then one line. The helper also states the rule for the map: every role key has a non-nil inner map.
 
-If you need the same thing for a count instead of a flag, change the value type to \`int\` and increment. \`counts[svc][code]++\` needs the same guard for \`counts[svc]\`, but not for \`[code]\`, because integers read as zero.
+If you need a count instead of a flag, change the value type to \`int\` and increment it. \`counts[svc][code]++\` needs the same guard for \`counts[svc]\`. It does not need a guard for \`[code]\`, because integers read as zero.
 
-## Flatten the key if the structure is shallow
+## When to use one map with a joined key
 
-A nested map costs one map allocation per outer key and an extra lookup per access. For small data, a single map with a joined key is simpler:
+A nested map costs one map allocation per outer key. Each access also costs an extra lookup. For small data, one map with a joined key is simpler:
 
 \`\`\`go
 key := role + ":" + action
 perms[key] = true
 \`\`\`
 
-That is faster and easier to iterate. It loses the ability to list one role without filtering, which is the point of nesting.
+A joined key is faster. It is easier to iterate. But you lose the ability to list one role without filtering. That ability is the point of nesting.
 
 Use a struct key when the parts are not strings:
 
@@ -2825,11 +2846,11 @@ m := make(map[pair]bool)
 m[pair{"admin", "write"}] = true
 \`\`\`
 
-Comparable structs make excellent keys, and you avoid string formatting entirely.`,
-    exercise: `You are adding the first permission to a role system. The outer map is empty, and the write must not panic.
+Comparable structs make good keys. You avoid string formatting entirely.`,
+    exercise: `Write to a nested map without a panic. Create the inner map first.
 
 1. Create \`roles := make(map[string]map[string]bool)\`.
-2. Check whether the \`admin\` inner map exists, and create it if it does not.
+2. Check whether the \`admin\` inner map exists. Create it if it does not.
 3. Set \`roles["admin"]["write"] = true\`.
 4. Print the stored value.
 
@@ -2840,12 +2861,12 @@ true
 
 If the program panics, you skipped the inner map check.`,
     hints: [
-      "The outer map starts empty, so `roles[\"admin\"]` is nil until you assign an inner map.",
-      "Guard with `if roles[\"admin\"] == nil` and create the inner map inside that block.",
-      "Create it with `make(map[string]bool)`, then write `roles[\"admin\"][\"write\"] = true` and print it.",
+      "The outer map starts empty. So `roles[\"admin\"]` is nil until you assign an inner map to it.",
+      "Guard the write with `if roles[\"admin\"] == nil`. Create the inner map inside that block.",
+      "Write `roles[\"admin\"] = make(map[string]bool)`. Then write `roles[\"admin\"][\"write\"] = true` and print it.",
     ],
     keyTakeaway:
-      "In a nested map, every inner map must be created before you write to it. Check for nil, make the inner map, then assign.",
+      "In a nested map, create each inner map before you write to it: check for nil, make the inner map, then assign.",
     starterCode: `package main
 
 import "fmt"
@@ -2881,7 +2902,7 @@ func main() {
     slug: "nil-maps",
     explanationMarkdown: `# Nil Maps Read but Do Not Write
 
-Every type in Go has a zero value, and for a map that value is nil. Reading from it is fine. Writing to it is a panic.
+Every type in Go has a zero value. For a map, the zero value is nil. You can read a nil map. A write to a nil map panics.
 
 \`\`\`go
 var m map[string]int
@@ -2893,7 +2914,7 @@ delete(m, "missing")     // no-op
 m["ok"] = 1 // panic: assignment to entry in nil map
 \`\`\`
 
-Three safe operations and one fatal one. Knowing which is which saves you a debugging session.
+Three operations are safe. One operation panics. This table shows which is which:
 
 | Operation | Nil map |
 | :--- | :--- |
@@ -2904,17 +2925,17 @@ Three safe operations and one fatal one. Knowing which is which saves you a debu
 | \`delete(m, k)\` | does nothing |
 | \`m[k] = v\` | panics |
 
-## Why reading is allowed
+## Why reading a nil map works
 
-A nil map is a valid empty map. There is nothing stored, so every lookup misses and returns the zero value. That is a consistent answer, so Go does not complain.
+A nil map is a valid empty map. Nothing is stored in it. Every lookup misses. Every lookup returns the zero value. That is a consistent answer, so Go allows it.
 
-Writing is different. There is no bucket array to put the value in, and no way for a read-only nil value to grow one. Rather than silently drop the write, Go panics.
+Writing is different. A nil map has no bucket array. A write has no place to store the value. Go panics instead of dropping the write without a warning.
 
-> **Gotcha:** \`make(map[K]V)\` and \`var m map[K]V\` print the same way, both look empty, and both have length 0. They behave differently on the first write. The declaration is the only clue.
+> **Gotcha:** \`make(map[K]V)\` and \`var m map[K]V\` look the same when printed. Both look empty. Both have length 0. They behave differently on the first write. The declaration is the only clue.
 
-## Make it before you use it
+## How to create the map before you write
 
-The fix is one line, placed before the first write:
+Make the map before the first write:
 
 \`\`\`go
 var m map[string]int
@@ -2924,9 +2945,9 @@ m["ok"] = 1
 fmt.Println(m["ok"]) // 1
 \`\`\`
 
-You can also declare it with \`make\` at the top and skip the nil state entirely. Prefer that when you know you will write.
+You can also declare the map with \`make\` at the top. Then the map is never nil. Prefer this when you know you will write to the map.
 
-Reading a nil map has real uses. A function can accept a nil map and treat it as "no overrides":
+Reading a nil map has real uses. A function can accept a nil map. It can treat nil as "no overrides":
 
 \`\`\`go
 func lookup(overrides map[string]string, key string) string {
@@ -2937,11 +2958,11 @@ func lookup(overrides map[string]string, key string) string {
 }
 \`\`\`
 
-The caller can pass nil for "no overrides" and the function still works. No check needed, no empty map allocation.
+The caller can pass nil for "no overrides". The function still works. You need no nil check. You need no empty map allocation.
 
-## The same trap in a struct
+## Common mistake: a nil map field in a struct
 
-A struct field of map type starts nil unless you set it. That is where this bug usually appears:
+A struct field of map type starts as nil unless you set it. This is where the bug usually appears:
 
 \`\`\`go
 type Cache struct {
@@ -2952,7 +2973,7 @@ c := Cache{}
 c.items["x"] = 1 // panic
 \`\`\`
 
-A constructor fixes it:
+A constructor function fixes this. A constructor is a function that builds the struct and returns it ready to use:
 
 \`\`\`go
 func NewCache() *Cache {
@@ -2960,17 +2981,17 @@ func NewCache() *Cache {
 }
 \`\`\`
 
-Make the constructor the only way to build the type, and the field is always ready.
+Make the constructor the only way to build the type. Then the field is always ready.
 
-## Unmarshal fills a map for you
+## How JSON decoding handles a nil map
 
-Decoding JSON into a nil map field works, because \`encoding/json\` allocates when it sees the first key. So a nil map is not always a problem. The rule is about your own writes, not about code that knows how to create one.`,
-    exercise: `You are loading a config map that may not exist yet. Read it before it is created to prove that reads are safe, then create it and write one key.
+Decoding JSON into a nil map field works. \`encoding/json\` allocates a map when it sees the first key. So a nil map is not always a problem. The rule is about your own writes. It is not about code that knows how to create a map.`,
+    exercise: `Read a nil map. Create the map. Write one key. Print each step.
 
 1. Declare \`var m map[string]int\`.
-2. Read \`m["missing"]\` and print it with the label \`nil read:\`.
+2. Read \`m["missing"]\`. Print it with the label \`nil read:\`.
 3. Create the map with \`make\`.
-4. Write \`m["ok"] = 1\` and print it with the label \`after make:\`.
+4. Write \`m["ok"] = 1\`. Print it with the label \`after make:\`.
 
 \`\`\`
 Expected output:
@@ -2978,14 +2999,14 @@ nil read: 0
 after make: 1
 \`\`\`
 
-The first print must happen before the \`make\` call. Moving it after changes what the line is proving.`,
+The first print must happen before the \`make\` call.`,
     hints: [
-      "A nil map answers reads with the value type's zero value, so `m[\"missing\"]` is 0.",
-      "`make(map[string]int)` creates the table that the write needs.",
-      "Print with `fmt.Println(\"nil read:\", m[\"missing\"])`, then make the map, set the key, and print `fmt.Println(\"after make:\", m[\"ok\"])`.",
+      "Use `var m map[string]int` first. A nil map returns the zero value for reads, so `m[\"missing\"]` is 0.",
+      "Call `make(map[string]int)` to create the map you can write to.",
+      "Print `fmt.Println(\"nil read:\", m[\"missing\"])` first. Then make the map, write `m[\"ok\"] = 1`, and print `fmt.Println(\"after make:\", m[\"ok\"])`.",
     ],
     keyTakeaway:
-      "A nil map is safe to read, range, len and delete, but any write panics. Create it with `make` before the first assignment.",
+      "A nil map is safe to read, range over, measure with `len`, and delete from, but any write panics, so create it with `make` before the first assignment.",
     starterCode: `package main
 
 import "fmt"
@@ -3019,9 +3040,7 @@ func main() {
     slug: "maps-vs-slices",
     explanationMarkdown: `# Pick the Shape That Fits
 
-Slices and maps are both collections, and choosing the wrong one is a design bug that shows up later as slow code or awkward loops.
-
-The question is what you do most: walk the data in order, or jump straight to one item by key.
+Use a slice or a map to collect data. The choice depends on what you do most. Do you walk the data in order? Do you jump straight to one item by key? The wrong choice causes slow code or awkward loops later.
 
 | Use a slice | Use a map |
 | :--- | :--- |
@@ -3030,17 +3049,17 @@ The question is what you do most: walk the data in order, or jump straight to on
 | small collections, under about 20 items | large collections with frequent hits |
 | stacks, queues, logs, results | caches, counters, config, sets |
 
-## Small collections are usually slices
+## When to use a slice for small collections
 
-A linear scan over 10 items is fast. The constant factors of a hash lookup are not free, and the slice wins in practice until the count grows.
+A linear scan over 10 items is fast. A linear scan checks each item one by one. A hash lookup has fixed costs. A slice is faster in practice until the count grows large.
 
-The bigger reason is clarity. A slice keeps order and prints predictably. A map has no order, so every output path needs a sort.
+The bigger reason is clarity. A slice keeps order. It prints in a predictable order. A map has no order. Every output path needs a sort.
 
-If your code does \`for _, item := range items { if item.ID == id { ... } }\` over a short list, that is fine. If the list is thousands of entries and the function runs per request, a map keyed by ID pays for itself.
+If your code does \`for _, item := range items { if item.ID == id { ... } }\` over a short list, that is fine. If the list has thousands of entries and the function runs per request, use a map keyed by ID. The map pays for itself.
 
-## Sets are maps with empty values
+## How to make a set
 
-Go has no set type. The idiom is a map with \`struct{}\` values:
+Go has no set type. A set is a collection with no duplicate values. Use a map with \`struct{}\` values to make a set. \`struct{}\` is an empty struct type:
 
 \`\`\`go
 seen := make(map[string]struct{})
@@ -3052,19 +3071,21 @@ for _, s := range input {
 fmt.Println(len(seen))
 \`\`\`
 
-\`struct{}\` takes zero bytes, so the values cost nothing. Membership is \`_, ok := seen[s]\`. Deleting is the same \`delete\` call.
+\`struct{}\` takes zero bytes. So the values cost no memory. Test membership with \`_, ok := seen[s]\`. Delete an entry with the same \`delete\` call.
 
-A \`map[string]bool\` works too and reads a little easier, at one byte per entry. Use whichever your team finds clearer. The cost difference is negligible.
+A \`map[string]bool\` also works. It reads a little easier. It costs one byte per entry. Use whichever your team finds clearer. The cost difference is negligible.
 
-> **Gotcha:** a set does not preserve the order you inserted things, because maps never do. If the output order is part of the contract, keep a slice of the unique items alongside the set.
+> **Gotcha:** a set does not preserve insertion order. Maps never preserve order. If output order is part of the contract, keep a slice of the unique items next to the set.
 
-## Neither one is safe for concurrent writes
+## Common mistake: concurrent writes
 
-This is the trap that reaches production. Two goroutines writing the same map without coordination is a runtime panic, not a wrong answer. Go detects the concurrent write and kills the program.
+Neither slices nor maps are safe for concurrent writes without coordination. Concurrent means at the same time, in two goroutines. A goroutine is a lightweight thread managed by Go.
 
-Slices have the same problem, with a quieter failure mode: two appends can both read the same length and one write is lost, or they race on the shared backing array.
+Two goroutines writing the same map without coordination cause a runtime panic. Go detects the concurrent write. It stops the program. The result is a panic, not a wrong answer.
 
-The fix is a lock:
+Slices have the same problem. The failure is quieter. Two appends can read the same length. One write is then lost. Or both goroutines race on the shared backing array.
+
+Fix this with a lock. A lock allows only one goroutine to write at a time:
 
 \`\`\`go
 var mu sync.Mutex
@@ -3073,14 +3094,14 @@ m[key] = value
 mu.Unlock()
 \`\`\`
 
-For read-heavy data, \`sync.RWMutex\` lets readers run together. For counters, \`sync.Map\` exists but has a narrow use case; a plain map with a mutex is usually faster and always clearer.
+For data with many reads, \`sync.RWMutex\` lets readers run together. For counters, \`sync.Map\` exists, but it has a narrow use case. A plain map with a mutex is usually faster and always clearer.
 
-## Decide once, near the type
+## How to choose and record the choice
 
-Write down why the collection is a slice or a map in a comment when it is not obvious. Six months later, the next person sees the type and not the reasoning.
+Write a comment near the type. State why the collection is a slice or a map. Do this when the reason is not obvious. Six months later, the next person sees the type. They do not see your reasoning unless you write it down.
 
-The rule of thumb is short: order and small size point to a slice. Key lookup and membership point to a map. When you need both, keep a slice for order and a map for lookup, and update them together.`,
-    exercise: `You are deduplicating a list of languages before writing a report. The set only needs membership checks, so the values should take no space.
+Rule of thumb: order and small size point to a slice. Key lookup and membership point to a map. When you need both, keep a slice for order and a map for lookup. Update them together.`,
+    exercise: `Build a set from a list. Print the number of unique entries.
 
 1. Create \`seen := make(map[string]struct{})\`.
 2. Insert each item from \`[]string{"go", "go", "rust"}\`.
@@ -3091,14 +3112,14 @@ Expected output:
 unique: 2
 \`\`\`
 
-If you get 3, you counted the writes instead of the distinct keys.`,
+If you get 3, you counted the writes. Count the distinct keys instead.`,
     hints: [
-      "A `struct{}` value costs zero bytes, which makes it the standard set element.",
-      "Insert with `seen[s] = struct{}{}` inside the range loop.",
-      "`len(seen)` is the number of distinct keys. Print it with `fmt.Println(\"unique:\", len(seen))`.",
+      "Use `struct{}` as the value type. It costs zero bytes, so it is the standard set element.",
+      "Insert each item with `seen[s] = struct{}{}` inside the range loop.",
+      "Print the count with `fmt.Println(\"unique:\", len(seen))`.",
     ],
     keyTakeaway:
-      "Use a slice when order and iteration matter, a map when lookup by key matters, and `map[K]struct{}` when you need a cheap set.",
+      "Use a slice when order and iteration matter, a map when lookup by key matters, and `map[K]struct{}` when you need a set with zero-byte values.",
     starterCode: `package main
 
 import "fmt"

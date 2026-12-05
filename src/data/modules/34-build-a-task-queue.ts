@@ -8,11 +8,13 @@ export const MODULE_34_LESSONS: Lesson[] = [
     slug: "the-job-model-and-the-queue-seam",
     explanationMarkdown: `# The Job Model and the Queue Seam
 
-A request comes in and you need to send a welcome email. The user should not wait for it, so you write \`go sendEmail(...)\` and move on. That works until the process restarts mid-send, or the mail server is down, or someone asks which emails failed. A goroutine has no name, no state, and no way to be retried. A job queue is how you turn the work into a value you can store, inspect, and hand back.
+A job queue stores work as a record. A worker reads the record and does the work. You can store the record, inspect it, and retry it if the work fails.
 
-## The job is a record you can store
+A goroutine is a function that runs at the same time as other work. If you start work in a goroutine, you cannot store it, inspect it, or retry it easily. A goroutine has no name and no saved state. If the process restarts during the work, the work is lost. If the work fails, you cannot tell which work failed.
 
-Six fields cover almost every queue you will meet:
+## What a Job is
+
+A \`Job\` struct has six fields:
 
 \`\`\`go
 type Job struct {
@@ -25,24 +27,24 @@ type Job struct {
 }
 \`\`\`
 
-\`Type\` tells the worker which handler to call, so one pool can serve email, image resizing, and reports. \`Payload\` is the small bit of data the handler needs, usually JSON. \`Attempts\` counts failures so the queue knows when to stop. \`RunAt\` is when the job becomes eligible, which is how delays come for free. \`Status\` is the only field that changes while the job lives.
+\`Type\` tells the worker which handler to call. One worker pool can handle email jobs, image resize jobs, and report jobs this way. \`Payload\` is the small data the handler needs. It is usually JSON. \`Attempts\` counts how many times the job has failed. The queue uses it to know when to stop. \`RunAt\` is the time when the job can start. This is how you delay a job. \`Status\` is the only field that changes while the job exists.
 
-## Status moves in one direction
+## How status moves
 
-Four values, each with one meaning:
+A job has one of four statuses. Each status has one meaning:
 
 | Status | Meaning |
 | :--- | :--- |
 | \`queued\` | waiting for a worker |
-| \`running\` | a worker holds it right now |
+| \`running\` | a worker is working on it now |
 | \`done\` | finished and acknowledged |
-| \`dead\` | out of attempts, parked for a person |
+| \`dead\` | no attempts left; a person must check it |
 
-A job goes \`queued\` to \`running\` when a worker takes it, then to \`done\` or \`dead\`. It should never leave \`done\`. If you find yourself writing that transition, you have found a bug in your ack logic.
+A worker takes a job when its status is \`queued\`. The status becomes \`running\`. When the work finishes, the status becomes \`done\`. If the job uses all attempts, the status becomes \`dead\`. A job must never leave \`done\`. If you write code that moves a job out of \`done\`, check your Ack logic. There is a bug there.
 
-## The seam is an interface, not a channel
+## The Queue interface
 
-The worker needs four operations and nothing else:
+The worker uses four operations. It needs no other operations:
 
 \`\`\`go
 type Queue interface {
@@ -53,23 +55,23 @@ type Queue interface {
 }
 \`\`\`
 
-A channel can do the first two. It cannot do the last two, because \`Ack\` and \`Nack\` are about a job that already left the channel. The moment you need to know "did this job finish?", you need state that a channel does not keep, and the interface is where that state lives.
+A channel can do \`Enqueue\` and \`Dequeue\`. A channel cannot do \`Ack\` and \`Nack\`. \`Ack\` and \`Nack\` refer to a job after it has left the channel. To answer "did this job finish?", the queue must save state for jobs that are running. A channel does not save that state. The \`Queue\` interface is where you add that state.
 
-> **Why it matters:** a worker written against \`Queue\` does not care whether jobs sit in a channel, a Postgres table, or Redis. You start with the in-memory version and swap in a real broker later without touching the worker.
+> **Why it matters:** A worker that uses \`Queue\` does not care if jobs are stored in a channel, a Postgres table, or Redis. You can start with the in-memory queue. Later, you can use a real broker. You do not need to change the worker.
 
-## The worker never sees the storage
+## What processOne uses
 
-\`processOne\` takes a \`Queue\`, calls \`Dequeue\`, handles one job, and calls \`Ack\`. That is the whole contract. Keep it that small and every later lesson (retries, dead letters, timeouts) slots in behind the same four methods instead of changing every call site.
+\`processOne\` takes a \`Queue\` value. It calls \`Dequeue\` to get one job. It handles that job. It calls \`Ack\`. Keep \`processOne\` this small. Later lessons add retries, dead letters, and timeouts behind the same four methods. You do not need to change every place that calls \`processOne\`.
 
-An error from \`Ack\` is worth printing. It usually means the job was already reassigned, and ignoring it hides a double run. Silent acks are how duplicate emails reach customers.
+Print an error from \`Ack\`. The error usually means the job was already given to another worker. If you ignore the error, you can run the job two times. That can send duplicate emails to customers.
 
-Start with the interface and one honest in-memory implementation. Do not reach for a broker until the interface starts to hurt.`,
-    exercise: `You are moving the email sender out of the HTTP handler. Before any worker exists, you need the job record and one queue implementation the worker can talk to.
+Start with the \`Queue\` interface and one in-memory implementation. Do not use a real broker until you need one.`,
+    exercise: `Write the job types and one queue that a worker can use.
 
 1. Define \`Job\` with \`ID\`, \`Type\`, \`Payload\`, \`Attempts\`, \`RunAt\`, and \`Status\`.
-2. Define the four status constants and the \`Queue\` interface with \`Enqueue\`, \`Dequeue\`, \`Ack\`, and \`Nack\`.
-3. Implement \`MemoryQueue\` so \`Dequeue\` marks the job \`running\` and remembers it, so \`Ack\` can set it to \`done\`.
-4. Queue three jobs, then process them one at a time, plus one extra call that finds the queue empty.
+2. Define the four status constants. Define the \`Queue\` interface with \`Enqueue\`, \`Dequeue\`, \`Ack\`, and \`Nack\`.
+3. Implement \`MemoryQueue\`. \`Dequeue\` must mark the job \`running\` and remember it. Then \`Ack\` can set the job to \`done\`.
+4. Add three jobs to the queue. Process them one at a time. Call the worker one more time. The queue is empty then.
 5. Print the final states as \`states j1=done j2=done j3=done\`.
 
 \`\`\`
@@ -89,12 +91,12 @@ states j1=done j2=done j3=done
 statuses queued running done dead
 \`\`\``,
     hints: [
-      "`Dequeue` hands the job out, so the queue must remember which IDs are running. Keep a `map[string]string` of ID to status next to the pending slice.",
-      "Set `j.Status = StatusRunning` on the copy you return, and write the same value into the map.",
-      "`Ack` returns an error when `q.state[id]` is not `running`, and sets it to `StatusDone` otherwise.",
+      "`Dequeue` gives a job to a worker. The queue must remember which job IDs are running. Use a `map[string]string` to store ID and status, next to the pending slice.",
+      "In `Dequeue`, set `j.Status = StatusRunning` on the copy you return. Write the same value to the map.",
+      "In `Ack`, return an error when `q.state[id]` is not `StatusRunning`. Otherwise, set `q.state[id] = StatusDone`.",
     ],
     keyTakeaway:
-      "Model a job as a record with a status, and let the worker depend on a small `Queue` interface. A channel carries jobs, but it cannot remember what happened after dequeue.",
+      "Store each job as a `Job` record with a status, and make the worker use the four-method `Queue` interface, because a channel cannot save state after `Dequeue`.",
     starterCode: `package main
 
 import (
@@ -295,9 +297,9 @@ statuses queued running done dead`,
     slug: "enqueue-and-dequeue",
     explanationMarkdown: `# Enqueue and Dequeue
 
-The interface asks for two operations. Go already ships a type that does both: a buffered channel. \`Queue\` is a channel with an opinion about state, and lesson one showed where the extra state goes. Now build the channel part and get the two edge cases right, because both of them can freeze your API.
+\`Enqueue\` adds a job to the queue. \`Dequeue\` takes a job from the queue. Go has a buffered channel that can do both jobs. A buffered channel holds a fixed number of values before a send has to wait. The \`Queue\` interface also needs saved state for jobs that are running. Lesson 1 showed where that state goes.
 
-## A buffered channel is a queue
+## What a buffered channel queue is
 
 \`\`\`go
 type ChannelQueue struct {
@@ -309,13 +311,13 @@ func NewChannelQueue(size int) *ChannelQueue {
 }
 \`\`\`
 
-\`make(chan Job, 4)\` holds four jobs before anything blocks. Send on one side, receive on the other, first in first out. No index maths and no locking of your own, because the runtime owns the queue.
+\`make(chan Job, 4)\` holds four jobs before a send has to wait. You send jobs on one side of the channel. You receive jobs on the other side. Jobs come out in the order they went in. This order is first in, first out. You do not need index maths. You do not need your own locks. The Go runtime manages the queue.
 
-The size is a decision, not a default. Too small and a short burst turns into errors at the API. Too large and a slow consumer hides behind the buffer until memory is the problem instead. Pick a number you can explain.
+Choose the buffer size. Do not use a default size without thinking. If the size is too small, a short burst of many jobs causes errors at the API. If the size is too large, a slow worker hides behind the buffer. Then memory use becomes the problem. Pick a number you can explain.
 
-## A blocked receive cannot say no
+## How Dequeue reports an empty queue
 
-A worker calls \`Dequeue\` when it is ready for work. If the queue is empty, the worker should be told, not parked:
+A worker calls \`Dequeue\` when it is ready for work. If the queue is empty, the worker must get an answer at once. It must not wait:
 
 \`\`\`go
 select {
@@ -326,13 +328,13 @@ default:
 }
 \`\`\`
 
-\`select\` with \`default\` is the non-blocking receive. Go checks the channel once and runs \`default\` immediately when nothing is waiting. The \`bool\` in the return values is exactly that answer, which is why the interface uses it.
+\`select\` with \`default\` is a receive that does not wait. Go checks the channel one time. If no job is waiting, Go runs \`default\` at once. The \`bool\` in the return values gives that answer. That is why the interface has a \`bool\` return value.
 
-> **Gotcha:** a plain \`j := <-q.ch\` on an empty channel waits until a job arrives. That is correct in some designs, but it cannot report "empty", so it does not fit this interface and it cannot be tested with a finished queue.
+> **Gotcha:** A plain \`j := <-q.ch\` waits on an empty channel until a job arrives. That is correct in some designs. It cannot report "empty". So it does not fit this interface. You also cannot test it with an empty queue.
 
-## The send needs the same guard
+## How Enqueue reports a full queue
 
-\`Enqueue\` can block too, and this is the case people forget. Four jobs in a four-slot buffer, and the producer that keeps sending freezes the HTTP handler that called it. Guard the send:
+\`Enqueue\` can also wait. People often forget this case. Put four jobs in a four-slot buffer. Send a fifth job. The send waits, and it stops the HTTP handler that called \`Enqueue\`. Guard the send like this:
 
 \`\`\`go
 select {
@@ -343,22 +345,22 @@ default:
 }
 \`\`\`
 
-A full queue is now an error the caller can handle, usually with a 503 and a retry later. The alternative is returning \`nil\` after dropping the job, which is worse: the caller believes the work was accepted and nobody ever runs it.
+Now a full queue returns an error. The caller can handle the error. Usually the caller sends a 503 response and tries again later. Do not return \`nil\` and drop the job. That is worse. The caller thinks the job was accepted. Nobody runs the job.
 
-## Order is a promise you get for free
+## In what order jobs come out
 
-A channel is FIFO. Push \`j1\`, \`j2\`, \`j3\` and they are handed out in that order, even with several consumers. The order they finish in is a different story, and lesson three deals with it. The hand-out order is why a queue is easy to reason about.
+A channel gives jobs out in first in, first out order. This order is called FIFO. Add \`j1\`, \`j2\`, and \`j3\`. Workers get them in that order, even if several workers read from the channel. Workers may finish them in a different order. Lesson 3 covers that case. The order of the hand-out makes a queue easy to understand.
 
-The exercise shows both edges. A fifth job into a four-slot queue fails with a clear message, and the fifth dequeue finds nothing. Neither call waits.
+In the exercise, a fifth job in a four-slot queue fails with a clear message. The fifth \`Dequeue\` call finds no job. Neither call waits.
 
-Never let a queue method block without a way to say no.`,
-    exercise: `The API handler now enqueues email jobs and a worker drains them. The queue holds four jobs, and both ends must answer immediately instead of hanging the caller.
+Never let a queue method wait with no way to report full or empty.`,
+    exercise: `Implement a channel queue with four slots. Both \`Enqueue\` and \`Dequeue\` must answer at once. Neither call may wait for the caller.
 
-1. Implement \`ChannelQueue\` over a buffered \`chan Job\`, with a constructor that takes the buffer size.
-2. \`Enqueue\` returns an error when the buffer is full and \`nil\` when the job is accepted.
-3. \`Dequeue\` returns \`(Job{}, false)\` when the buffer is empty.
-4. Enqueue five jobs into a four-slot queue and print \`enqueued <id> <type>\` or \`enqueue failed: queue full\`.
-5. Drain the queue, then print \`empty\` on the extra call.
+1. Implement \`ChannelQueue\` with a buffered \`chan Job\`. Write a constructor that takes the buffer size.
+2. Make \`Enqueue\` return an error when the buffer is full. Make it return \`nil\` when the job is accepted.
+3. Make \`Dequeue\` return \`(Job{}, false)\` when the buffer is empty.
+4. Add five jobs to the four-slot queue. Print \`enqueued <id> <type>\` for each accepted job. Print \`enqueue failed: queue full\` for the job that fails.
+5. Take all jobs out of the queue. Print \`empty\` on the extra call.
 
 \`\`\`
 Expected output:
@@ -374,12 +376,12 @@ dequeued j4 audit
 empty
 \`\`\``,
     hints: [
-      "`select` with a `default` branch never waits. It takes the ready case, or falls through immediately.",
-      "Use `select { case q.ch <- j: return nil; default: return fmt.Errorf(\"queue full\") }` in `Enqueue`, and the receive form in `Dequeue`.",
-      "`NewChannelQueue(4)` gives four slots, so the fifth job, `j5`, is the one that fails.",
+      "Use `select` with a `default` branch. It never waits. It takes the ready case, or it goes to `default` at once.",
+      "In `Enqueue`, use `select { case q.ch <- j: return nil; default: return fmt.Errorf(\"queue full\") }`. In `Dequeue`, use the receive form of `select`.",
+      "Use `NewChannelQueue(4)`. It gives four slots. So the fifth job, `j5`, fails.",
     ],
     keyTakeaway:
-      "A buffered channel is a FIFO queue, and `select` with `default` turns a send or a receive into a non-blocking call that can report full or empty.",
+      "A buffered channel is a first in, first out queue, and `select` with `default` makes a send or a receive answer at once with full or empty.",
     starterCode: `package main
 
 import (
@@ -562,11 +564,13 @@ empty`,
     slug: "a-worker-pool",
     explanationMarkdown: `# A Worker Pool
 
-One worker is a queue with a person attached. It handles one job at a time, so a slow email send holds up every resize behind it. Adding goroutines fixes the throughput and creates a new problem: results arrive in a different order every run, and any check that compares output line by line fails at random.
+A worker pool is a fixed number of goroutines. The goroutines read jobs from one channel. Each goroutine does the work for a job. The pool limits how many jobs run at the same time.
 
-## Fix the number of workers, not the work
+One worker handles one job at a time. A slow email job holds up a resize job behind it. Add more goroutines, and more jobs finish per second. Results come back in a different order on each run. A test that compares output line by line can fail at random.
 
-Start \`n\` goroutines and let them read from one channel:
+## How many workers to start
+
+Start \`n\` goroutines. Let them read jobs from one channel:
 
 \`\`\`go
 for i := 0; i < workers; i++ {
@@ -580,42 +584,42 @@ for i := 0; i < workers; i++ {
 }
 \`\`\`
 
-The channel is the throttle. With three workers, at most three jobs run at once, however many are waiting. That number is a capacity decision: match it to what the downstream service can take, not to the number of CPUs.
+The channel limits the work. With three workers, at most three jobs run at once. Other jobs wait in the channel. Choose the number of workers to match what the service after the workers can take. Do not choose the number only from the number of CPUs.
 
-## Three goroutines with three jobs
+## How sending, workers, and closing work
 
-The pattern has a feeder, the workers, and a closer:
+The code has three parts. One goroutine sends the jobs. The workers do the jobs. Study these steps:
 
-1. The feeder sends every job, then closes \`jobCh\`. Closing is how the workers' \`range\` loop ends.
-2. Each worker reads until the channel closes, then calls \`Done\`.
-3. A third goroutine waits on the \`WaitGroup\` and closes the results channel.
+1. One goroutine sends every job to \`jobCh\`. Then it closes \`jobCh\`. Closing the channel ends the \`range\` loop in each worker.
+2. Each worker reads jobs until the channel closes. Then the worker calls \`Done\` on the \`sync.WaitGroup\`. A \`WaitGroup\` counts running workers. \`Add\` raises the count. \`Done\` lowers the count.
+3. Another goroutine waits on the \`WaitGroup\`. When the count reaches zero, that goroutine closes the results channel.
 
-Without that third goroutine, the collector never learns that the workers are finished. And \`wg.Wait()\` cannot go in the collector, because the collector is busy draining results while the workers block on a full results channel. A separate goroutine that only waits and closes is the clean answer.
+Without that third goroutine, the code that collects results does not learn that the workers finished. Do not put \`wg.Wait()\` in the collector. The collector reads results from the results channel. Workers send results to the same channel. If the results channel is full, workers wait to send. The collector must keep reading results. A separate goroutine can wait and close the channel.
 
-> **Rule of thumb:** exactly one goroutine owns closing a channel. Two candidates for that job is a panic waiting for the right interleaving.
+> **Rule of thumb:** Exactly one goroutine closes a channel. If two goroutines can close the same channel, the program can panic. A panic is a Go runtime error that stops the program.
 
-## Results need a stable order
+## Sort results by ID before you return them
 
-Workers finish whenever they finish. \`j3\` may land before \`j1\`, and the same code can produce a different order on the next run. Do not fix this with sleeps, and do not drop back to one worker. Sort at the end:
+Workers finish in any order. \`j3\` can finish before \`j1\`. The same code can give a different order on the next run. Do not fix this with sleeps. Do not go back to one worker. Sort the results at the end:
 
 \`\`\`go
 sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
 \`\`\`
 
-Every report built from concurrent work needs a sort key. The job ID is the natural one: unique, stable, and meaningful to a reader.
+Every report made from work that runs at the same time needs a sort key. A sort key is the value you sort by. The job ID is a good sort key. Each ID is unique. An ID does not change. A reader can understand the ID order.
 
-## Collect, then print
+## Collect all results, then print them
 
-Do not print inside a worker. Two workers printing at once interleave partial lines, and the output changes between runs even when the work is identical. Workers produce values. One goroutine prints them after everyone has stopped.
+Do not print inside a worker. Two workers can print at the same time. Their lines mix together. The output changes between runs, even if the work is the same. Workers return values. One goroutine prints the values after all workers stop.
 
-The exercise runs six jobs on three workers and prints them in ID order. That report is byte for byte the same on every run, which is what makes it testable.`,
-    exercise: `The email worker keeps up, but a batch of report jobs with image resizes behind it does not. You are adding a fixed pool and a stable report.
+The exercise runs six jobs on three workers. It prints the jobs in ID order. The output has the same bytes on every run. A test can check that output.`,
+    exercise: `Write a worker pool with a fixed number of workers. Return the results in ID order.
 
-1. Keep \`Job\` and add \`Result\` with \`ID\` and \`Out\`.
-2. Write \`run(jobs []Job, workers int) []Result\` that starts exactly \`workers\` goroutines reading from one jobs channel.
-3. Use a \`sync.WaitGroup\` so the function returns only after every worker has exited, and close the results channel from a separate goroutine.
-4. Sort the results by \`ID\` before returning.
-5. Run six jobs on three workers, where \`Out\` is the payload in upper case, and print \`workers 3\`, \`processed 6\`, then \`<id> <out>\` per job.
+1. Keep \`Job\`. Add \`Result\` with \`ID\` and \`Out\`.
+2. Write \`run(jobs []Job, workers int) []Result\`. Start exactly \`workers\` goroutines. Each goroutine reads jobs from one jobs channel.
+3. Use a \`sync.WaitGroup\`. The function must return only after every worker has exited. Close the results channel from a separate goroutine.
+4. Sort the results by \`ID\` before you return them.
+5. Run six jobs on three workers. Set \`Out\` to the payload in upper case. Print \`workers 3\`. Print \`processed 6\`. Then print \`<id> <out>\` for each job.
 
 \`\`\`
 Expected output:
@@ -629,12 +633,12 @@ j5 COVER.JPG
 j6 2026-12
 \`\`\``,
     hints: [
-      "Send every job from its own goroutine, then `close(jobCh)`, so each worker's `range` can end.",
-      "`go func() { wg.Wait(); close(resCh) }()` is the closer, and the collector ranges over `resCh`.",
-      "Sort with `sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })` before returning.",
+      "Send every job from its own goroutine. Then call `close(jobCh)`. This ends the `range` loop in each worker.",
+      "Use `go func() { wg.Wait(); close(resCh) }()` to close the results channel. Collect results with a `range` loop over `resCh`.",
+      "Sort the results with `sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })` before you return them.",
     ],
     keyTakeaway:
-      "Bound concurrency with a fixed number of workers on one channel, and sort results before printing. Workers finish in any order, so the order is yours to impose.",
+      "Use a fixed number of workers on one channel to limit work that runs at the same time, and sort results by ID before you print them, because workers finish in any order.",
     starterCode: `package main
 
 import (
@@ -784,13 +788,15 @@ j6 2026-12`,
     slug: "graceful-shutdown",
     explanationMarkdown: `# Graceful Shutdown
 
-You deploy at 3pm, the process gets a signal, and \`main\` returns. Whatever was half-done is gone and whatever was queued never runs. A queue that cannot stop cleanly either loses work or refuses to stop. The fix is a context, a place to check it, and a rule about work that is already in flight.
+Graceful shutdown stops new work and lets work that is already running finish. A context carries the stop signal. You call \`cancel()\` to send the signal.
 
-## Cancel the feed, not the workers
+If the process gets a stop signal and \`main\` returns at once, work that is half done is lost. Work in the queue never runs. A queue that cannot stop cleanly either loses work or refuses to stop. You need three things. You need a context. You need a place to check the context. You need a rule for work that is already running.
 
-Cancellation should stop new work from entering. It should not cut off the job a worker is halfway through, because sending an email twice is worse than sending it late.
+## What cancellation stops
 
-So the check lives at the feeder:
+Cancellation stops new work from entering the queue. Cancellation must not cut off a job that a worker is halfway through. Sending an email two times is worse than sending it late.
+
+Put the check in the loop that sends jobs:
 
 \`\`\`go
 feed:
@@ -807,39 +813,39 @@ for _, j := range jobs {
 }
 \`\`\`
 
-The label matters. A bare \`break\` inside a \`select\` leaves the \`select\`, not the loop, which is a quiet way to write a feeder that never stops.
+Use the label. A plain \`break\` inside a \`select\` leaves the \`select\`. It does not leave the loop. The loop then runs again. Use \`break feed\` to leave the loop.
 
-## Drain means close, then wait
+## Close the channel, then wait for workers
 
-Once the feeder stops, close the jobs channel. Workers finish what they hold, see the closed channel, and return. \`wg.Wait()\` is the drain: when it returns, nothing is running and nothing else will start.
+When the sending loop stops, close the jobs channel. Workers finish the job they hold. Then workers see the closed channel and return. \`wg.Wait()\` waits for this finish. When \`wg.Wait()\` returns, no worker is running. No new job will start.
 
 \`\`\`go
 close(jobCh)
 wg.Wait()
 \`\`\`
 
-The order is the point. Closing first means nothing can send on a closed channel, and waiting after means the counter is not read while workers are still writing to it.
+The order matters. Close the channel first. Then no code can send on a closed channel. Wait after you close the channel. Then your code does not read the count while workers still write to it.
 
-> **Gotcha:** calling \`cancel()\` and then waiting for workers that only watch the channel is a deadlock in disguise. They never look at the context, so they never stop. Make long handlers check \`ctx\` between steps.
+> **Gotcha:** Do not call \`cancel()\` and then wait for workers that only watch the channel. That is a deadlock. A deadlock means each part waits for another part, and nothing moves. The workers never check the context, so the workers never stop. Long job handlers must check \`ctx\` between steps.
 
-## Count what ran and what was skipped
+## Count handled jobs, skipped jobs, and the stop reason
 
-A shutdown report needs three things: handled, skipped, and the reason. The reason comes from \`ctx.Err()\`, which is \`context.Canceled\` after \`cancel()\` and \`context.DeadlineExceeded\` after a timeout. Printing it tells the next person whether the stop was planned or forced.
+A shutdown report needs three things. It needs the handled count. It needs the skipped count. It needs the reason for the stop. The reason comes from \`ctx.Err()\`. After \`cancel()\`, \`ctx.Err()\` is \`context.Canceled\`. After a timeout, \`ctx.Err()\` is \`context.DeadlineExceeded\`. Print the reason. The next person can see if the stop was planned or forced.
 
-The jobs nobody fed are not lost in a real system, because they are still in the broker. In an in-memory queue they are gone, which is exactly why you count them and print the number.
+In a real system, jobs that were not sent are not lost. They are still in the broker. In an in-memory queue, those jobs are gone. Count them and print the number.
 
-## Shutdown is a code path like any other
+## Test the shutdown path with a fixed count
 
-A stop path that only runs on deploy is a stop path that is never tested. The exercise cancels on a fixed count so the whole thing is reproducible: two workers, eight jobs, stop after three jobs have been fed. Same output on every run, no signals, no wall clock.
+A stop path that runs only on deploy is never tested. The exercise cancels after a fixed count. The result is the same on every run. There are two workers and eight jobs. The code stops after three jobs are sent. The output does not use operating system signals. The output does not depend on the current time.
 
-Treat it as normal code. It runs in production more often than you think.`,
-    exercise: `Deploys are dropping work. You are adding a shutdown path that stops feeding new jobs, lets the running ones finish, and reports both counts.
+Treat shutdown as normal code. It runs in production often.`,
+    exercise: `Write a shutdown path. It stops new jobs from starting. It lets running jobs finish. It reports both counts.
 
-1. Write \`run(ctx, cancel, jobs, workers, stopAfter)\` that starts \`workers\` goroutines on one jobs channel.
-2. Feed jobs one at a time, and call \`cancel()\` as soon as \`stopAfter\` jobs have been sent.
-3. On the next loop turn, notice the cancellation, stop feeding, close the channel, and wait for the workers.
-4. Return the IDs of the handled jobs, sorted, plus how many were fed.
-5. Print the skipped jobs and \`counts handled=3 skipped=5\`.
+1. Write \`run(ctx, cancel, jobs, workers, stopAfter)\`. Start \`workers\` goroutines on one jobs channel.
+2. Send jobs one at a time. Call \`cancel()\` as soon as \`stopAfter\` jobs have been sent.
+3. On the next loop, check for cancellation. Stop sending jobs. Close the channel. Wait for the workers.
+4. Return the IDs of the handled jobs in sorted order. Also return how many jobs were sent.
+5. Print the skipped jobs. Print \`counts handled=3 skipped=5\`.
 
 \`\`\`
 Expected output:
@@ -857,12 +863,12 @@ stop reason: context canceled
 counts handled=3 skipped=5
 \`\`\``,
     hints: [
-      "Check `ctx.Err()` at the top of the feed loop, before the `select`, or the select can still pick the send case after cancel.",
-      "Label the loop `feed:` and use `break feed` inside the `select` to leave the loop rather than the select.",
-      "`fed` counts successful sends, so `jobs[fed:]` is exactly the part that never ran.",
+      "Check `ctx.Err()` at the top of the sending loop. Check it before the `select`. If you check after, the `select` can still pick the send case after `cancel()`.",
+      "Label the loop `feed:`. Use `break feed` inside the `select`. This leaves the loop, not only the `select`.",
+      "`fed` counts the sends that worked. So `jobs[fed:]` is the part that never ran.",
     ],
     keyTakeaway:
-      "Cancel the feeder, close the channel, then wait for the workers. Work already in flight finishes, new work stops, and the report says how many of each.",
+      "Cancel the sending loop, close the channel, then wait for the workers, so running work finishes, new work stops, and the report shows the handled and skipped counts.",
     starterCode: `package main
 
 import (
@@ -1022,11 +1028,11 @@ counts handled=3 skipped=5`,
     slug: "retries-with-backoff",
     explanationMarkdown: `# Retries with Backoff
 
-A mail server hiccups for two seconds and your job dies forever. Or worse, your retry loop calls it every millisecond and turns a hiccup into an outage. A retry needs three things: a reason to try again, a limit, and a wait that grows.
+A retry runs a failed job again. Backoff means the wait gets longer after each failure. A retry needs three things. It needs a reason to try again. It needs a limit on attempts. It needs a wait that grows.
 
-## Not every error deserves a retry
+## Which errors to retry
 
-A timeout may work on the second try. A malformed payload will fail the same way a thousand times. Mark the temporary kind with a sentinel so the loop can tell them apart:
+A timeout may work on the second try. A payload with wrong data fails the same way a thousand times. Retry only errors that may work later. Mark those errors with a sentinel error. A sentinel error is an error value that you check with \`errors.Is\`. The retry loop can use it to tell the two kinds of error apart:
 
 \`\`\`go
 var ErrRetryable = errors.New("retryable")
@@ -1034,45 +1040,45 @@ var ErrRetryable = errors.New("retryable")
 return fmt.Errorf("%w: timeout", ErrRetryable)
 \`\`\`
 
-\`%w\` keeps the chain intact, so \`errors.Is(err, ErrRetryable)\` still matches after wrapping. Use \`%v\` by mistake and the check quietly stops working. That is a hard bug to see, because the error message looks correct in the log.
+\`%w\` keeps the error chain. The error chain links the new error to \`ErrRetryable\`. So \`errors.Is(err, ErrRetryable)\` still matches after wrapping. If you use \`%v\` by mistake, the check stops working. The error message still looks correct in the log. So this bug is hard to find.
 
-## Cap the attempts
+## Put a limit on attempts
 
 \`\`\`go
 for i := 1; i <= r.Attempts; i++ {
 \`\`\`
 
-The loop bound is the cap. Three attempts means at most three calls, then the job goes back to the queue or to the dead letter list. An uncapped retry loop is an infinite loop with a friendly name.
+The loop limit is the cap. A cap is a maximum number. Three attempts means at most three calls. Then the job goes back to the queue, or it goes to the dead letter list. The dead letter list holds jobs that failed all attempts. Without a cap, a retry loop can run forever.
 
-> **Why it matters:** every retry is a second chance for a dependency that is already unwell. Without a cap you are not retrying, you are adding load to something that is failing.
+> **Why it matters:** Every retry calls a dependency again. A dependency is a service that the job needs, such as a mail server. The dependency may already be failing. Without a cap, you add more load to a failing service.
 
-## Double the wait, and count from zero
+## Double the wait each time, and count from zero
 
 \`\`\`go
 r.Sleep(r.Backoff * time.Duration(1<<(i-1)))
 \`\`\`
 
-Attempt 1 waits \`Backoff\`, attempt 2 waits twice that, attempt 3 four times. The \`i-1\` is the part people get wrong: \`1<<0\` is 1, so the first wait is the base value. Write \`1<<i\` and your first retry already waits twice as long as you intended.
+Attempt 1 waits \`Backoff\`. Attempt 2 waits two times \`Backoff\`. Attempt 3 waits four times \`Backoff\`. People often get \`i-1\` wrong. \`1<<0\` is 1. So the first wait is the base value. If you write \`1<<i\`, the first retry waits two times as long as you meant.
 
-Sleep only between attempts. After the last failure there is nothing to wait for, so guard the call with \`if i < r.Attempts\`.
+Sleep only between attempts. After the last failure, there is no need to wait. Guard the sleep call with \`if i < r.Attempts\`.
 
-## Inject the sleep
+## Take the sleep function as a field
 
-\`time.Sleep\` in a test is a test that takes real seconds and cannot be trusted in CI. Take the function as a field:
+Do not call \`time.Sleep\` in a test. The test then takes real seconds. You cannot trust that test in CI. CI is the system that runs your tests automatically. Take the sleep function as a field instead:
 
 \`\`\`go
 Sleep func(time.Duration)
 \`\`\`
 
-In production pass \`time.Sleep\`. In the exercise pass a function that prints the duration. The control flow is identical, nothing waits, and the printed durations prove the backoff doubles. This is the same seam that makes the clock injectable in lesson eight.
+In production, pass \`time.Sleep\`. In the exercise, pass a function that prints the duration. The code takes the same steps. No real wait happens. The printed durations show that the wait doubles. This is the same idea that makes the clock injectable in lesson eight. Injectable means the caller gives your code the function to use. A test can then give a test function.
 
-The exercise runs one job that succeeds on the third attempt and one that never succeeds, so you see both the end of the retry budget and the success.`,
-    exercise: `A flaky mail server fails two calls and then works. You are adding a retry wrapper that backs off, gives up, and never sleeps during a test.
+The exercise runs one job that succeeds on the third attempt. It runs one job that never succeeds. You see the success case. You also see the case where the attempts run out.`,
+    exercise: `Write a retry wrapper. It waits longer after each failure. It stops at the attempt limit. It does not sleep for real in a test.
 
-1. Define \`ErrRetryable\` and a \`Handler\` type that takes a \`Job\` and returns an error.
+1. Define \`ErrRetryable\`. Define a \`Handler\` type. A \`Handler\` takes a \`Job\` and returns an error.
 2. Add \`Runner\` with \`Attempts int\`, \`Backoff time.Duration\`, and \`Sleep func(time.Duration)\`.
-3. On each attempt print \`<id> attempt <n>: <error>\`, or \`<id> attempt <n>: ok\` on success.
-4. Sleep only between attempts, with the wait doubling each time, and print \`sleep <duration>\` from the injected function.
+3. On each attempt, print \`<id> attempt <n>: <error>\`. On success, print \`<id> attempt <n>: ok\`.
+4. Sleep only between attempts. Double the wait each time. Print \`sleep <duration>\` from the sleep function that the caller gave you.
 5. When the attempts run out, print \`<id> gave up after <n> attempts\`.
 
 \`\`\`
@@ -1090,12 +1096,12 @@ j2 attempt 3: retryable: timeout on j2
 j2 gave up after 3 attempts
 \`\`\``,
     hints: [
-      "Wrap the sentinel with `fmt.Errorf(\"%w: timeout on %s\", ErrRetryable, j.ID)` so `errors.Is` still matches.",
-      "Guard the wait with `if i < r.Attempts`, so the last failure does not sleep before giving up.",
-      "The wait for attempt `i` is `r.Backoff * time.Duration(1<<(i-1))`, which gives 100ms then 200ms.",
+      "Wrap the sentinel error with `fmt.Errorf(\"%w: timeout on %s\", ErrRetryable, j.ID)`. Then `errors.Is` still matches.",
+      "Guard the sleep call with `if i < r.Attempts`. Then the last failure does not sleep before giving up.",
+      "Use `r.Backoff * time.Duration(1<<(i-1))` for the wait on attempt `i`. It gives 100ms, then 200ms.",
     ],
     keyTakeaway:
-      "Retry only errors that can succeed later, cap the attempts, and double the wait each time. Take the sleep function as a dependency so tests never wait.",
+      "Retry only errors that may succeed later, limit the attempts, and double the wait each time, and take the sleep function as a field so tests do not wait.",
     starterCode: `package main
 
 import (
@@ -1256,11 +1262,11 @@ j2 gave up after 3 attempts`,
     slug: "the-dead-letter-queue",
     explanationMarkdown: `# The Dead Letter Queue
 
-A job that fails forever cannot stay in the queue. It keeps coming back, burning attempts and filling logs, and one day it wakes someone at 2am with no record of why. The dead letter queue is where a job goes when the queue gives up on it.
+The dead letter queue (DLQ) is a list of jobs that ran out of attempts. Do not keep a job that fails every time in the main queue. It will keep coming back. It will use more attempts. It will fill logs. If you do not store why it failed, a person cannot find the cause later.
 
-## Dead is a status, and also a place
+## What \`dead\` and the DLQ are
 
-\`dead\` is the fourth status from lesson one, and the DLQ is the list of jobs that reached it. Keep both. The status says what the job is. The DLQ is where a person looks.
+\`dead\` is the fourth status from lesson one. The DLQ is the list of jobs that reached \`dead\`. Keep both. The status tells you what the job is. The DLQ is the list a person reads.
 
 \`\`\`go
 type Failed struct {
@@ -1269,9 +1275,9 @@ type Failed struct {
 }
 \`\`\`
 
-Store the final error with the job. A DLQ entry without the reason is a puzzle, not a report. You want the error from the moment it was abandoned, because the dependency may be healthy again by the time anyone reads it.
+Store the final error with the job. A DLQ entry without the error does not tell a person why the job failed. Store the error from the last attempt. The dependency that caused the failure may be healthy again when a person reads the DLQ.
 
-## The last attempt is the trigger
+## When a job moves to the DLQ
 
 \`\`\`go
 j.Attempts++
@@ -1282,28 +1288,28 @@ if j.Attempts >= q.maxTries {
 }
 \`\`\`
 
-Increment first, then compare. With \`maxTries\` of 3 the job runs three times: the first two Nacks requeue it and the third parks it. Compare before the increment and you get four runs, plus a report that disagrees with the config.
+Increment \`Attempts\` first. Then compare it with \`maxTries\`. If \`maxTries\` is 3, the job runs three times. The first two calls to \`Nack\` put the job back in the queue. The third call puts the job in the DLQ. If you compare before you increment, the job runs four times. The report will not match the \`maxTries\` value.
 
-## Nack carries the answer
+## How \`Nack\` reports the result
 
-\`Nack\` returns \`nil\` when the job went back to the queue, and the error when it was parked. That small choice matters: the caller knows whether this was an ordinary retry or the end of the line, without inspecting queue internals or counting attempts itself.
+\`Nack\` returns \`nil\` when the job goes back to the queue. \`Nack\` returns the error when the job moves to the DLQ. The caller can tell the difference between a normal retry and the last attempt. The caller does not need to inspect the queue or count attempts.
 
-> **Gotcha:** dead lettering is not a fix. Nothing retries the job and nothing pages you. Either a person reads the DLQ, or you have built a quiet place for work to disappear.
+> **Gotcha:** Moving a job to the DLQ does not fix the job. Nothing retries a job in the DLQ. Nothing pages you. A person must read the DLQ or act on it. If no person reads it, the work is lost with no alert.
 
-## Retries go to the front in this queue
+## How retries work in this queue
 
-A real queue delays a retry, usually with \`RunAt\` and a backoff. This simplified queue puts the retried job at the front of the pending list so you can watch its attempts run back to back. When you add scheduling later, the job gets a future \`RunAt\` instead and the order stops mattering.
+A real queue usually delays a retry. It often uses \`RunAt\` and a backoff. A backoff is a wait that gets longer after each failure. This simplified queue puts a retried job at the front of the pending list. You can see the attempts run one after another. When you add scheduling later, give the job a future \`RunAt\`. The order will then matter less.
 
-Replay is a separate tool, not a worker behaviour. Read the dead jobs, reset \`Attempts\`, and enqueue them again after the bug is fixed. Do not let the worker retry a dead job on its own, because a payload that fails deterministically will come straight back and fill the DLQ again.
+Replay is a separate tool. It is not work the worker does on its own. Read the dead jobs. Reset \`Attempts\` to 0. Enqueue the jobs again after you fix the bug. Do not let the worker retry a dead job on its own. A payload may fail every time for the same reason. It will come back and fill the DLQ again.
 
-The exercise runs two jobs. One succeeds immediately. One fails every time and ends up in the DLQ with its final error attached.`,
-    exercise: `Reports keep failing with a timeout and the queue keeps handing the same job back. You are adding a dead letter queue so a hopeless job is parked with its final error.
+The exercise uses two jobs. One job succeeds on the first attempt. One job fails every time. The second job moves to the DLQ with its final error.`,
+    exercise: `Write a dead letter queue. A job that uses all its attempts moves to the DLQ with its final error.
 
 1. Add \`Failed{Job Job, Err error}\` and a \`dlq []Failed\` field to \`MemoryQueue\`.
-2. Give the queue a \`maxTries\` value. \`Nack\` increments \`Attempts\` and requeues the job while attempts remain.
-3. On the last attempt, set \`Status\` to \`dead\`, append to the DLQ, and return the error from \`Nack\`.
+2. Give the queue a \`maxTries\` value. In \`Nack\`, increment \`Attempts\`. Put the job back in the queue while attempts remain.
+3. On the last attempt, set \`Status\` to \`dead\`. Add the job to the DLQ. Return the error from \`Nack\`.
 4. Print \`<id> done after <n> attempt(s)\`, \`<id> attempt <n> failed: <error>\`, and \`<id> moved to dlq: <error>\`.
-5. Print \`dlq <n>\` and one \`<id> <error> attempts=<n>\` line per dead job.
+5. Print \`dlq <n>\`. Print one \`<id> <error> attempts=<n>\` line for each dead job.
 
 \`\`\`
 Expected output:
@@ -1316,12 +1322,12 @@ dlq 1
 j2 retryable: timeout attempts=3
 \`\`\``,
     hints: [
-      "Increment `Attempts` inside `Nack`, then compare it with `maxTries`, so three tries means three runs.",
-      "Return the error from `Nack` only when the job is dead lettered, and `nil` when it goes back to the queue.",
-      "`q.pending = append([]Job{j}, q.pending...)` puts the retry at the front so it runs next.",
+      "Use `maxTries` for the attempt limit. Increment `Attempts` inside `Nack`, then compare it with `maxTries`. Three tries then means three runs.",
+      "Return `nil` from `Nack` when the job goes back to the queue. Return the error from `Nack` when the job moves to the DLQ.",
+      "Put the retry at the front of the pending list with `q.pending = append([]Job{j}, q.pending...)`.",
     ],
     keyTakeaway:
-      "A job that runs out of attempts moves to the dead letter queue with its final error. The status says dead, the DLQ says why, and a person decides what happens next.",
+      "A job that runs out of attempts moves to the dead letter queue with its final error, and a person must decide what happens next.",
     starterCode: `package main
 
 import (
@@ -1603,9 +1609,9 @@ j2 retryable: timeout attempts=3`,
     slug: "idempotent-handlers",
     explanationMarkdown: `# Idempotent Handlers
 
-A worker takes a job, sends the email, and dies before it can ack. The lease expires, another worker picks the job up, and the customer gets the email twice. At-least-once delivery is the normal guarantee. Duplicates are not a bug in the queue. They are a fact the handler has to survive.
+An idempotent handler is a handler that is safe to run more than once on the same job. The second run does no extra work. A queue usually gives at-least-once delivery. At-least-once delivery means the queue may deliver the same job more than once. A worker can finish the work and crash before it sends the ack. An ack tells the queue that the job is done. The lease then expires. A lease is a time limit for holding a job. Another worker picks up the job. The customer can get the same email twice. Duplicates are normal with at-least-once delivery. The handler must handle duplicates.
 
-## The cheapest fix is a set of completed IDs
+## What a set of completed IDs is
 
 \`\`\`go
 type Idempotent struct {
@@ -1613,13 +1619,13 @@ type Idempotent struct {
 }
 \`\`\`
 
-Check the ID before the work. If it is there, skip. If not, do the work and record it. Two lines, and the duplicate becomes a no-op.
+Check the ID before the work. If the ID is in the set, skip the work. If the ID is not in the set, do the work and record the ID. The duplicate then does nothing.
 
-The hard part is not the map, it is deciding what "done" means. Record the ID before the work and a crash mid-job loses the job forever. Record it after and a crash mid-job runs it again. Most systems pick after, accept a rare double run, and make the work itself safe.
+You must decide when "done" is recorded. If you record the ID before the work and the worker crashes during the job, the job is lost. No worker will run it again. If you record the ID after the work and the worker crashes during the job, a worker will run the job again. Most systems record after the work. They accept a rare second run. They also make the work itself safe to run again.
 
-## The check and the record must be one step
+## How to check and record an ID with a lock
 
-With several workers, two of them can look at the same ID at once and both see nothing:
+With several workers, two workers can check the same ID at the same time. Both can see that the ID is missing:
 
 \`\`\`go
 h.mu.Lock()
@@ -1630,27 +1636,27 @@ if h.done[j.ID] {
 h.done[j.ID] = true
 \`\`\`
 
-One mutex around both lines. The \`defer\` keeps the unlock next to the lock, which is easier to audit than an unlock at the bottom of a long function.
+Use one mutex around both the check and the record. A mutex is a lock. Only one worker can hold it at a time. The \`defer\` line keeps the unlock next to the lock. This is easier to check than an unlock at the bottom of a long function.
 
-> **Rule of thumb:** when the answer depends on a value changing between the read and the write, hold the lock across both.
+> **Rule of thumb:** When a value can change between a read and a write, hold the lock across both the read and the write.
 
-## A skip is a success
+## What a skip means
 
-\`skipped duplicate j2\` is not an error. The job is done. Someone else did it. Return success, ack the job, and count the skip separately so you can see how often redelivery happens.
+\`skipped duplicate j2\` is not an error. The job is done. Another worker did the work. Return success. Ack the job. Count the skip in a separate count. You can then see how often the queue delivers a job again.
 
-A rising skip count usually means a worker is crashing between the work and the ack. That is a real signal. Do not log skips at error level, or the on-call person will learn to ignore the line and then miss the one that matters.
+A rising skip count usually means a worker crashes between the work and the ack. That is a real signal. Do not log skips as errors. If you log every skip as an error, the on-call person will learn to ignore the log line. The person may then miss a log line that matters.
 
-## This map has a limit
+## What limit the map has
 
-The completed set grows forever. In a long-running service you cap it with a TTL, or store the IDs in the database keyed by job ID. For a queue that drains in a minute the map is fine, and the rule is the same either way: prefer a cheap duplicate check over a customer getting the same email twice.
+The set of completed IDs grows forever. A long-running service must limit it. Cap the set with a TTL. A TTL (time to live) means you delete an entry after a set time. Or store the IDs in the database. Use the job ID as the key. For a queue that empties in a minute, the map is fine. The rule is the same in both cases. Use a cheap duplicate check. Do not send the same email to a customer twice.
 
-The exercise delivers \`j2\` twice and shows the second delivery doing nothing.`,
-    exercise: `A worker crashed after sending an email but before acking, so the queue delivers the same job twice. You are making the handler safe to run twice.
+The exercise delivers \`j2\` twice. The second delivery does no work.`,
+    exercise: `Write an idempotent handler. The handler must be safe to run twice on the same job.
 
 1. Define an \`Idempotent\` handler with a mutex and a \`map[string]bool\` of completed IDs.
-2. \`Handle\` prints \`skipped duplicate <id>\` when the ID is already present, and does not count it as work.
-3. Otherwise it records the ID and prints \`handled <id> <type>\`.
-4. Drain the queue, then deliver \`j2\` a second time followed by \`j3\`.
+2. In \`Handle\`, print \`skipped duplicate <id>\` when the ID is already present. Do not count that delivery as work.
+3. Otherwise, record the ID and print \`handled <id> <type>\`.
+4. Drain the queue. Then deliver \`j2\` a second time, followed by \`j3\`.
 5. Print \`completed <n>\` and \`skipped <n>\`.
 
 \`\`\`
@@ -1663,12 +1669,12 @@ completed 3
 skipped 1
 \`\`\``,
     hints: [
-      "Check the map before the work and record the ID after the work, both inside the same lock.",
-      "Use `defer h.mu.Unlock()` right after `h.mu.Lock()` so there is only one exit path.",
-      "Count skips in their own field and print `skipped duplicate` followed by the job ID.",
+      "Use a mutex and a `map[string]bool` of completed IDs. Check the map before the work and record the ID after the work, both inside the same lock.",
+      "Write `defer h.mu.Unlock()` right after `h.mu.Lock()`. The unlock then runs when the function returns.",
+      "Count skips in a separate field. Print `skipped duplicate` followed by the job ID, as in `fmt.Println(\"skipped duplicate\", j.ID)`.",
     ],
     keyTakeaway:
-      "Delivery is at least once, so the handler must be safe to run twice. Record completed IDs behind a mutex and treat a duplicate as a skipped success.",
+      "Delivery is at least once, so record completed IDs behind a mutex and treat a duplicate delivery as a skipped success.",
     starterCode: `package main
 
 import (
@@ -1892,9 +1898,9 @@ skipped 1`,
     slug: "delayed-and-scheduled-jobs",
     explanationMarkdown: `# Delayed and Scheduled Jobs
 
-A password reset email should go now. A reminder should wait 24 hours. A retry should wait 200ms. All three are the same job with a different \`RunAt\`, and none of them needs a goroutine sitting in a sleep.
+A delayed job is a job with a future \`RunAt\` time. A scheduled job is a job that must wait until a set time. A password reset email can run now. A reminder can wait 24 hours. A retry can wait 200ms. All three jobs use the same form. Only \`RunAt\` differs. You do not need one goroutine for each waiting job. A goroutine is a function that runs at the same time as other work. You do not need a goroutine to sleep until the job is ready.
 
-## RunAt is the whole feature
+## What \`RunAt\` is
 
 \`\`\`go
 type Job struct {
@@ -1903,7 +1909,7 @@ type Job struct {
 }
 \`\`\`
 
-A job is eligible when \`RunAt\` is not after now. That single comparison is the entire scheduler:
+A job is eligible when \`RunAt\` is not after now. Eligible means ready to run. That one comparison is the whole scheduler. A scheduler is the code that finds ready jobs:
 
 \`\`\`go
 if j.RunAt.After(t) {
@@ -1911,11 +1917,11 @@ if j.RunAt.After(t) {
 }
 \`\`\`
 
-One field replaces a timer per job, survives a restart, and maps to a plain SQL query. The worker does not care whether a job is immediate, delayed, or scheduled. It only asks whether the job is ready.
+One field replaces one timer for each job. The field stays in the job record after a restart. It also maps to a plain SQL query. SQL is the language you use to ask a database for rows. The worker does not care whether a job is immediate, delayed, or scheduled. It only asks if the job is ready.
 
-## Ready is a scan, not a sleep
+## How to find ready jobs
 
-\`Ready\` walks the pending list, keeps the eligible jobs, and leaves the rest. Two slices, one pass:
+\`Ready\` scans the pending list. It keeps the eligible jobs. It leaves the rest in the list. Use two slices in one pass:
 
 \`\`\`go
 t := q.now()
@@ -1930,32 +1936,32 @@ for _, j := range q.jobs {
 q.jobs = waiting
 \`\`\`
 
-The list is not sorted by time here, so a scan is the honest cost. When the list grows, keep a heap ordered by \`RunAt\` and peek at the earliest. The caller still calls \`Ready\`, so nothing else changes.
+The list is not sorted by time here. A scan is the cost you pay for that. When the list grows, keep a heap ordered by \`RunAt\`. A heap keeps the earliest item easy to find. Peek at the earliest job. Peek means look at the first item without removing it. The caller still calls \`Ready\`. Nothing else changes.
 
-Removing a ready job from the pending slice before you return it is what stops the next tick from handing out the same job twice. That sounds obvious, and it is the first thing a hand written scheduler gets wrong.
+Remove a ready job from the pending slice before you return it. This stops the next \`Ready\` call from giving out the same job twice. A hand-written scheduler often gets this wrong.
 
-> **Gotcha:** never call \`time.Now()\` inside the queue. Take a \`now func() time.Time\` so a test can fix the clock, and so every comparison in one scan uses the same instant. Two calls in one loop can straddle a second boundary and give a strange result.
+> **Gotcha:** Never call \`time.Now()\` inside the queue. Take a \`now func() time.Time\` instead. A test can then fix the clock. Every comparison in one scan also uses the same time. Two calls to \`time.Now()\` in one loop can give different seconds. The result can then be wrong.
 
-## Time is a dependency
+## How the injected clock works
 
 \`\`\`go
 func NewScheduledQueue(now func() time.Time) *ScheduledQueue
 \`\`\`
 
-With a fixed clock, 09:05 is always 09:05 and the test prints the same five ticks on every run. This is the same trick as the injected sleep in lesson five. The code reads time through a seam you control, and the test never waits.
+With a fixed clock, 09:05 is always 09:05. The test prints the same five ticks on every run. This is the same method as the injected sleep in lesson five. An injected sleep is a sleep function that you pass into the code. The code gets the time from a function you pass in. The test controls that function. The test never waits.
 
-## A delay is not a retry
+## How a delay differs from a retry
 
-A delayed job has never run. A retry has run and failed. Both use \`RunAt\`, but they are different states, and mixing them up gives you a queue where nobody can tell whether a job is waiting on a schedule or backing off after an error.
+A delayed job has never run. A retry has run and failed. Both use \`RunAt\`. They are different states. Do not mix them up. If you mix them up, nobody can tell if a job waits for a scheduled time or waits after an error.
 
-The exercise queues four jobs at different times and prints the ready set at each tick, so you can see jobs appear exactly once.`,
-    exercise: `Reminder emails are being sent the moment they are queued. You are adding \`RunAt\` and a ready scan driven by an injected clock.
+The exercise queues four jobs at different times. It prints the ready jobs at each tick. Each job appears exactly once.`,
+    exercise: `Write \`RunAt\` and a ready scan. Use an injected clock.
 
 1. Add a \`ScheduledQueue\` that takes \`now func() time.Time\` and stores jobs in a slice.
-2. \`Enqueue\` sets \`RunAt\` to now when the caller leaves it zero.
-3. Write \`Ready() []Job\` that returns the jobs whose \`RunAt\` is not after now, and leaves the rest in place.
-4. Tick the clock at 09:00, 09:05, 09:10, 09:15, and 09:20.
-5. Print \`tick <hh:mm> ready <ids>\` with \`none\` when nothing is ready, then \`pending <n>\`.
+2. In \`Enqueue\`, set \`RunAt\` to now when the caller leaves it zero.
+3. Write \`Ready() []Job\`. Return the jobs whose \`RunAt\` is not after now. Leave the rest in place.
+4. Set the clock to 09:00, 09:05, 09:10, 09:15, and 09:20 in turn.
+5. Print \`tick <hh:mm> ready <ids>\`. Print \`none\` when nothing is ready. Then print \`pending <n>\`.
 
 \`\`\`
 Expected output:
@@ -1967,12 +1973,12 @@ tick 09:20 ready j4
 pending 0
 \`\`\``,
     hints: [
-      "`RunAt.After(t)` is the test for \"not yet\". Everything else is ready right now.",
-      "Build two slices in one pass, then assign the waiting one back to `q.jobs`.",
-      "`tick.Format(\"15:04\")` prints `09:10`. Join the IDs with a space, or use `none` when the slice is empty.",
+      "Use `j.RunAt.After(t)` to test if a job is not ready yet. If it is false, the job is ready now.",
+      "Build two slices in one pass. Put ready jobs in one slice and waiting jobs in the other. Then assign the waiting slice back with `q.jobs = waiting`.",
+      "Print the tick with `tick.Format(\"15:04\")`. It prints `09:10`. Join the IDs with a space, or use `none` when the slice is empty.",
     ],
     keyTakeaway:
-      "A delayed job is a job with a future `RunAt`. Scan for eligible jobs against an injected clock instead of sleeping one goroutine per job.",
+      "A delayed job is a job with a future `RunAt`, so scan for ready jobs with an injected clock instead of sleeping one goroutine per job.",
     starterCode: `package main
 
 import (
@@ -2184,21 +2190,21 @@ pending 0`,
     slug: "visibility-timeout-and-recovery",
     explanationMarkdown: `# Visibility Timeout and Recovery
 
-A worker dequeues a job and the machine reboots. The job is no longer in the queue and nothing was done. That hole is why real queues do not delete on dequeue. They hide the job for a while and put it back if nobody acks.
+A visibility timeout is the time a queue hides a job after \`Dequeue\`. \`Dequeue\` gives a job to a worker. The job is then not available to other workers. If the worker does not ack the job before the timeout ends, the job becomes available again. An ack tells the queue that the job is done. Real queues do not delete a job on \`Dequeue\`. If a worker crashes after \`Dequeue\`, the job would be lost and no work would be done.
 
-## Dequeue is a lease, not a delete
+## How a lease works
 
-When a worker takes a job, record when the lease ends:
+A lease is a time limit on holding a job. When a worker takes a job, record when the lease ends:
 
 \`\`\`go
 q.deadline[j.ID] = q.now().Add(q.timeout)
 \`\`\`
 
-If \`Ack\` arrives first, clear the record. If the deadline passes with no ack, the job becomes available again. The queue does not need to know whether the worker crashed or is just slow. It only reads the clock.
+If \`Ack\` arrives first, clear the record. If the deadline passes with no ack, the job becomes available again. The queue does not need to know if the worker crashed or is just slow. It only reads the clock.
 
-That is the whole idea. The job never left the world, it was invisible for a fixed window.
+The job stays stored in the queue. Other workers cannot get it for a fixed time window. A time window is a start time and an end time.
 
-## Recover scans the in-flight set
+## How \`Recover\` works
 
 \`\`\`go
 for _, id := range ids {
@@ -2209,28 +2215,28 @@ for _, id := range ids {
 }
 \`\`\`
 
-Sort the IDs before you scan. Map iteration order is random in Go, so with two expired jobs the order they return to the queue would change between runs. A report that differs run to run is not a report.
+Sort the IDs before you scan. Map iteration order is random in Go. With two expired jobs, the order they return to the queue would change from run to run. A report that changes on each run is not a good report.
 
-> **Why it matters:** without a visibility timeout, a crashed worker is silent data loss. With one, the only cost is a second run of the same job, which is exactly why the idempotent handler came before this lesson.
+> **Why it matters:** Without a visibility timeout, a crashed worker loses the job and no error shows it. With a visibility timeout, the only cost is a second run of the same job. This is why the idempotent handler lesson came before this lesson.
 
-## The timeout is a tradeoff
+## How to choose the timeout
 
-Short timeout: a slow job is handed to a second worker while the first is still working, so it runs twice at the same time. Long timeout: a crashed job waits a long time before anyone retries it.
+A short timeout has a cost. A slow job goes to a second worker while the first worker still works on it. The job then runs twice at the same time. A long timeout also has a cost. A crashed job waits a long time before a worker retries it.
 
-Pick a value above your p99 handler time and below the point where the delay hurts. It is a business decision, not a constant someone copied from a blog post.
+Pick a value above your p99 handler time. The p99 handler time is the time under which 99% of handler runs finish. Pick a value below the point where the delay causes harm. This is a business decision. Do not copy a constant from a blog post.
 
-## Attempts survive the return trip
+## How \`Attempts\` works after recovery
 
-The job goes back with \`Attempts\` already incremented, so a job that keeps crashing reaches the cap and lands in the DLQ. Reset the counter on recovery and you have built a job that can crash forever without ever being reported.
+The job goes back with \`Attempts\` already incremented. A job that keeps crashing will reach the cap. It will then move to the DLQ. If you reset the counter on recovery, the job can crash forever. No one will ever see a report of it.
 
-The exercise runs a fixed timeline. One job is leased at 0s, left unacked, recovered at 40s, and acked on its second attempt. Nothing sleeps, because the clock is a function you advance by hand.`,
-    exercise: `A worker is rebooted while holding a job and the job vanishes. You are adding a lease so an unacked job comes back.
+The exercise uses a fixed timeline. One job is leased at 0s. The job is not acked. The job is recovered at 40s. The job is acked on its second attempt. Nothing sleeps. The clock is a function you advance by hand.`,
+    exercise: `Write a lease. A job with no ack before the deadline comes back to the queue.
 
-1. Add \`inflight map[string]Job\` and \`deadline map[string]time.Time\` to \`MemoryQueue\`, plus \`now\` and \`timeout\` fields.
-2. \`Dequeue\` increments \`Attempts\`, marks the job running, and sets the deadline to now plus the timeout.
-3. \`Ack\` removes the job from both maps.
-4. \`Recover\` returns the IDs whose deadline has passed, puts those jobs back at the front of the queue, and clears their lease.
-5. Print the timeline with \`t=<elapsed>\` prefixes, then \`recovered 1\` and \`depth 1\`.
+1. Add \`inflight map[string]Job\` and \`deadline map[string]time.Time\` to \`MemoryQueue\`. Add \`now\` and \`timeout\` fields.
+2. In \`Dequeue\`, increment \`Attempts\`. Mark the job running. Set the deadline to now plus the timeout.
+3. In \`Ack\`, remove the job from both maps.
+4. In \`Recover\`, return the IDs whose deadline has passed. Put those jobs back at the front of the queue. Clear their lease.
+5. Print the timeline with \`t=<elapsed>\` prefixes. Then print \`recovered 1\` and \`depth 1\`.
 
 \`\`\`
 Expected output:
@@ -2243,12 +2249,12 @@ recovered 1
 depth 1
 \`\`\``,
     hints: [
-      "The timeout is 30s and the lease starts at 0s, so the scan at 10s is too early and the scan at 40s is the one that finds it.",
-      "`t.Before(q.deadline[id])` means the lease is still valid, so skip that job.",
-      "Sort the in-flight IDs, then put the recovered jobs back with `q.pending = append(back, q.pending...)`.",
+      "Use a 30s timeout. The lease starts at 0s. The scan at 10s is too early. The scan at 40s finds the expired job.",
+      "Use `t.Before(q.deadline[id])` to test the lease. If it is true, the lease is still valid. Skip that job.",
+      "Sort the in-flight IDs first. Then put the recovered jobs back with `q.pending = append(back, q.pending...)`.",
     ],
     keyTakeaway:
-      "Dequeue leases a job instead of deleting it. If no ack arrives before the deadline, the job returns to the queue with its attempts intact.",
+      "Dequeue leases a job instead of deleting it, so a job with no ack before the deadline returns to the queue with its attempts unchanged.",
     starterCode: `package main
 
 import (
@@ -2553,27 +2559,27 @@ depth 1`,
     slug: "metrics-and-a-queue-report",
     explanationMarkdown: `# Metrics and a Queue Report
 
-You cannot tell whether a queue is healthy by watching it print. You need five numbers: how many went in, how many finished, how many are waiting, how many were retried, and how many died. Everything else is a detail.
+A queue report is a set of five numbers. The five numbers count how many jobs went in, how many finished, how many are waiting, how many were retried, and how many died. You need these five numbers to tell if a queue is healthy. Watching the queue print output is not enough.
 
-## Count at the transition, not at the caller
+## Where each counter increases
 
-Each counter belongs to exactly one method:
+A counter is a value that increases by 1 at a set point in the code. Each counter belongs to exactly one method:
 
-| Counter | Moves in |
+| Counter | Increases in |
 | :--- | :--- |
 | \`enqueued\` | \`Enqueue\` |
 | \`done\` | \`Ack\` |
-| \`retried\` | \`Nack\`, when the job is requeued |
-| \`dead\` | \`Nack\`, when the job is parked |
+| \`retried\` | \`Nack\`, when the job goes back to the queue |
+| \`dead\` | \`Nack\`, when the job moves to the DLQ |
 | \`depth\` | read from the pending slice |
 
-Increment where the state actually changes. If \`main\` counts successes on its own, the number drifts the moment another caller uses the queue. A counter next to the transition cannot get out of sync with it.
+Increase a counter where the job state changes. A state change is a point where a job moves from one status to another. If \`main\` counts successes on its own, the count will be wrong when another caller uses the queue. A counter next to the state change stays correct.
 
-Depth is different. It is \`len(q.pending)\`, so compute it when the report is built. A stored depth needs an increment and a decrement in four places, and one missed decrement leaves a number nobody trusts.
+\`depth\` is different. Depth is the number of jobs waiting in the queue. It is \`len(q.pending)\`. Compute depth when you build the report. Do not store depth. A stored depth needs an increase and a decrease in four places. If you miss one decrease, the number is wrong and nobody can trust it.
 
-> **Rule of thumb:** store what you cannot recompute, and recompute what you can.
+> **Rule of thumb:** Store a value if you cannot work it out again. Work out a value again if you can.
 
-## Two branches in one Nack
+## How \`Nack\` counts a retry or a death
 
 \`\`\`go
 if j.Attempts >= q.maxTries {
@@ -2583,11 +2589,11 @@ if j.Attempts >= q.maxTries {
 q.stats.Retried++
 \`\`\`
 
-A retry and a death are the same event up to the comparison and different events after it. Count at the top of \`Nack\` and every death is also a retry, which is the kind of mistake that makes a dashboard lie for a month.
+A retry and a death look the same in \`Nack\` until the comparison with \`maxTries\`. They are different after that comparison. Put the counters after the comparison. If you count a retry at the top of \`Nack\`, every death also counts as a retry. The report is then wrong.
 
-## Sort the report
+## How to sort the report
 
-A map has no order, so iterating one gives a different report on every run. Collect the names, sort them, then print:
+A map has no order. If you loop over a map, the report order changes on every run. Collect the names in a slice. Sort the names. Then print each name:
 
 \`\`\`go
 sort.Strings(names)
@@ -2596,22 +2602,22 @@ for _, name := range names {
 }
 \`\`\`
 
-Alphabetical is not the prettiest order, but it is stable, it diffs cleanly, and a test can assert it. When you want a human order later, use a fixed slice of pairs instead. A test that asserts the sorted report also catches a counter wired to the wrong transition.
+Alphabetical order is not the nicest order. It is stable. Stable means the names are in the same order on every run. Two reports are also easy to compare line by line. A test can check the exact output. When you want a human order later, use a fixed slice of pairs instead. A pair is a name and a value kept together. A test that checks the sorted report also catches a counter that increases in the wrong method.
 
-## Read the numbers together
+## How to read the five numbers together
 
-\`depth\` rising while \`done\` stays flat means workers are not keeping up. \`dead\` climbing means a dependency is broken. \`retried\` high with \`dead\` at zero means the system is absorbing failures, which is what retries are for.
+If \`depth\` rises while \`done\` does not change, workers do not keep up with new jobs. If \`dead\` rises, a dependency is broken. A dependency is a service or tool the job needs to finish. If \`retried\` is high and \`dead\` is 0, retries absorb the failures. That is what retries are for.
 
-No single number tells you anything. The set tells you where to look.
+No single number tells you the full problem. Read all five numbers together. The set tells you where to look.
 
-The exercise runs six jobs, retries two of them, kills one, and prints the report in sorted order.`,
-    exercise: `The on-call dashboard needs five numbers from the queue, printed in a stable order. You are adding the counters.
+The exercise runs six jobs. Two jobs are retried. One job dies. The report is printed in sorted order.`,
+    exercise: `Write five counters for the queue. Print the five numbers in a stable order.
 
 1. Add a \`Stats\` struct with \`Enqueued\`, \`Done\`, \`Retried\`, and \`Dead\`.
-2. Increment \`Enqueued\` in \`Enqueue\` and \`Done\` in \`Ack\`. In \`Nack\`, increment either \`Retried\` or \`Dead\`.
-3. Add \`Depth()\` returning \`len(q.pending)\`.
-4. Add \`Report()\` that puts the five values in a map, sorts the names, and prints \`<name> <value>\` per line.
-5. Queue six jobs, let \`j2\` fail twice before it succeeds, and let \`j3\` fail until it is dead.
+2. Increase \`Enqueued\` in \`Enqueue\`. Increase \`Done\` in \`Ack\`. In \`Nack\`, increase either \`Retried\` or \`Dead\`.
+3. Add \`Depth()\` that returns \`len(q.pending)\`.
+4. Add \`Report()\`. Put the five values in a map. Sort the names. Print one \`<name> <value>\` line for each name.
+5. Queue six jobs. Let \`j2\` fail twice, then succeed. Let \`j3\` fail until it dies.
 
 \`\`\`
 Expected output:
@@ -2622,12 +2628,12 @@ enqueued 6
 retried 4
 \`\`\``,
     hints: [
-      "Put each counter next to the state change: `Enqueue`, `Ack`, and the two branches of `Nack`.",
-      "`depth` is `len(q.pending)`, computed when the report is built, not stored.",
-      "`sort.Strings(names)` before the loop, then `fmt.Printf(\"%s %d\\n\", name, values[name])`.",
+      "Put each counter next to the state change. Increase `Enqueued` in `Enqueue`, `Done` in `Ack`, and either `Retried` or `Dead` in the two branches of `Nack`.",
+      "Compute `depth` as `len(q.pending)` when the report is built. Do not store `depth`.",
+      "Sort the names with `sort.Strings(names)` before the loop. Then print each line with `fmt.Printf(\"%s %d\\n\", name, values[name])`.",
     ],
     keyTakeaway:
-      "Count at the transition that changes the state, compute depth from the pending slice, and sort the report so it reads the same on every run.",
+      "Increase each counter where the job state changes, compute depth from `len(q.pending)`, and sort the report names so the output is the same on every run.",
     starterCode: `package main
 
 import (

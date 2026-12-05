@@ -8,19 +8,17 @@ export const MODULE_29_LESSONS: Lesson[] = [
     slug: "project-layout-cmd-internal-pkg",
     explanationMarkdown: `# Project Layout: cmd, internal, pkg
 
-A new service starts as one \`main.go\`. Three months later it is four thousand lines, every file imports every other file, and nobody can point at the real entry point. The problem is not Go. It is that the folder structure never said what each part was allowed to be.
-
-A layout that survives growth separates three things: the binaries, the code you refuse to support, and the code you promise to support.
+A Go project layout separates three kinds of code. A program you build and run is called a binary. The \`cmd\` folder holds binaries. The \`internal\` folder holds code that only your own module can import. The \`pkg\` folder holds code that other modules can import.
 
 | Path | Package name | Who may import it |
 | :--- | :--- | :--- |
-| \`cmd/api/\` | \`main\` | nobody, it is a binary |
+| \`cmd/api/\` | \`main\` | no one. It builds a program |
 | \`internal/order/\` | \`order\` | only code inside this module |
-| \`pkg/money/\` | \`money\` | anyone who imports the module |
+| \`pkg/money/\` | \`money\` | any module that imports it |
 
-## cmd holds one folder per binary
+## What cmd is
 
-\`cmd\` is not a package. It is a container for entry points. Each child directory is its own \`package main\`, and each one is built on its own:
+\`cmd\` is not a package. It is a folder that holds one folder for each program. Each folder inside \`cmd\` is its own \`package main\`. You build each \`package main\` folder on its own:
 
 \`\`\`go
 // cmd/api/main.go
@@ -31,37 +29,37 @@ func main() {
 }
 \`\`\`
 
-\`go build ./cmd/api\` produces one binary. \`go build ./cmd/worker\` produces another from the same repo. Keeping them apart means the worker does not pull the API's flags and routes into its binary.
+\`go build ./cmd/api\` builds one program. \`go build ./cmd/worker\` builds a second program from the same repo. Separate folders mean the worker program does not include the API flags and routes in its binary.
 
-Keep \`main\` small. Parse flags, read config, build the real objects, call one function, return. Anything with a decision in it belongs in a library package where a test can call it.
+Keep \`main\` small. Parse flags. Read the config. Build the real objects. Call one function. Return. Put code that makes decisions in a library package. A test can call a library package. A test cannot easily call \`main\`.
 
-## internal is the code you refuse to support
+## What internal is
 
-\`internal/\` is the one part of the layout the compiler enforces. A package inside it can only be imported by code rooted at the directory above \`internal\`. Inside a module, that means "my own code only". Someone outside the module cannot import \`github.com/acme/shop/internal/storage\`, no matter what they write.
+\`internal/\` is the one part of this layout that the compiler checks. The compiler is the program that builds your code. A package inside \`internal\` can only be imported by code in the directory above \`internal\`, and in folders inside that directory. Inside one module, this means your own code can import it. Code outside the module cannot import \`github.com/acme/shop/internal/storage\`.
 
-That is a promise in both directions. You are telling the world: this code will change, and you were never meant to depend on it. In return you get to rename, split, or delete those packages without calling it a breaking change.
+Use \`internal/\` for code that will change. Other people are not meant to depend on this code. You can rename, split, or delete these packages. This is not a breaking change.
 
-> **Rule of thumb:** if you would not write a changelog entry for it, put it in \`internal/\`.
+> **Rule of thumb:** put code in \`internal/\` if you would not write a changelog entry for a change to it.
 
-## pkg is a promise, so use it rarely
+## What pkg is
 
-\`pkg/\` has no compiler meaning. It is a convention that says "this package is safe for outsiders". Many good Go repos skip it completely and put public packages at the module root.
+\`pkg/\` has no meaning to the compiler. The compiler does not check this folder. \`pkg/\` is a convention. It means: other modules may import this package. Many Go repos do not use \`pkg/\` at all. They put public packages at the module root.
 
-Only create \`pkg/\` when you actually want other teams importing the code. A \`pkg/utils\` package is a warning sign: it means code was put there because it had no real home.
+A public package is a package that other modules can import. Create \`pkg/\` only when you want other teams to import the code. A \`pkg/utils\` package is a warning sign. It usually means code was put there because it had no real home.
 
-## Flat until it hurts
+## When to add each folder
 
-Do not draw this tree on day one. A module with one binary and five packages can live in a few top-level directories. Add \`cmd/\` when you get a second binary. Add \`internal/\` when a package becomes an implementation detail. Move \`money\` into \`pkg/\` on the day someone else asks to import it.
+Do not create this full layout on day one. A module with one binary and five packages can use a few top-level folders. Add \`cmd/\` when you get a second binary. Add \`internal/\` when a package becomes code that only your module should use. Move \`money\` into \`pkg/\` on the day someone else asks to import it.
 
-The layout should follow the code, not predict it. Folders you create "just in case" fill with files that have no owner.
+Add folders when the code needs them. Do not create folders for code that does not exist yet. Empty folders made "just in case" fill with files that no one owns.
 
-The practical rule: one binary, one folder under \`cmd\`. Anything you would be embarrassed to support for a year goes under \`internal\`. Everything else stays at the top until a real caller appears.`,
-    exercise: `Your team is creating the repo for a new order service and wants the layout agreed before any code is written. You are writing the small tool that prints the agreed tree into the design doc.
+Use one folder under \`cmd\` for each binary. Put code under \`internal\` if you will not support it for a year. Keep all other code at the top level until a real caller outside the module needs it.`,
+    exercise: `Write \`layout.lines()\` so it prints a folder layout as text lines.
 
 1. Keep the \`dir\` and \`layout\` structs as they are.
-2. Fill in \`layout.lines()\` so it returns the module path first, then one line per directory.
+2. Make \`layout.lines()\` return the module path first. Then return one line for each directory.
 3. Each directory line is two spaces, the path with a trailing \`/\` padded to 18 characters, a space, then the kind text.
-4. Print one line per entry with \`fmt.Println\`.
+4. Print one line for each entry with \`fmt.Println\`.
 
 \`\`\`
 Expected output:
@@ -73,12 +71,12 @@ github.com/acme/shop
   pkg/money/         public, no promise
 \`\`\``,
     hints: [
-      "`fmt.Sprintf` builds one line, and `%-18s` left-aligns the path inside 18 columns.",
-      "Start the slice with `l.module`, then `append` a formatted line for each `d` in `l.dirs`.",
-      "The line format is `fmt.Sprintf(\"  %-18s %s\", d.path+\"/\", d.kind)`.",
+      "Use `fmt.Sprintf` to build one line. Use `%-18s` to left-align the path in 18 characters.",
+      "Start the slice with `l.module`. Then use `append` to add one formatted line for each `d` in `l.dirs`.",
+      "Write the line with `fmt.Sprintf(\"  %-18s %s\", d.path+\"/\", d.kind)`.",
     ],
     keyTakeaway:
-      "`cmd/` holds binaries, `internal/` holds code the compiler will not let outsiders import, and `pkg/` is an explicit promise. Everything else can stay flat.",
+      "`cmd/` holds programs to build, `internal/` holds code only your module can import, and `pkg/` holds code you allow other modules to import.",
     starterCode: `package main
 
 import "fmt"
@@ -169,9 +167,7 @@ func main() {
     slug: "exported-vs-unexported",
     explanationMarkdown: `# Exported vs Unexported
 
-You rename a field on a struct. Three services stop compiling. Or the opposite happens: a teammate writes straight into a field you planned to change next month, and now it is part of your API whether you agreed to it or not.
-
-Go has no \`public\` or \`private\` keyword. It has capitalization, applied to every name you can declare.
+In Go, an exported name can be used by code in other packages. An unexported name can only be used by code in the same package. Go uses the first letter of the name to decide this. Go has no \`public\` or \`private\` keyword.
 
 | Declaration | Visible outside the package? |
 | :--- | :--- |
@@ -182,9 +178,9 @@ Go has no \`public\` or \`private\` keyword. It has capitalization, applied to e
 | \`func newOrder()\` | no |
 | \`Order.total\` | no |
 
-## The first letter is the whole rule
+## What exported and unexported mean
 
-An identifier that starts with an uppercase letter is exported. Anything that starts with a lowercase letter or an underscore is unexported. That applies to types, functions, methods, struct fields, constants, and package-level variables.
+An identifier is a name you declare, such as a type name or a function name. An identifier that starts with an uppercase letter is exported. An identifier that starts with a lowercase letter or an underscore is unexported. This rule applies to types, functions, methods, struct fields, constants, and package-level variables.
 
 \`\`\`go
 package billing
@@ -199,23 +195,23 @@ func NewInvoice(id string, total int) Invoice {
 }
 \`\`\`
 
-Code in another package can write \`inv.ID\` and call \`billing.NewInvoice\`. It cannot write \`inv.total\`. The compiler rejects it, and no cast makes it legal.
+Code in another package can write \`inv.ID\`. It can call \`billing.NewInvoice\`. It cannot write \`inv.total\`. The compiler rejects this code. No cast makes it legal.
 
-## The boundary is the package, not the type
+## The package is the boundary
 
-Unexported does not mean private to the struct. Every function in \`package billing\` can read \`inv.total\`, including plain functions that are not methods. The unit of privacy is the package directory.
+Unexported does not mean private to the struct. Every function in \`package billing\` can read \`inv.total\`. This includes plain functions that are not methods. The rule applies to the whole package directory.
 
-This is why "one directory equals one package" matters so much. Splitting a package in two creates a real API boundary between the halves, and code that used to share fields now needs exported accessors.
+One directory equals one package. If you split a package into two packages, the two halves can no longer share unexported fields. Code in one half now needs an exported method to read a field in the other half.
 
-## Other packages cannot name the field, but they can see the value
+## Common mistake: json.Marshal skips unexported fields
 
-\`encoding/json\` lives in another package, so \`json.Marshal\` skips every lowercase field silently. You get \`{"ID":"inv_1"}\` and no error, which is a common way to lose data in an API response.
+\`encoding/json\` is in another package. So \`json.Marshal\` skips every lowercase field. It does not return an error. You get \`{"ID":"inv_1"}\` and you lose the other data. This is a common way to lose data in an API response.
 
-> **Gotcha:** \`fmt.Println(inv)\` still prints unexported fields, because \`fmt\` uses reflection. Reflection can read values; it cannot give your code the right to name them. A printed field is not proof that callers can use it.
+> **Gotcha:** \`fmt.Println(inv)\` still prints unexported fields. \`fmt\` uses reflection to do this. Reflection can read values. It cannot give your code the right to name the field. A printed field does not mean callers can use it.
 
-## A method can expose what the field hides
+## How to use a method to expose a value
 
-The usual pattern is to keep the data unexported and expose one small method that returns a safe form of it.
+Keep the data unexported. Then write one small exported method that returns a safe form of the data.
 
 \`\`\`go
 func (i Invoice) TotalCents() int { return i.total }
@@ -225,12 +221,12 @@ func (i Invoice) Redacted() string {
 }
 \`\`\`
 
-Now you can change how \`total\` is stored without touching callers. You can add validation in the method later. That is the whole point of the boundary: it leaves you room to change your mind.
+Now you can change how \`total\` is stored. Callers do not need to change. You can also add validation in the method later.
 
-The habit that keeps this cheap is to write new types and fields in lowercase. When a caller outside the package needs one, capitalize it in the same commit that adds the caller. The exported surface then reflects real demand instead of guesses.
+Write new types and fields with a lowercase first letter. When code in another package needs one, change the first letter to uppercase in the same commit that adds the caller. A commit is one saved change. This way you only export names that real code needs.
 
-The practical rule: data is lowercase, behavior is exported. Give callers methods that do something, not fields they can overwrite.`,
-    exercise: `Your team is reviewing a config struct before it becomes part of a shared library. You need a one-page report of what callers outside the package could actually touch.
+Keep data lowercase. Export methods that do something. Do not export fields that callers can overwrite.`,
+    exercise: `Write code that lists each field of a \`Config\` struct. Show if the field is exported or unexported.
 
 1. Keep the \`Config\` struct and its \`Redacted\` method.
 2. Use \`reflect.TypeOf(c)\` and loop over \`t.NumField()\`.
@@ -246,12 +242,12 @@ debug     bool   unexported
 redacted=localhost:5432
 \`\`\``,
     hints: [
-      "`reflect.TypeOf(c)` gives you a type; `NumField()` and `Field(i)` walk the fields in source order.",
-      "`f.PkgPath` is the empty string for an exported field. Test it with `if f.PkgPath != \"\"`.",
-      "Format the row with `fmt.Printf(\"%-9s %-6s %s\\n\", f.Name, f.Type, visibility)`.",
+      "Use `reflect.TypeOf(c)` to get the type. Use `NumField()` and `Field(i)` to loop over the fields in source order.",
+      "`f.PkgPath` is the empty string for an exported field. Test this with `if f.PkgPath != \"\"`.",
+      "Write the row with `fmt.Printf(\"%-9s %-6s %s\\n\", f.Name, f.Type, visibility)`.",
     ],
     keyTakeaway:
-      "One uppercase letter is the whole access rule, and the boundary is the package directory. Keep data unexported and expose a small method instead.",
+      "A name that starts with an uppercase letter is exported, and a name that starts with a lowercase letter is unexported.",
     starterCode: `package main
 
 import "fmt"
@@ -326,33 +322,33 @@ func main() {
     slug: "import-cycles-and-dependency-direction",
     explanationMarkdown: `# Import Cycles and Dependency Direction
 
-Two packages need each other. \`order\` imports \`notify\` to send a receipt, and \`notify\` imports \`order\` because its function takes an \`order.Order\`. Neither file is wrong on its own. Together they do not build.
+An import cycle is when two packages import each other. For example, \`order\` imports \`notify\` to send a receipt. \`notify\` imports \`order\` because its function takes an \`order.Order\`. Each file compiles on its own. Together they do not build.
 
 \`\`\`
 order -> notify -> order   // import cycle not allowed
 \`\`\`
 
-## Why Go refuses instead of sorting it out
+## Why Go rejects an import cycle
 
-Go compiles each package once, in dependency order. To build \`order\` it must first finish \`notify\`. To build \`notify\` it must first finish \`order\`. There is no first step, so there is no build.
+Go builds each package once. It builds packages in dependency order. A dependency is a package that another package imports. To build \`order\`, Go must first build \`notify\`. To build \`notify\`, Go must first build \`order\`. There is no first step. So Go cannot build either package.
 
-Some languages allow cycles and resolve them by loading modules lazily at runtime. Go does not, and that is why its builds stay fast. The graph is checked before anything compiles, and the compiler never has to guess what a name means halfway through.
+Some languages allow cycles. They load modules at runtime, when the program runs. Go does not do this. Go checks the import graph before it builds anything. This is one reason Go builds stay fast.
 
-## A cycle is usually a type in the wrong place
+## Common mistake: a shared type is in the wrong package
 
-The most common cause is a shared type sitting in the package that uses it most. \`notify\` needs \`Order\`, so \`Order\` lives in \`order\`, so \`notify\` imports \`order\`, so \`order\` cannot import \`notify\`.
+The most common cause is a shared type in the package that uses it most. A shared type is a type that two packages both need. \`notify\` needs \`Order\`. So \`Order\` is in \`order\`. So \`notify\` imports \`order\`. So \`order\` cannot import \`notify\`.
 
-Three ways out, in order of preference:
+Use one of these three fixes, in this order of preference:
 
-1. Move the type both sides need into a third package that imports neither.
-2. Let the consumer define the interface and the provider implement it.
-3. Merge the two packages, if they were really one idea.
+1. Move the type that both packages need into a third package. The third package imports neither package.
+2. Let the consumer define the interface. Let the provider implement the interface.
+3. Merge the two packages into one package, if they are really one idea.
 
-Option 2 keeps the dependency pointing one way, so it is the one you will use most.
+Option 2 keeps all imports pointing in one direction. You will use Option 2 most often.
 
-## The interface lives with the consumer
+## How to use an interface owned by the consumer
 
-\`order\` knows it needs to send a receipt. It does not need to know that email exists. So it declares the shape it needs:
+The consumer is the package that needs a service. The provider is the package that gives the service. \`order\` needs to send a receipt. It does not need to know that email exists. So \`order\` declares the shape it needs:
 
 \`\`\`go
 package order
@@ -366,27 +362,27 @@ type Service struct {
 }
 \`\`\`
 
-\`notify\` then implements that method on its own type. It never imports \`order\`, because \`order\` no longer appears in any signature it has to match. Go interfaces are satisfied implicitly, so there is no registration step.
+\`notify\` implements that method on its own type. It never imports \`order\`. \`order\` no longer appears in any signature that \`notify\` must match. Go interfaces are satisfied in this way: a type implements an interface if it has the right methods. You do not need to register the type.
 
-Now the graph is \`cmd -> order\`, \`cmd -> notify\`, and nothing points back.
+Now \`cmd\` imports \`order\`. \`cmd\` also imports \`notify\`. No package imports back.
 
-> **Rule of thumb:** if two packages import each other, the shared type is in the wrong package. Move the type down, not the logic up.
+> **Rule of thumb:** if two packages import each other, move the shared type to a package that both packages can import. Do not move the logic up.
 
-Every cycle can also be "fixed" by dumping the shared types into \`internal/types\`. That deletes the meaning of your packages: everything imports \`types\`, and \`types\` slowly becomes the whole program. Move a type out only when both sides genuinely own it.
+You can also remove a cycle by moving all shared types into \`internal/types\`. This is a bad fix. Every package then imports \`types\`. The package names stop meaning anything. \`types\` slowly becomes the whole program. Move a type to a new package only when both sides genuinely own it jointly, meaning both packages need it as part of their own work.
 
-## Watch the direction of the arrow
+## How to set the import direction
 
-A healthy Go repo has a direction. \`cmd\` imports services, services import domain code, domain imports nothing from the repo. The arrow points inward.
+Imports should point in one direction. \`cmd\` imports services. Services import domain code. Domain code imports nothing from this repo.
 
-When you feel the urge to import "up", that is the cycle forming. It is much cheaper to fix now than after ten more packages depend on it.
+Do not import a package that is higher in this list. That import starts a cycle. Fix the direction now. It is much harder to fix after ten more packages depend on it.
 
-The practical rule: when two packages need each other, the shared type belongs in a third package, or behind an interface owned by the caller.`,
-    exercise: `You are fixing the cycle between \`order\` and \`notify\` in a single-file sketch before splitting it into real packages.
+When two packages need each other, put the shared type in a third package. Or put an interface in the caller, meaning the package that needs the service.`,
+    exercise: `Write the two parts that remove the import cycle between \`order\` and \`notify\`.
 
-1. Keep the \`Notifier\` interface and the \`Service\` struct, where \`Service\` holds a \`Notifier\`.
-2. Implement \`Receipt(orderID string, cents int) error\` on \`EmailNotifier\` so it prints \`email: order <id> total <cents>\`.
-3. Make \`Service.Place\` call the notifier first, return any error, then print \`placed <id>\`.
-4. Keep the two graph lines already in \`main\`, then place order \`A-1001\` for \`4599\` cents.
+1. Keep the \`Notifier\` interface and the \`Service\` struct. \`Service\` holds a \`Notifier\`.
+2. Implement \`Receipt(orderID string, cents int) error\` on \`EmailNotifier\`. Make it print \`email: order <id> total <cents>\`.
+3. Make \`Service.Place\` call the notifier first. Return any error. Then print \`placed <id>\`.
+4. Keep the two graph lines already in \`main\`. Then place order \`A-1001\` for \`4599\` cents.
 
 \`\`\`
 Expected output:
@@ -396,12 +392,12 @@ email: order A-1001 total 4599
 placed A-1001
 \`\`\``,
     hints: [
-      "The interface belongs to the consumer, so `Service` should only ever see a `Notifier`.",
-      "In `Place`, call `s.notifier.Receipt(orderID, cents)` and return the error before printing `placed`.",
-      "In `Receipt`, use `fmt.Printf(\"email: order %s total %d\\n\", orderID, cents)`.",
+      "Put the interface in the consumer. `Service` only sees a `Notifier`.",
+      "In `Place`, call `s.notifier.Receipt(orderID, cents)`. Return the error before you print `placed`.",
+      "In `Receipt`, write `fmt.Printf(\"email: order %s total %d\\n\", orderID, cents)`.",
     ],
     keyTakeaway:
-      "Go rejects import cycles at build time. Break one by moving the shared type down, or by letting the consumer define the interface the provider implements.",
+      "Go rejects an import cycle when it builds, so break the cycle by moving the shared type or by letting the consumer define the interface.",
     starterCode: `package main
 
 import "fmt"
@@ -509,9 +505,7 @@ func main() {
     slug: "go-mod-and-go-sum",
     explanationMarkdown: `# Go Modules: go.mod and go.sum
 
-You clone a repo, run \`go build\`, and it fails on a dependency version that does not exist. Or it builds on your laptop and CI gets different bytes. Both problems come from the same missing idea: recorded, reproducible versions.
-
-\`go.mod\` records what your module is and what it requires. \`go.sum\` records what those requirements are supposed to contain.
+A Go module is a group of Go packages with one module path. The files \`go.mod\` and \`go.sum\` record the versions of the modules your code uses. \`go.mod\` records what your module is and what it requires. \`go.sum\` records hashes for what those requirements contain. A hash is a short text value made from data. The hash changes if the data changes.
 
 \`\`\`
 module github.com/acme/shop
@@ -526,51 +520,51 @@ require (
 
 | Directive | Meaning |
 | :--- | :--- |
-| \`module\` | import prefix for every package in this repo |
-| \`go\` | minimum Go version the code needs |
+| \`module\` | first part of the import path for every package in this repo |
+| \`go\` | lowest Go version the code needs |
 | \`require\` | module path and exact version |
-| \`replace\` | send a module to a fork or a local folder |
-| \`exclude\` | refuse one specific broken version |
+| \`replace\` | use a fork or a local folder instead of the downloaded module |
+| \`exclude\` | do not use one specific version |
 
-## module sets the import prefix
+## What the module line does
 
-The \`module\` line is the prefix you type in every import inside the repo. With \`module github.com/acme/shop\`, the code in \`internal/storage\` is imported as \`"github.com/acme/shop/internal/storage"\`.
+The \`module\` line is the first part you type in every import inside the repo. With \`module github.com/acme/shop\`, you import code in \`internal/storage\` with \`"github.com/acme/shop/internal/storage"\`.
 
-The path does not have to point at a real server. \`go mod init example.com/shop\` works. But if you plan to publish, use the path people will actually fetch.
+The path does not have to point at a real server. \`go mod init example.com/shop\` works. But if you plan to publish the module, use the path that people will actually download.
 
-## The go line is a floor, not a target
+## What the go line does
 
-\`go 1.23\` means the code needs at least Go 1.23, and it opts into the language rules of that version. An older toolchain refuses to build it. A newer one builds it with the same semantics, which is what stops a Go upgrade from quietly changing how your loops behave.
+\`go 1.23\` means the code needs at least Go 1.23. It also means the code uses the language rules of Go 1.23. A toolchain is the set of programs that build Go code. An older toolchain refuses to build the code. A newer toolchain builds the code with the same meaning. So a Go upgrade does not quietly change how your loops behave.
 
-Set it to the version you actually test on. Do not raise it to look modern.
+Set the \`go\` line to the version you actually test on. Do not raise it only to look modern.
 
-## go.sum is a receipt, not a lockfile
+## What go.sum does
 
-\`go.mod\` picks the version. \`go.sum\` proves the bytes of that version. Each module gets two lines: one hash for the source zip, one for its \`go.mod\` file.
+\`go.mod\` picks the version. \`go.sum\` checks the bytes of that version. Each module gets two lines in \`go.sum\`: one hash for the source zip file, and one hash for its \`go.mod\` file.
 
 \`\`\`
 github.com/google/uuid v1.6.0 h1:NIvaJDMOsjHA8n1jAhLSgzrAzy1Hgr+hNrb57e+94F0=
 github.com/google/uuid v1.6.0/go.mod h1:TIyPZe4MgqvfeYDBFedMoGGpEw/LqOeaOT+nhxU+yHo=
 \`\`\`
 
-Tags can be moved and proxies can be compromised. When a downloaded module does not match the recorded hash, Go stops with a security error instead of compiling the code.
+A version tag can be moved. A proxy, meaning a server that serves downloaded modules, can be compromised. When a downloaded module does not match the recorded hash, Go stops with a security error. Go does not compile the code.
 
-> **Gotcha:** \`go.sum\` is not a version list. Deleting it does not update anything, and editing it by hand does not pin anything. Run \`go mod tidy\` and let the tools write it.
+> **Gotcha:** \`go.sum\` is not a version list. Deleting it does not update anything. Editing it by hand does not fix a version. Run \`go mod tidy\` and let the tools write the file.
 
-## Major versions change the import path
+## What major versions do to the import path
 
-A module at \`v2\` or higher must carry the major version in its path: \`github.com/acme/sdk/v2\`. That is why \`v1\` and \`v2\` can be imported by the same program without a conflict. A breaking release is a new import path, so nothing upgrades by accident.
+A module at \`v2\` or higher must include the major version in its path: \`github.com/acme/sdk/v2\`. So one program can import \`v1\` and \`v2\` at the same time. They do not conflict. A breaking release is a release that changes the API in a way that breaks old code. A breaking release uses a new import path. So code does not upgrade to it by accident.
 
-Both files are generated. \`go get\` adds a requirement, \`go mod tidy\` fixes the rest, and \`go test ./...\` tells you when something is missing. Commit both files after every dependency change.
+Both files are made by the tools. \`go get\` adds a requirement. \`go mod tidy\` fixes the rest. \`go test ./...\` tells you when something is missing. Commit both files after every dependency change. Commit means save the files in version control.
 
-The practical rule: \`go.mod\` is what you asked for, \`go.sum\` is what you got. Both go in the repo, neither goes in your editor.`,
-    exercise: `Before your team adopts a service, your build dashboard reads its \`go.mod\` and prints a short summary. No YAML and no external tools: just the file, line by line.
+\`go.mod\` is what you asked for. \`go.sum\` is what you got. Put both files in the repo. Do not edit either file by hand.`,
+    exercise: `Read a \`go.mod\` file line by line. Print a short summary of the module, the Go version, and the dependencies.
 
-1. Split \`goMod\` on \`"\\n"\` and trim each line with \`strings.TrimSpace\`.
+1. Split \`goMod\` on \`"\\n"\`. Trim each line with \`strings.TrimSpace\`.
 2. Skip empty lines, \`require (\`, and \`)\`.
 3. When the first field is \`module\` or \`go\`, store the second field.
-4. Every other line is a dependency. Store \`path version\`, and count it as indirect when the line contains \`// indirect\`.
-5. Print the summary below, dependencies in file order.
+4. Every other line is a dependency. Store \`path version\`. Count it as indirect when the line contains \`// indirect\`.
+5. Print the summary below. Print dependencies in file order.
 
 \`\`\`
 Expected output:
@@ -582,12 +576,12 @@ dep github.com/jackc/pgx/v5 v5.6.0
 dep golang.org/x/sync v0.10.0
 \`\`\``,
     hints: [
-      "`strings.Fields` splits on any run of whitespace, which handles the tab before each dependency.",
-      "Trim first, then `switch f[0]` on `module`, `go`, and the default case for dependencies.",
-      "Use `strings.Contains(line, \"// indirect\")` for the counter and `fmt.Printf(\"direct=%d indirect=%d\\n\", direct, indirect)` for the totals.",
+      "Use `strings.Fields` to split a line on whitespace. This handles the tab before each dependency.",
+      "Trim the line first. Then use `switch f[0]` for `module` and `go`. Use the default case for dependencies.",
+      "Use `strings.Contains(line, \"// indirect\")` for the counter. Use `fmt.Printf(\"direct=%d indirect=%d\\n\", direct, indirect)` for the totals.",
     ],
     keyTakeaway:
-      "`go.mod` pins versions and `go.sum` verifies the bytes of those versions. Commit both, and edit neither by hand.",
+      "`go.mod` records the versions you require, and `go.sum` records the hashes that check those versions.",
     starterCode: `package main
 
 import (
@@ -685,55 +679,53 @@ func main() {
     slug: "managing-dependencies",
     explanationMarkdown: `# Managing Dependencies
 
-A dependency report that lies is worse than no report. You upgrade one library, forget to tidy, and now \`go.mod\` lists a module that nothing imports. Or you vendor by hand, and the next person cannot tell which files are yours.
-
-Go has five commands that cover the whole lifecycle. Learn what each one writes, and the file stays clean.
+A dependency is a module your code imports. Five Go commands manage dependencies. Each command changes \`go.mod\`, \`go.sum\`, your imports, or the \`vendor\` folder. Learn what each command writes.
 
 | Command | What it changes |
 | :--- | :--- |
 | \`go get pkg@v1.6.0\` | adds or moves one requirement |
-| \`go get -u=patch ./...\` | patch-level upgrades only |
+| \`go get -u=patch ./...\` | upgrade patch versions only |
 | \`go mod tidy\` | makes requirements match your imports |
 | \`go mod vendor\` | copies dependency source into \`vendor/\` |
 | \`go list -m -u all\` | shows what could be upgraded |
 
-## go get records, it does not install globally
+## How to use go get
 
-\`go get github.com/google/uuid@v1.6.0\` writes that version into \`go.mod\` and its hashes into \`go.sum\`. There is no global install step and no shared cache you have to clean. Each module owns its own list.
+\`go get github.com/google/uuid@v1.6.0\` writes that version into \`go.mod\`. It writes the hashes into \`go.sum\`. There is no global install step. There is no shared cache you have to clean. Each module has its own list of requirements.
 
-Use \`@latest\` only when you mean it. On a shared repo it turns a routine import into an unreviewed upgrade.
+Use \`@latest\` only when you mean it. On a shared repo, \`@latest\` turns a normal import into an upgrade that no one reviewed.
 
-> **Gotcha:** \`go get\` on a package you do not import yet will be removed by the next \`go mod tidy\`. Add the import first, then tidy. The two commands are meant to be run together.
+> **Gotcha:** if you run \`go get\` on a package you do not import yet, the next \`go mod tidy\` removes it. Add the import first. Then run \`go mod tidy\`. Run these two commands together.
 
-## go mod tidy is the cleanup pass
+## How to use go mod tidy
 
-\`tidy\` reads every import in the module, adds what is missing, and drops what nothing uses. It also fixes the \`// indirect\` markers, which is the part people get wrong by hand.
+\`go mod tidy\` reads every import in the module. It adds requirements that are missing. It drops requirements that nothing uses. It also fixes the \`// indirect\` comments. Do not fix these comments by hand.
 
-Run it before every commit that touched imports. It is fast, and it is the only supported way to make \`go.mod\` honest.
+Run \`go mod tidy\` before every commit that changed imports. It is fast. It is the supported way to make \`go.mod\` match your imports.
 
-## Vendor when the build must not touch the network
+## When to use go mod vendor
 
-\`go mod vendor\` copies the source of every dependency into \`vendor/\`. Builds then read that folder, which matters for air-gapped CI, regulated audits, or a build system that cannot reach a proxy.
+\`go mod vendor\` copies the source code of every dependency into the \`vendor\` folder. Builds then read that folder. Use this when the build must not use the network. Examples are CI with no network access, regulated audits, or a build system that cannot reach a proxy.
 
-The cost is real. Every upgrade becomes a large diff, \`vendor/modules.txt\` must match \`go.mod\`, and reviewers stop reading the vendor diff because it is thousands of files. Most services do not need it.
+Vendoring has a cost. Every upgrade makes a large diff. A diff is the list of changes in a commit. \`vendor/modules.txt\` must match \`go.mod\`. Reviewers stop reading the vendor diff because it has thousands of files. Most services do not need vendoring.
 
-> **Rule of thumb:** always commit \`go.mod\` and \`go.sum\`. Commit \`vendor/\` only if you made a deliberate decision to vendor, and then commit all of it.
+> **Rule of thumb:** always commit \`go.mod\` and \`go.sum\`. Commit \`vendor/\` only if you decided to vendor on purpose. Then commit all of \`vendor/\`.
 
-## Read the graph before you upgrade
+## How to check for upgrades
 
-\`go list -m -u all\` prints current and available versions without changing anything. Use it to plan, then upgrade one module at a time with \`go get\`, so a failure points at one change instead of twenty.
+\`go list -m -u all\` prints the current version and the available version of each module. It changes nothing. Use it to plan. Then upgrade one module at a time with \`go get\`. If the build fails, you know which one change broke it.
 
-Remember how Go versioning works: \`v0.x\` makes no compatibility promise, and \`v1+\` promises that minor releases do not break you. A jump from \`v1.4\` to \`v2.0\` is a different import path, so it never happens silently.
+Go versioning has two rules. \`v0.x\` makes no promise that the API stays the same. \`v1+\` promises that minor releases do not break your code. A jump from \`v1.4\` to \`v2.0\` uses a different import path. So it never happens silently.
 
-When you build your own dependency tooling, remember that iterating a map gives random order. Sort the keys before printing, or the same repo produces a different report on every run and nobody can diff it.
+Looping over a map gives the keys in a random order. Sort the keys before you print them. Otherwise the same repo gives a different report on every run. No one can compare two reports.
 
-The practical rule: \`go get\` to add, \`tidy\` to clean, \`vendor\` only for a reason, and sort everything you print.`,
-    exercise: `Your CI job prints a dependency report for the security review. The input is the list of require lines from a \`go.mod\`, and the report has to be stable, so it cannot depend on map order.
+Use \`go get\` to add a requirement. Use \`go mod tidy\` to clean \`go.mod\`. Use \`go mod vendor\` only for a clear reason. Sort everything you print.`,
+    exercise: `Print a dependency report from \`requireBlock\`. The report must be in the same order on every run.
 
 1. Parse each line of \`requireBlock\` with \`strings.Fields\`.
-2. Store the version in a \`map[string]string\` keyed by module path, so a module listed twice keeps one entry.
-3. Copy the keys into a slice and sort it with \`sort.Strings\`.
-4. Print \`path version\` for each entry, then \`count=N\`.
+2. Store the version in a \`map[string]string\` keyed by module path. A module listed twice keeps one entry.
+3. Copy the keys into a slice. Sort the slice with \`sort.Strings\`.
+4. Print \`path version\` for each entry. Then print \`count=N\`.
 
 \`\`\`
 Expected output:
@@ -744,12 +736,12 @@ golang.org/x/sync v0.10.0
 count=4
 \`\`\``,
     hints: [
-      "A map gives you deduplication. A slice of keys plus `sort.Strings` gives you stable output.",
-      "Collect keys with `for name := range deps` into a slice sized by `make([]string, 0, len(deps))`.",
-      "Print with `fmt.Printf(\"%s %s\\n\", name, deps[name])`, then `fmt.Printf(\"count=%d\\n\", len(names))`.",
+      "Use a map to remove duplicates. Use a slice of keys and `sort.Strings` to get a stable order.",
+      "Collect the keys with `for name := range deps` into a slice made with `make([]string, 0, len(deps))`.",
+      "Print each row with `fmt.Printf(\"%s %s\\n\", name, deps[name])`. Then write `fmt.Printf(\"count=%d\\n\", len(names))`.",
     ],
     keyTakeaway:
-      "`go get` adds a requirement and `go mod tidy` makes `go.mod` match your imports. Map iteration order is random, so sort before you print.",
+      "`go get` adds a requirement, `go mod tidy` makes `go.mod` match your imports, and you sort map keys before you print them.",
     starterCode: `package main
 
 import (
@@ -833,57 +825,55 @@ func main() {
     slug: "internal-packages-and-api-boundaries",
     explanationMarkdown: `# Internal Packages and API Boundaries
 
-A customer's service imports one of your packages. Six months later you rename it, their build breaks at 2am, and the bug report lands on your repo. Nothing in the import path warned them that the package was yours to change.
-
-\`internal/\` is how Go warns them, and unlike most conventions it is enforced by the compiler.
+The \`internal\` folder in a Go module limits who can import a package. The compiler checks this limit when it builds the code. Code outside the module cannot import a package under \`internal\`.
 
 \`\`\`
 github.com/acme/shop/internal/storage   // only from github.com/acme/shop/...
 github.com/acme/shop/pkg/money          // importable by anyone
 \`\`\`
 
-## The rule is about the path, not a config file
+## What the internal rule is
 
-A package whose import path contains an \`internal\` element can only be imported by code rooted at the directory just above that \`internal\`. For \`github.com/acme/shop/internal/storage\`, the parent is \`github.com/acme/shop\`. Anything under that prefix is allowed. Everything else is rejected.
+The rule uses the import path. It does not use a config file. A package with \`internal\` in its import path can only be imported by code in the directory above \`internal\`, and in folders inside that directory. For \`github.com/acme/shop/internal/storage\`, the directory above \`internal\` is \`github.com/acme/shop\`. Code under that path can import it. All other code cannot.
 
-The error appears when the other repo builds, before any code runs. There is no allowlist to misconfigure and no proxy that can turn it off.
+The compiler shows an error when the other repo builds. The error appears before any code runs. There is no allowlist to set wrong. An allowlist is a list of names that are allowed. There is also no proxy that can turn this rule off.
 
-## Nested internal narrows the wall
+## What a nested internal folder does
 
-You can put \`internal\` anywhere, and each one creates its own boundary:
+You can put \`internal\` at more than one level. Each \`internal\` folder creates its own limit:
 
 \`\`\`
 github.com/acme/shop/internal/auth/internal/token
 \`\`\`
 
-Here \`token\` can only be imported by code under \`internal/auth\`. That is useful in a large subsystem. The rest of the repo can use \`auth\`, but only \`auth\` gets to touch the token internals.
+Here \`token\` can only be imported by code under \`internal/auth\`. Use a nested \`internal\` in a large subsystem. The rest of the repo can use \`auth\`. Only \`auth\` can use the token code.
 
-## What to export at the module edge
+## What to export from a module
 
-Everything outside \`internal/\` is public whether you like it or not. Keep that surface small:
+Every package outside \`internal/\` is public. Other modules can import it. Keep the public part small:
 
-- Export types and constructors, not mutable globals.
-- Return concrete types from constructors so callers can use the values.
-- Accept interfaces where the caller benefits from substituting an implementation.
-- Return \`error\` from anything that can fail, instead of panicking.
+- Export types and constructors. A constructor is a function that builds a value. Do not export mutable global variables. A global variable is a variable declared at package level. Mutable means callers can change it.
+- Return concrete types from constructors. A concrete type is a specific struct type. Callers can then use the values.
+- Accept interfaces when the caller needs to provide its own implementation.
+- Return \`error\` from any function that can fail. Do not panic. A panic stops the program.
 
-A package with one exported \`Client\` type and five methods is easier to keep stable than a package with thirty exported helpers that nobody asked for.
+One exported \`Client\` type with five methods is easier to keep stable. It is easier than a package with thirty exported helper functions that no one asked for.
 
-> **Gotcha:** \`internal/\` protects an import path, not data. It does not stop anyone from copying your code, calling the same third-party API, or reading the same database. Keep secrets behind a service, not behind a folder name.
+> **Gotcha:** \`internal/\` limits imports. It does not protect data. It does not stop anyone from copying your code, calling the same third-party API, or reading the same database. Keep secrets in a service. Do not rely on a folder name to keep secrets safe.
 
-## Internal is still a promise to yourself
+## How to use internal inside your own module
 
-Inside the module the compiler lets any package import any \`internal\` package. That does not make it a good idea. If \`cmd/api\` reaches into \`internal/storage\` SQL helpers, you have skipped your own service layer.
+Inside the module, the compiler lets any package import any \`internal\` package. This does not mean every import is a good design. If \`cmd/api\` uses SQL helper functions directly from \`internal/storage\`, it skips your own service layer.
 
-Draw the arrows on a whiteboard once. \`cmd\` talks to a service, the service talks to a store, the store talks to a driver. Then put \`internal\` around everything below the service.
+Draw the import direction once. \`cmd\` calls a service. The service calls a store. The store calls a driver. Then put \`internal\` around everything below the service.
 
-The practical rule: \`internal/\` for anything you are not ready to support for years, and a narrow exported surface for everything else.`,
-    exercise: `You are writing the check that your platform team runs when reviewing a new service's imports. It flags any import that reaches into another module's \`internal\` tree.
+Put code in \`internal/\` if you are not ready to support it for years. Export only a small set of names for everything else.`,
+    exercise: `Write \`decide\` so it checks if an import breaks the \`internal\` rule.
 
 1. Keep the \`decide(importer, imported string) string\` signature.
 2. Find the first \`"/internal/"\` in the imported path with \`strings.Index\`.
-3. If there is none, return \`allowed\`, because the package is public.
-4. Otherwise the root is everything before \`/internal/\`. Return \`allowed\` when the importer equals the root or starts with \`root + "/"\`, and \`blocked\` otherwise.
+3. If there is none, return \`allowed\`. The package is public.
+4. Otherwise the root is everything before \`/internal/\`. Return \`allowed\` when the importer equals the root or starts with \`root + "/"\`. Return \`blocked\` otherwise.
 5. Print \`importer -> imported: decision\` for each pair.
 
 \`\`\`
@@ -894,12 +884,12 @@ github.com/other/app -> github.com/acme/shop/internal/storage: blocked
 github.com/other/app -> github.com/acme/shop/pkg/money: allowed
 \`\`\``,
     hints: [
-      "`strings.Index` returns `-1` when the marker is missing, which means the package is public.",
-      "`strings.HasPrefix(importer, root+\"/\")` covers `cmd/api`; also allow `importer == root` exactly.",
+      "Use `strings.Index`. It returns `-1` when the marker is missing. The package is public then.",
+      "Use `strings.HasPrefix(importer, root+\"/\")` for code under the root, such as `cmd/api`. Also allow `importer == root`.",
       "Print each row with `fmt.Printf(\"%s -> %s: %s\\n\", pair[0], pair[1], decide(pair[0], pair[1]))`.",
     ],
     keyTakeaway:
-      "`internal/` is enforced by the compiler and the boundary is the directory above it. Put anything you are not ready to support for years behind that wall.",
+      "`internal/` is checked by the compiler, and only code under the directory above `internal` can import it.",
     starterCode: `package main
 
 import "fmt"
@@ -977,9 +967,7 @@ func main() {
     slug: "standard-library-first",
     explanationMarkdown: `# The Standard Library First
 
-A 40-line service with 60 transitive dependencies. The vulnerability scanner has more entries than the codebase, and half of those modules were added to do something \`net/http\` or \`encoding/json\` already does.
-
-Go ships with a large, well-tested standard library. The rule is simple: reach for it before you reach for \`go get\`.
+The standard library is the set of packages that ships with Go. Use the standard library first. Add a dependency only when the standard library cannot do the job.
 
 | Need | Standard library |
 | :--- | :--- |
@@ -991,45 +979,45 @@ Go ships with a large, well-tested standard library. The rule is simple: reach f
 | Table tests and fuzzing | \`testing\` |
 | Deadlines and cancellation | \`context\` |
 
-## The bar for adding a module
+## When to add a dependency
 
 Add a dependency when at least one of these is true:
 
 - The standard library has nothing close. Database drivers, protobuf, and vendor SDKs are the normal cases.
 - The problem is hard and easy to get wrong. Crypto protocols and parsers qualify.
-- The module is maintained, versioned, and you would rather not own that code.
+- The module is maintained and versioned, and you would rather not own that code. Maintained means someone still fixes bugs in it.
 
-Do not add one because it saves ten lines, or because the README has badges. You are not only calling that code. You are shipping it.
+Do not add a dependency because it saves ten lines. Do not add one because the README has badges. You do not only call that code. You ship that code in your program.
 
-## What the standard library actually covers now
+## What the standard library covers
 
-The old advice that Go has no HTTP router is out of date. \`net/http\` handles clients, servers, timeouts, TLS, and since 1.22 method and wildcard patterns in \`ServeMux\`.
+Go does have an HTTP router in the standard library. \`net/http\` handles HTTP clients and servers. It handles timeouts and TLS. Since Go 1.22, \`ServeMux\` also handles method patterns and wildcard patterns. A wildcard pattern matches many URL paths.
 
-\`log/slog\` arrived in 1.21 and covers structured logs with levels and handlers. \`slices\` and \`maps\` cover sorting, searching, cloning, and key collection with generics. \`encoding/json\` covers most API work, and \`testing\` covers table tests, subtests, and fuzzing.
+\`log/slog\` arrived in Go 1.21. It writes structured logs with levels and handlers. \`slices\` and \`maps\` sort, search, clone, and collect map keys. They use generics. Generics let one function work with many types. \`encoding/json\` covers most API work. \`testing\` covers table tests, subtests, and fuzzing.
 
-That list removes the reason for a large share of the dependencies in a typical service.
+This list removes the reason for many dependencies in a typical service.
 
-## When a dependency is the right call
+## When a dependency is the right choice
 
-Drivers, SDKs, and protocols are the easy yes. If the vendor publishes a Go client, use it. Nobody should reimplement the Postgres wire protocol to avoid a dependency.
+Drivers, SDKs, and protocols are a clear yes. An SDK is a client library from a vendor. If the vendor publishes a Go client, use it. Do not write your own Postgres wire protocol to avoid a dependency.
 
-The harder case is a small helper. Before adding it, ask two questions. Will this module still exist in three years? And if it disappears, how much of my code breaks?
+A small helper module is harder to decide. Ask two questions before you add it. Will this module still exist in three years? If it disappears, how much of your code breaks?
 
-> **Rule of thumb:** if you can write it in an afternoon and test it in ten lines, write it. If it needs a spec and a compatibility matrix, take the dependency.
+> **Rule of thumb:** if you can write it in an afternoon and test it in ten lines, write it yourself. If it needs a full spec and a compatibility matrix, use the dependency.
 
-## Every dependency is code you ship
+## What a dependency costs you
 
-A module in \`go.mod\` ends up in your binary, your CVE report, your licence review, and your upgrade path. That is true whether you call one function from it or fifty.
+A module in \`go.mod\` ends up in your binary. It also ends up in your CVE report, your licence review, and your upgrade path. CVE means a public list of known security bugs. This is true if you call one function from it. It is also true if you call fifty functions from it.
 
-Small modules with a real release history and a \`go.mod\` are safer than large ones with none. Check the release tags, not the star count.
+Small modules with a real release history and a \`go.mod\` file are safer than large modules with none. Check the release tags. Do not check the star count.
 
-The practical rule: start with the standard library, add a dependency when it is a driver, an SDK, or genuinely hard, and pin the version when you do.`,
-    exercise: `Your team is about to start a new service and wants the dependency decisions written down before any code exists. You are producing the list your tech lead will review.
+Start with the standard library. Add a dependency when it is a driver, an SDK, or a genuinely hard problem. Pin the version when you add it. Pin means record the exact version in \`go.mod\`.`,
+    exercise: `Write \`verdict\` so it prints, for each need, whether to use the standard library or add a dependency.
 
 1. Keep the \`need\` struct and the \`verdict\` function.
-2. \`verdict\` returns \`use stdlib: <target>\` when \`n.stdlib\` is true, and \`add dependency: <target>\` otherwise.
-3. Print one line per need: the task padded to 16 columns, then the verdict.
-4. Count the two kinds and print \`stdlib=<n> dependencies=<n>\`.
+2. \`verdict\` returns \`use stdlib: <target>\` when \`n.stdlib\` is true. It returns \`add dependency: <target>\` otherwise.
+3. Print one line for each need. Print the task padded to 16 columns. Then print the verdict.
+4. Count the two kinds. Print \`stdlib=<n> dependencies=<n>\`.
 
 \`\`\`
 Expected output:
@@ -1042,12 +1030,12 @@ postgres driver  add dependency: github.com/jackc/pgx/v5
 stdlib=4 dependencies=2
 \`\`\``,
     hints: [
-      "Branch on `n.stdlib` inside `verdict`. The struct field holds the decision; the function only formats it.",
-      "`%-16s` pads the task name, then `fmt.Printf` appends the verdict on the same line.",
-      "Count with two integers inside the loop, then `fmt.Printf(\"stdlib=%d dependencies=%d\\n\", std, dep)`.",
+      "Check `n.stdlib` inside `verdict`. The struct field holds the decision. The function only formats it as text.",
+      "Use `%-16s` to pad the task name. Then use `fmt.Printf` to print the verdict on the same line.",
+      "Count with two integers inside the loop. Then write `fmt.Printf(\"stdlib=%d dependencies=%d\\n\", std, dep)`.",
     ],
     keyTakeaway:
-      "Every dependency joins your binary, your CVE list, and your upgrade path. Use the standard library unless it genuinely cannot do the job.",
+      "Use the standard library first, because every dependency you add also ships in your binary and your CVE list.",
     starterCode: `package main
 
 import "fmt"

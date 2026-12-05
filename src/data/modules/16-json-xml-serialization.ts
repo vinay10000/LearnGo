@@ -8,14 +8,16 @@ export const MODULE_16_LESSONS: Lesson[] = [
     slug: "json-encoding",
     explanationMarkdown: `# JSON Encoding
 
-Every web service, CLI tool, and webhook handler eventually needs to send structured data over the wire. If you build JSON strings with \`fmt.Sprintf\`, a single unescaped quote or newline breaks the payload. Go's \`encoding/json\` package turns Go values into valid UTF-8 JSON bytes and handles all escaping for you.
+The \`encoding/json\` package turns a Go value into JSON bytes. JSON is a text format for structured data. Encoding means turning a Go value into JSON. The package makes valid UTF-8 JSON. UTF-8 is a way to store text as bytes.
 
-Here are the core encoding functions in \`encoding/json\`:
+Do not build JSON by hand with \`fmt.Sprintf\`. One unescaped quote or newline breaks the output. \`json.Marshal\` escapes quotes and newlines for you. Escaping means adding a backslash so a character does not break the JSON.
+
+Use these two functions:
 
 | Function | Output | Best for |
 | :--- | :--- | :--- |
-| \`json.Marshal(v)\` | Compact \`[]byte\` | APIs, logs, network payloads |
-| \`json.MarshalIndent(v, "", "  ")\` | Indented \`[]byte\` | Config files, CLI output, debugging |
+| \`json.Marshal(v)\` | Compact \`[]byte\` | APIs, logs, sending data over a network |
+| \`json.MarshalIndent(v, "", "  ")\` | \`[]byte\` with line breaks | Config files, CLI output, debugging |
 
 \`\`\`go
 payload := map[string]any{"ok": true, "code": 200}
@@ -28,13 +30,13 @@ fmt.Println(string(b)) // {"code":200,"ok":true}
 
 ## How Go maps types to JSON
 
-\`json.Marshal\` walks your Go value and converts each type to its JSON equivalent. Strings, numbers, and booleans become JSON primitives. Slices and arrays become JSON arrays. Maps with string keys and structs become JSON objects.
+\`json.Marshal\` reads your Go value. It converts each type to JSON. A string, number, or bool becomes a JSON value. A slice or array becomes a JSON array. A map with string keys becomes a JSON object. A struct becomes a JSON object.
 
-Notice that in the example above, \`"code"\` came before \`"ok"\` even though \`"ok"\` was written first. \`json.Marshal\` always sorts map keys alphabetically. That makes output deterministic, which helps when hashing payloads or comparing test output.
+In the example above, \`"code"\` came first. \`"ok"\` was written first in the code. \`json.Marshal\` sorts map keys in alphabetical order. The output is always the same order. This helps when you hash data or compare test output.
 
-## What json.Marshal skips or rejects
+## What json.Marshal cannot encode
 
-Not every Go value can become JSON. Unexported struct fields (lowercase names) are silently ignored. Functions, channels, and complex numbers cannot be encoded at all, so \`json.Marshal\` returns an \`*json.UnsupportedTypeError\`.
+Some Go values cannot become JSON. Unexported fields are ignored. An unexported field starts with a lowercase letter. Functions, channels, and complex numbers cannot be encoded. \`json.Marshal\` returns an \`*json.UnsupportedTypeError\` for these types.
 
 \`\`\`go
 type item struct {
@@ -43,10 +45,10 @@ type item struct {
 }
 \`\`\`
 
-> **Gotcha:** A \`nil\` slice encodes as \`null\`, while an empty slice \`[]int{}\` encodes as \`[]\`. If your API callers expect an array every time, initialize slices with \`make([]T, 0)\` or \`[]T{}\` instead of leaving them \`nil\`.
+> **Gotcha:** A \`nil\` slice becomes \`null\` in JSON. An empty slice \`[]int{}\` becomes \`[]\`. If callers expect an array every time, start slices with \`make([]T, 0)\` or \`[]T{}\`. Do not leave them \`nil\`.
 
-Always check the returned \`error\` in real code before converting \`b\` with \`string(b)\`.`,
-    exercise: `You are building a health-check endpoint that returns a compact JSON status object.
+Always check the returned \`error\` before you convert \`b\` with \`string(b)\`.`,
+    exercise: `Write code that encodes a small status map as compact JSON.
 
 1. Create a \`map[string]any\` with \`"ok": true\` and \`"code": 200\`.
 2. Encode it with \`json.Marshal\`.
@@ -57,12 +59,12 @@ Expected output:
 {"code":200,"ok":true}
 \`\`\``,
     hints: [
-      "The `encoding/json` package turns Go maps and structs into UTF-8 JSON bytes, sorting map keys alphabetically.",
-      "Call `b, _ := json.Marshal(...)` to get the byte slice, then convert it with `string(b)`.",
+      "Use `json.Marshal` from `encoding/json`. It turns a map into JSON bytes and sorts map keys alphabetically.",
+      "Call `b, _ := json.Marshal(...)` to get a `[]byte`. Convert it with `string(b)`.",
       "Run `b, _ := json.Marshal(map[string]any{\"ok\": true, \"code\": 200})` and `fmt.Println(string(b))`.",
     ],
     keyTakeaway:
-      "Use `json.Marshal` to encode Go values safely, and remember that map keys are sorted while unexported struct fields are ignored.",
+      "Use `json.Marshal` to turn a Go value into JSON bytes. Map keys come out in alphabetical order, and unexported fields are skipped.",
     starterCode: `package main
 
 import (
@@ -96,9 +98,9 @@ func main() {
     slug: "json-decoding",
     explanationMarkdown: `# JSON Decoding
 
-Your service receives raw JSON bytes from an HTTP body, a message queue, or a config file. Before your code can inspect a field or route a request, you need to parse those bytes back into Go values. \`json.Unmarshal\` does that work in one call.
+The \`encoding/json\` package turns JSON bytes back into Go values. This is decoding. You get JSON bytes from an HTTP body, a message queue, or a config file. You must decode the bytes before your code can read a field. \`json.Unmarshal\` does this in one call.
 
-Here is the basic pattern for decoding JSON into a Go variable:
+Use this pattern to decode JSON into a Go variable:
 
 \`\`\`go
 raw := []byte(\`{"name":"Go","year":2009}\`)
@@ -111,26 +113,26 @@ fmt.Println(m["name"], m["year"]) // Go 2009
 
 ## Why you must pass a pointer
 
-\`json.Unmarshal(data, v)\` takes a \`[]byte\` and an \`any\` target. Go passes arguments by value, so if you pass \`m\` instead of \`&m\`, \`Unmarshal\` cannot modify your variable. In fact, it immediately returns an \`InvalidUnmarshalError\`.
+\`json.Unmarshal(data, v)\` takes a \`[]byte\` and a target value. A pointer points to a variable. Go passes arguments by value. Value means a copy. If you pass \`m\` instead of \`&m\`, \`Unmarshal\` gets a copy. It cannot change your variable. It returns an \`InvalidUnmarshalError\`.
 
 | Call | Result |
 | :--- | :--- |
-| \`json.Unmarshal(data, &m)\` | Decodes into \`m\` |
-| \`json.Unmarshal(data, m)\` | Fails with \`InvalidUnmarshalError\` |
+| \`json.Unmarshal(data, &m)\` | Decodes the JSON into \`m\` |
+| \`json.Unmarshal(data, m)\` | Fails and returns \`InvalidUnmarshalError\` |
 
-> **Gotcha:** When you unmarshal into \`map[string]any\`, every JSON number becomes a \`float64\`, not an \`int\`. That works fine for printing \`2009\`, but a type assertion like \`m["year"].(int)\` will panic.
+> **Gotcha:** When you decode into \`map[string]any\`, every JSON number becomes a \`float64\`. It does not become an \`int\`. Printing \`2009\` works. A type assertion like \`m["year"].(int)\` will panic. Panic means the program stops with an error.
 
 ## What happens with missing or extra fields
 
-\`json.Unmarshal\` is forgiving by default. If the JSON contains fields that do not exist in your target struct, Go skips them without an error. If the JSON is missing a field, the Go field keeps its zero value.
+\`json.Unmarshal\` does not fail on extra or missing fields by default. If the JSON has a field that is not in your struct, Go skips that field. No error is returned. If the JSON does not have a field, the Go field keeps its zero value. The zero value is the default value, like \`0\` or \`""\`.
 
 \`\`\`go
 // Extra "debug" field is ignored; missing fields stay zero-valued
 _ = json.Unmarshal([]byte(\`{"name":"Go","debug":true}\`), &m)
 \`\`\`
 
-Use \`map[string]any\` when the JSON shape is dynamic, and switch to a struct as soon as you know the fields ahead of time.`,
-    exercise: `You received a JSON payload describing a programming language and need to extract two fields from it.
+Use \`map[string]any\` when you do not know the JSON shape in advance. Use a struct when you know the fields.`,
+    exercise: `Decode a JSON object and print two fields from it.
 
 1. Declare a \`var m map[string]any\`.
 2. Unmarshal \`{"name":"Go","year":2009}\` into \`&m\`.
@@ -141,12 +143,12 @@ Expected output:
 Go 2009
 \`\`\``,
     hints: [
-      "`json.Unmarshal` requires a pointer to the destination variable so it can populate it.",
-      "Convert the JSON string to `[]byte(...)` and pass `&m` as the second argument.",
+      "Use `json.Unmarshal`. Pass a pointer to the variable, so `Unmarshal` can fill that variable.",
+      "Convert the JSON string with `[]byte(...)`. Pass `&m` as the second argument.",
       "Write `_ = json.Unmarshal([]byte(\`{\"name\":\"Go\",\"year\":2009}\`), &m)` and `fmt.Println(m[\"name\"], m[\"year\"])`.",
     ],
     keyTakeaway:
-      "Always pass a pointer (`&target`) to `json.Unmarshal`, and expect numbers in `map[string]any` to decode as `float64`.",
+      "Pass a pointer (`&target`) to `json.Unmarshal`. Numbers decoded into `map[string]any` become `float64`, not `int`.",
     starterCode: `package main
 
 import (
@@ -182,9 +184,9 @@ func main() {
     slug: "struct-to-json",
     explanationMarkdown: `# Struct to JSON
 
-Maps are handy for quick scripts, but real applications model domain data with structs. Encoding a struct gives you a fixed schema, compile-time checks on field names, and cleaner code.
+\`json.Marshal\` turns a struct into a JSON object. A struct is a Go type with named fields. A JSON object is a set of key and value pairs. The keys here are the struct field names. Encoding a struct gives you a fixed set of fields. The compiler checks field names when you build the code.
 
-Here is how a Go struct maps to a JSON object when you pass it to \`json.Marshal\`:
+Here is how a Go struct becomes a JSON object with \`json.Marshal\`:
 
 \`\`\`go
 type Event struct {
@@ -198,7 +200,7 @@ b, err := json.Marshal(Event{ID: 1, Type: "signup"})
 
 ## Exported names become JSON keys
 
-Without struct tags, \`json.Marshal\` uses each exported field's exact Go name as the JSON key. So \`ID\` becomes \`"ID"\` and \`Type\` becomes \`"Type"\`. Any field starting with a lowercase letter is unexported and invisible to \`encoding/json\`, because the package uses reflection outside your package.
+A struct tag is a short note on a field. It starts with \`json:"..."\`. Without a tag, \`json.Marshal\` uses the exact Go field name as the JSON key. So \`ID\` becomes \`"ID"\`. \`Type\` becomes \`"Type"\`. A field that starts with a lowercase letter is unexported. \`encoding/json\` cannot see unexported fields. The package uses reflection. Reflection means the package reads type information at run time.
 
 | Go field | Exported? | Included in JSON? |
 | :--- | :--- | :--- |
@@ -206,19 +208,19 @@ Without struct tags, \`json.Marshal\` uses each exported field's exact Go name a
 | \`Type string\` | Yes | Yes (\`"Type"\`) |
 | \`internal bool\` | No | No (skipped) |
 
-## Compact vs. pretty-printed output
+## How to use json.MarshalIndent
 
-\`json.Marshal\` strips all extra whitespace to keep payloads small on the network. When you write a CLI tool, generate a config file, or debug a large struct, use \`json.MarshalIndent\` instead:
+\`json.Marshal\` removes all extra spaces. This keeps the output small. Use \`json.MarshalIndent\` when a person will read the output. Use it for a CLI tool, a config file, or debugging a large struct. A CLI tool is a program you run from a terminal.
 
 \`\`\`go
 pretty, _ := json.MarshalIndent(Event{ID: 1, Type: "signup"}, "", "  ")
 fmt.Println(string(pretty))
 \`\`\`
 
-> **Rule of thumb:** Use \`json.Marshal\` for APIs, queues, and storage where bytes cost money or bandwidth. Use \`json.MarshalIndent\` only when a human will read the output.
+> **Rule of thumb:** Use \`json.Marshal\` for APIs, queues, and storage. Use \`json.MarshalIndent\` only when a human will read the output.
 
-Start with a typed struct whenever your payload has a known shape; you can add \`json:"..."\` tags later if you need lowercase keys.`,
-    exercise: `Your analytics service records user actions as \`Event\` structs before sending them to a queue.
+Use a struct when your data has a known shape. Add \`json:"..."\` tags later if you need lowercase keys.`,
+    exercise: `Write code that turns an \`Event\` struct into JSON.
 
 1. Define \`type Event struct\` with exported fields \`ID int\` and \`Type string\`.
 2. Marshal \`Event{ID: 1, Type: "signup"}\` using \`json.Marshal\`.
@@ -229,12 +231,12 @@ Expected output:
 {"ID":1,"Type":"signup"}
 \`\`\``,
     hints: [
-      "Exported struct fields (uppercase first letter) are encoded using their exact Go names when no tags are set.",
-      "Call `json.Marshal` on `Event{ID: 1, Type: \"signup\"}` and convert the bytes with `string(b)`.",
+      "Use exported fields. An exported field starts with an uppercase letter. Without tags, JSON keys are the exact Go field names.",
+      "Call `json.Marshal` on `Event{ID: 1, Type: \"signup\"}`. Convert the bytes with `string(b)`.",
       "Use `b, _ := json.Marshal(Event{ID: 1, Type: \"signup\"})` and `fmt.Println(string(b))`.",
     ],
     keyTakeaway:
-      "Encoding a struct produces a predictable JSON schema using exported field names, with `json.Marshal` for compact output and `json.MarshalIndent` for readable output.",
+      "`json.Marshal` turns a struct into JSON by using exported field names as keys. Use `json.MarshalIndent` when a person will read the output.",
     starterCode: `package main
 
 import (
@@ -278,7 +280,7 @@ func main() {
     slug: "json-to-struct",
     explanationMarkdown: `# JSON to Struct
 
-Decoding JSON into \`map[string]any\` forces you to write repetitive type assertions like \`m["id"].(float64)\`, which panic if a field is missing or has the wrong type. Unmarshaling directly into a struct validates types during parsing and gives you real Go fields like \`acc.ID\`.
+\`json.Unmarshal\` can decode JSON straight into a struct. A struct is a Go type with named fields. If you decode into \`map[string]any\`, you must write type assertions like \`m["id"].(float64)\`. A type assertion reads a value as a specific type. It panics if the field is missing or has the wrong type. Panic means the program stops with an error. Decoding into a struct checks types as it parses. You then read real fields like \`acc.ID\`.
 
 \`\`\`go
 type Account struct {
@@ -292,7 +294,7 @@ err := json.Unmarshal([]byte(\`{"id":7,"active":true}\`), &acc)
 
 ## How Go matches JSON keys to fields
 
-When \`json.Unmarshal\` reads a JSON key, it looks for a struct field in a specific order:
+When \`json.Unmarshal\` reads a JSON key, it looks for a matching struct field. It checks in this order:
 
 | Priority | Match rule | Example |
 | :--- | :--- | :--- |
@@ -300,16 +302,16 @@ When \`json.Unmarshal\` reads a JSON key, it looks for a struct field in a speci
 | 2 | Exact Go field name match | \`"ID"\` matches \`ID\` |
 | 3 | Case-insensitive field name match | \`"id"\` matches \`ID\` |
 
-Even though case-insensitive matching exists, explicit \`json:"..."\` tags are faster and prevent surprises when a field name has multiple words.
+Case-insensitive means upper and lower case letters match. Use explicit \`json:"..."\` tags. Tags are notes on a field. Tags work faster. Tags also stop surprises when a field name has multiple words.
 
-## Type mismatches fail fast
+## What happens when types do not match
 
-If the JSON sends \`"id": "seven"\` when your struct expects an \`int\`, \`json.Unmarshal\` returns a \`*json.UnmarshalTypeError\`. Your handler can return \`400 Bad Request\` right away instead of crashing later on a bad type assertion.
+If the JSON sends \`"id": "seven"\` and your struct field is an \`int\`, \`json.Unmarshal\` returns a \`*json.UnmarshalTypeError\`. Your handler can return \`400 Bad Request\` at once. Bad Request is HTTP status 400. The program does not crash later on a bad type assertion.
 
-> **Why it matters:** Decoding into a struct is your first line of defense against malformed input. Unlike \`map[string]any\`, it keeps integer fields as \`int\` or \`int64\` instead of turning them into \`float64\`.
+> **Why it matters:** Decoding into a struct checks bad input early. Unlike \`map[string]any\`, it keeps integer fields as \`int\` or \`int64\`. It does not turn them into \`float64\`.
 
-Always decode external JSON into a typed struct when you know the expected fields.`,
-    exercise: `An external auth service sends an account payload as JSON, and you need to parse it into a typed struct.
+Decode JSON from outside your program into a typed struct. A typed struct is a struct with named fields and types. Do this when you know the expected fields.`,
+    exercise: `Decode a JSON account object into a struct and print two fields.
 
 1. Define \`Account\` with \`ID int\` tagged \`json:"id"\` and \`Active bool\` tagged \`json:"active"\`.
 2. Unmarshal \`{"id":7,"active":true}\` into \`&acc\`.
@@ -320,12 +322,12 @@ Expected output:
 7 true
 \`\`\``,
     hints: [
-      "Unmarshal into a typed struct so `id` becomes a real `int` and `active` becomes a `bool`.",
-      "Declare `var acc Account` and pass `&acc` to `json.Unmarshal`.",
+      "Use `json.Unmarshal` into a struct. Then `id` becomes an `int` and `active` becomes a `bool`.",
+      "Declare `var acc Account`. Pass `&acc` to `json.Unmarshal`.",
       "Run `_ = json.Unmarshal([]byte(\`{\"id\":7,\"active\":true}\`), &acc)` and `fmt.Println(acc.ID, acc.Active)`.",
     ],
     keyTakeaway:
-      "Unmarshal JSON into typed structs with `json` tags so Go enforces field types during parsing and avoids `float64` surprises.",
+      "Decode JSON into a struct with `json` tags. Go checks the field types as it parses, so numbers stay `int`, not `float64`.",
     starterCode: `package main
 
 import (
@@ -371,13 +373,13 @@ func main() {
     slug: "json-tags",
     explanationMarkdown: `# JSON Tags
 
-Go conventions favor \`PascalCase\` field names like \`FirstName\` and \`PasswordHash\`, while JSON APIs usually expect \`snake_case\` or \`camelCase\`. Worse, some struct fields like password hashes or internal flags should never leave your server at all. Struct tags let you control both naming and visibility right on the type definition.
+A struct tag controls how a field is encoded as JSON. A struct is a Go type with named fields. A tag sits at the end of a field definition. Go field names often use \`PascalCase\`, like \`FirstName\` and \`PasswordHash\`. PascalCase means each word starts with an uppercase letter. JSON APIs often expect \`snake_case\` or \`camelCase\`. Snake case uses underscores, like \`first_name\`. Camel case starts small, like \`firstName\`. Tags let you change the JSON key name. Tags also let you hide a field. Hide password hashes and internal flags. They must not leave your server.
 
 | Tag | Effect | Example |
 | :--- | :--- | :--- |
-| \`json:"name"\` | Renames key to \`"name"\` | \`Name string\` becomes \`"name":"Ada"\` |
+| \`json:"name"\` | Changes the JSON key to \`"name"\` | \`Name string\` becomes \`"name":"Ada"\` |
 | \`json:"-"\` | Always skips the field | \`PasswordHash\` is never encoded or decoded |
-| \`json:"-,"\` | Encodes a literal key named \`"-"\` | Rare, but possible when needed |
+| \`json:"-,"\` | Uses \`"-"\` as a literal JSON key | Rare, but possible when needed |
 
 \`\`\`go
 type User struct {
@@ -389,20 +391,20 @@ b, _ := json.Marshal(User{Name: "Ada", PasswordHash: "secret"})
 fmt.Println(string(b)) // {"name":"Ada"}
 \`\`\`
 
-## Why json:"-" beats unexported fields for secrets
+## Why json:"-" is better than an unexported field for secrets
 
-You might think making \`passwordHash\` lowercase is enough to hide it from JSON. It does hide it, but it also blocks other packages in your own codebase (like your database layer or auth service) from reading it.
+You can make a field unexported by starting with a lowercase letter, like \`passwordHash\`. \`encoding/json\` skips unexported fields. This hides the field from JSON. It also blocks other packages in your code. Your database layer or auth service cannot read the field.
 
-Tagging \`PasswordHash\` with \`json:"-"\` keeps the field exported for your Go code while guaranteeing \`encoding/json\` will never serialize or populate it.
+Use \`json:"-"\` on an exported field instead. The field starts with an uppercase letter. Your Go code can read it. \`encoding/json\` never writes it to JSON. \`encoding/json\` never reads it from JSON.
 
-> **Why it matters:** Accidentally returning a struct with a \`PasswordHash\`, \`APIKey\`, or \`ResetToken\` field from an HTTP handler is a common security bug. Put \`json:"-"\` on sensitive fields the moment you add them to a struct.
+> **Why it matters:** An HTTP handler can send a \`PasswordHash\`, \`APIKey\`, or \`ResetToken\` by mistake. This is a common security bug. Put \`json:"-"\` on sensitive fields as soon as you add them to a struct.
 
-## How tag syntax breaks down
+## How to write a struct tag
 
-Struct tags are raw string literals (backticks) attached to the end of a field. Inside, \`json:"..."\` is a key-value pair with no spaces after the colon. If you write \`json: "name"\` with a space, Go ignores the tag completely and falls back to the field name.
+A tag is a raw string literal. A raw string uses backticks. The tag sits at the end of a field. Inside the tag, \`json:"..."\` is a key and a value. There is no space after the colon. If you write \`json: "name"\` with a space, Go ignores the tag. Go then uses the field name.
 
-Always check your struct tags with \`go vet\`, which catches malformed tag syntax at build time.`,
-    exercise: `You are building a user profile endpoint and need to make sure password hashes never appear in API responses.
+Run \`go vet\` to check your tags. \`go vet\` is a tool that finds wrong tag syntax when you build the code.`,
+    exercise: `Write a \`User\` struct that hides the password hash from JSON.
 
 1. Define \`User\` with \`Name string\` tagged \`json:"name"\` and \`PasswordHash string\` tagged \`json:"-"\`.
 2. Marshal \`User{Name: "Ada", PasswordHash: "secret"}\` with \`json.Marshal\`.
@@ -413,12 +415,12 @@ Expected output:
 {"name":"Ada"}
 \`\`\``,
     hints: [
-      "Struct tags control how `encoding/json` names or hides exported fields.",
-      "Use `json:\"name\"` to rename `Name` and `json:\"-\"` to skip `PasswordHash`.",
+      "Use struct tags. A tag controls the JSON key name, or hides the field with `json:\"-\"`.",
+      "Use `json:\"name\"` to change `Name` to `\"name\"`. Use `json:\"-\"` to skip `PasswordHash`.",
       "Tag the fields as `Name string \\`json:\"name\"\\`` and `PasswordHash string \\`json:\"-\"\\``.",
     ],
     keyTakeaway:
-      "Use `json:\"snake_case\"` to match API naming and `json:\"-\"` on every sensitive field so secrets can never leak into JSON.",
+      "Use a `json` tag to set the JSON key name. Use `json:\"-\"` on sensitive fields so secrets never appear in JSON.",
     starterCode: `package main
 
 import (
@@ -462,7 +464,7 @@ func main() {
     slug: "omitting-empty-fields",
     explanationMarkdown: `# Omitting Empty Fields
 
-Optional fields bloat payloads when every unset field is sent as \`""\`, \`0\`, or \`null\`. Adding \`,omitempty\` to a \`json\` tag tells \`json.Marshal\` to leave the key out completely when the field holds its zero value.
+\`,omitempty\` in a \`json\` tag hides a field from JSON when the field is empty. An optional field is a field you may leave unset. Without \`omitempty\`, every unset field is sent as \`""\`, \`0\`, or \`null\`. With \`,omitempty\`, \`json.Marshal\` leaves the key out completely. The key is the field name in JSON. \`json.Marshal\` checks if the field holds its zero value. The zero value is the default value, like \`""\` or \`0\`.
 
 \`\`\`go
 type Profile struct {
@@ -476,7 +478,7 @@ fmt.Println(string(b)) // {"handle":"gopher"}
 
 ## What counts as empty
 
-\`encoding/json\` checks whether the field is at its Go zero value before deciding to omit it:
+\`encoding/json\` checks if the field is at its zero value. If it is, the field is left out of the JSON.
 
 | Type | Omitted when | Not omitted when |
 | :--- | :--- | :--- |
@@ -484,20 +486,20 @@ fmt.Println(string(b)) // {"handle":"gopher"}
 | \`int\`, \`float64\` | \`0\` | \`42\`, \`-1\` |
 | \`bool\` | \`false\` | \`true\` |
 | Slice or map | \`nil\` or \`len == 0\` | At least 1 element |
-| Pointer | \`nil\` | Non-nil (even if pointing to \`0\`) |
+| Pointer | \`nil\` | Not \`nil\` (even if it points to \`0\`) |
 
-Notice the comma in \`json:"bio,omitempty"\`. If you write \`json:"omitempty"\` without a comma, Go thinks you want the JSON key to literally be named \`"omitempty"\`.
+Notice the comma in \`json:"bio,omitempty"\`. If you write \`json:"omitempty"\` without a comma, Go uses \`"omitempty"\` as the JSON key name.
 
-## Two traps with omitempty
+## Two common mistakes with omitempty
 
-First, \`omitempty\` treats \`0\` and \`false\` as empty. If your API needs to distinguish "user set \`Retries: 0\`" from "user did not send \`Retries\`", use a pointer like \`*int\` or \`*bool\` with \`omitempty\`.
+First, \`omitempty\` treats \`0\` and \`false\` as empty. If your API must tell apart "user set \`Retries: 0\`" from "user did not send \`Retries\`", use a pointer. Use \`*int\` or \`*bool\` with \`omitempty\`. A pointer can be \`nil\`, or it can point to \`0\`.
 
-Second, a nested struct value (not a pointer) is never considered empty, even if all of its fields are zero. Use a pointer \`*Address\` if you want an empty nested struct to disappear.
+Second, a nested struct value is never empty. A nested struct is a struct inside a struct. It is not empty even if all its fields are zero. Use a pointer \`*Address\` if you want an empty nested struct to be left out.
 
-> **Gotcha:** \`omitempty\` only affects encoding (\`json.Marshal\`). When decoding (\`json.Unmarshal\`), Go does not reject missing or zero values.
+> **Gotcha:** \`omitempty\` only affects encoding with \`json.Marshal\`. When decoding with \`json.Unmarshal\`, Go does not reject missing fields or zero values.
 
-Use \`omitempty\` for optional string or slice fields, and reach for pointers when zero is a meaningful value.`,
-    exercise: `Your user profile API should omit the \`bio\` field whenever a user has not written one yet.
+Use \`omitempty\` for optional string or slice fields. Use pointers when \`0\` or \`false\` is a real value you must send.`,
+    exercise: `Write a \`Profile\` struct that omits an empty \`bio\` field from JSON.
 
 1. Define \`Profile\` with \`Handle string\` (\`json:"handle"\`) and \`Bio string\` (\`json:"bio,omitempty"\`).
 2. Marshal \`Profile{Handle: "gopher"}\` with \`Bio\` left empty.
@@ -508,12 +510,12 @@ Expected output:
 {"handle":"gopher"}
 \`\`\``,
     hints: [
-      "The `,omitempty` option inside a `json` tag skips a field when it holds its zero value.",
-      "Attach `` `json:\"bio,omitempty\"` `` to the `Bio` field (do not forget the comma).",
+      "Use `,omitempty` in the `json` tag. It skips the field when the field holds its zero value.",
+      "Attach `` `json:\"bio,omitempty\"` `` to the `Bio` field. Do not forget the comma.",
       "Marshal `Profile{Handle: \"gopher\"}` with `Bio string \\`json:\"bio,omitempty\"\\`` and print `string(b)`.",
     ],
     keyTakeaway:
-      "Add `,omitempty` to skip zero-valued fields during encoding, and use pointer fields (`*int`, `*bool`) when zero or false must still be sent.",
+      "Add `,omitempty` to leave zero-value fields out of the JSON. Use `*int` or `*bool` when `0` or `false` must still be sent.",
     starterCode: `package main
 
 import (
@@ -557,7 +559,7 @@ func main() {
     slug: "custom-json-marshaling",
     explanationMarkdown: `# Custom JSON Marshaling
 
-Go enums are often \`int\` constants under the hood, and money is often stored as \`int64\` cents. If you marshal those directly, your API sends \`1\` instead of \`"ACTIVE"\` or \`1999\` instead of \`"$19.99"\`. Implementing \`json.Marshaler\` lets a type decide its own JSON output.
+\`MarshalJSON\` lets a type choose its own JSON output. An enum is a named set of values. In Go, an enum is often an \`int\` constant. Money is often stored as \`int64\` cents. If you encode these values directly, your API sends \`1\` instead of \`"ACTIVE"\`. It sends \`1999\` instead of \`"$19.99"\`. Implementing \`json.Marshaler\` fixes this. Implement means you write the method that an interface requires.
 
 \`\`\`go
 type Marshaler interface {
@@ -565,7 +567,7 @@ type Marshaler interface {
 }
 \`\`\`
 
-Whenever \`json.Marshal\` sees a type that implements \`MarshalJSON\`, it calls that method instead of using default struct or primitive rules:
+When \`json.Marshal\` sees a type that has a \`MarshalJSON\` method, it calls that method. It does not use the default rules for structs or numbers.
 
 \`\`\`go
 type Status int
@@ -580,16 +582,16 @@ func (s Status) MarshalJSON() ([]byte, error) {
 
 ## Why you should call json.Marshal inside MarshalJSON
 
-Notice that \`MarshalJSON\` returns \`json.Marshal("ACTIVE")\` rather than \`[]byte("ACTIVE")\`. A JSON string must be wrapped in double quotes (\`"ACTIVE"\`), and any special characters inside it must be escaped. Calling \`json.Marshal\` on a string handles quotes and escaping automatically.
+\`MarshalJSON\` returns \`json.Marshal("ACTIVE")\`. It does not return \`[]byte("ACTIVE")\`. A JSON string must have double quotes, like \`"ACTIVE"\`. Special characters inside the string must be escaped. Escaping means adding a backslash so a character does not break the JSON. \`json.Marshal\` on a string adds the quotes and does the escaping for you.
 
-> **Gotcha:** Never call \`json.Marshal(s)\` on the receiver type itself inside \`MarshalJSON\`, or you will trigger infinite recursion and a stack overflow. Convert to a plain type or a string first.
+> **Gotcha:** Do not call \`json.Marshal(s)\` on your own type inside \`MarshalJSON\`. This causes infinite recursion. Recursion means a function calls itself again and again. It ends in a stack overflow. Convert the value to a plain type or a string first.
 
-## Value receiver vs. pointer receiver
+## Value receiver and pointer receiver
 
-Define \`MarshalJSON\` with a value receiver (\`func (s Status) MarshalJSON()\`) whenever possible. A value receiver works for both \`Status\` values and \`*Status\` pointers. A pointer receiver (\`*Status\`) is ignored if you pass a non-addressable value like \`Status(1)\` directly to \`json.Marshal\`.
+Use a value receiver when you can, like \`func (s Status) MarshalJSON()\`. A value receiver works for \`Status\` values. It also works for \`*Status\` pointers. A pointer receiver, like \`(*Status)\`, is ignored if you pass a value like \`Status(1)\` straight to \`json.Marshal\`. You cannot take the address of that value.
 
-Implement \`MarshalJSON\` when your Go representation (like an \`int\` enum) differs from the wire format your API needs.`,
-    exercise: `Your API stores order statuses as integers internally, but clients expect readable string names in JSON.
+Implement \`MarshalJSON\` when your Go type differs from the JSON your API needs. For example, an \`int\` enum in Go, but a string in JSON.`,
+    exercise: `Write a \`Status\` type that encodes as a JSON string.
 
 1. Define \`type Status int\`.
 2. Implement \`func (s Status) MarshalJSON() ([]byte, error)\` so \`1\` encodes as \`"ACTIVE"\` and any other value encodes as \`"UNKNOWN"\`.
@@ -600,12 +602,12 @@ Expected output:
 "ACTIVE"
 \`\`\``,
     hints: [
-      "Types that implement `json.Marshaler` (`MarshalJSON() ([]byte, error)`) control their own JSON output.",
-      "Use a value receiver `func (s Status) MarshalJSON() ([]byte, error)` and return `json.Marshal(\"ACTIVE\")` when `s == 1`.",
+      "Implement `MarshalJSON() ([]byte, error)`. Then `json.Marshaler` lets your type choose its own JSON output.",
+      "Use a value receiver `func (s Status) MarshalJSON() ([]byte, error)`. Return `json.Marshal(\"ACTIVE\")` when `s == 1`.",
       "Call `b, _ := json.Marshal(Status(1))` and `fmt.Println(string(b))`.",
     ],
     keyTakeaway:
-      "Implement `MarshalJSON() ([]byte, error)` with a value receiver to turn internal types like enums into clean JSON wire formats.",
+      "Implement `MarshalJSON() ([]byte, error)` with a value receiver. This turns an internal type like an enum into the JSON string your API needs.",
     starterCode: `package main
 
 import (
@@ -657,7 +659,7 @@ func main() {
     slug: "custom-json-unmarshaling",
     explanationMarkdown: `# Custom JSON Unmarshaling
 
-Incoming JSON does not always match your Go types cleanly. Clients might send lowercase strings that you want normalized, dates in a custom layout, or enum names that need validation. Implementing \`json.Unmarshaler\` lets you parse and transform raw JSON bytes as they arrive.
+\`UnmarshalJSON\` lets a type control how JSON is decoded into it. Incoming JSON does not always match your Go types. A client might send a lowercase string. You might want all letters uppercase. A client might send a date in a custom layout. An enum name might need a check. Implementing \`json.Unmarshaler\` lets you read the raw JSON bytes, change them, and store them in your type.
 
 \`\`\`go
 type Unmarshaler interface {
@@ -665,7 +667,7 @@ type Unmarshaler interface {
 }
 \`\`\`
 
-Here is a custom string type that normalizes every decoded value to uppercase:
+This custom string type changes every decoded value to uppercase:
 
 \`\`\`go
 type Upper string
@@ -682,16 +684,16 @@ func (u *Upper) UnmarshalJSON(data []byte) error {
 
 ## Why UnmarshalJSON needs a pointer receiver
 
-Unlike \`MarshalJSON\`, \`UnmarshalJSON\` must use a pointer receiver (\`*Upper\`). If you use a value receiver (\`Upper\`), Go passes a copy of the value into the method. Your assignment never reaches the caller's variable, and \`u\` stays empty.
+\`UnmarshalJSON\` must use a pointer receiver, like \`(*Upper)\`. Unlike \`MarshalJSON\`, a value receiver will not work. With a value receiver, Go passes a copy into the method. Your assignment changes the copy only. It never reaches the caller's variable. The caller's value stays empty.
 
-## Delegate parsing to standard types first
+## How to decode into a plain type first
 
-Notice how \`UnmarshalJSON\` unmarshals \`data\` into a plain \`var s string\` first. That lets \`encoding/json\` strip the surrounding quotes, unescape characters, and reject non-string inputs like \`123\` with a proper error. Then you only have to transform or validate \`s\`.
+\`UnmarshalJSON\` first decodes \`data\` into a plain \`var s string\`. This lets \`encoding/json\` remove the quotes. It unescapes characters. It also returns an error for inputs that are not strings, like \`123\`. Then you change or check \`s\`.
 
-> **Gotcha:** Just like \`MarshalJSON\`, calling \`json.Unmarshal(data, u)\` inside \`UnmarshalJSON\` causes infinite recursion. Always unmarshal into a local variable of a basic type or a type alias.
+> **Gotcha:** Do not call \`json.Unmarshal(data, u)\` inside \`UnmarshalJSON\`. This causes infinite recursion. Recursion means a function calls itself again and again. Decode into a local variable of a basic type or a type alias instead.
 
-Use \`UnmarshalJSON\` when you need normalization or validation baked directly into a type.`,
-    exercise: `You want a custom \`Upper\` string type that automatically uppercases any JSON string decoded into it.
+Use \`UnmarshalJSON\` when the type itself must change or check every value it decodes.`,
+    exercise: `Write an \`Upper\` type that uppercases any JSON string decoded into it.
 
 1. Define \`type Upper string\` and implement \`func (u *Upper) UnmarshalJSON(data []byte) error\`.
 2. Inside \`UnmarshalJSON\`, decode \`data\` into a \`string\`, uppercase it with \`strings.ToUpper\`, and assign it to \`*u\`.
@@ -702,12 +704,12 @@ Expected output:
 GO
 \`\`\``,
     hints: [
-      "Implementing `json.Unmarshaler` requires a pointer receiver (`*Upper`) so the method can mutate the target.",
-      "First unmarshal `data` into `var s string`, then assign `*u = Upper(strings.ToUpper(s))`.",
+      "Implement `json.Unmarshaler`. Use a pointer receiver (`*Upper`) so the method can change the target value.",
+      "First decode `data` into `var s string`. Then assign `*u = Upper(strings.ToUpper(s))`.",
       "In `main`, call `_ = json.Unmarshal([]byte(\`\"go\"\`), &u)` and `fmt.Println(u)`.",
     ],
     keyTakeaway:
-      "Always use a pointer receiver (`*T`) on `UnmarshalJSON`, and decode into a plain local variable first to avoid infinite recursion.",
+      "Use a pointer receiver (`*T`) on `UnmarshalJSON`. Decode into a plain local variable first, or the code will call itself forever.",
     starterCode: `package main
 
 import (
@@ -767,10 +769,19 @@ func main() {
     slug: "xml-encoding-and-decoding",
     explanationMarkdown: `# XML encoding and decoding
 
-\`encoding/xml\` mirrors \`encoding/json\` with \`xml.Marshal\`, \`xml.Unmarshal\`, and \`xml:"tag,attr"\` struct tags for XML attributes and elements.`,
-    exercise: `Marshal \`Item{ID: 5, Name: "Book"}\` with \`xml:"id,attr"\` and print the XML.`,
-    hints: ["Import `\"encoding/xml\"`.", "Add `XMLName xml.Name` or tag `Item`.", "Call `xml.Marshal` and print `string(b)`."],
-    keyTakeaway: "`encoding/xml` uses the same tag-driven reflection model as `encoding/json`, supporting `,attr` and nested elements.",
+The \`encoding/xml\` package turns Go values into XML bytes and back. XML is a text format for structured data. Encoding means turning a Go value into XML. Decoding means turning XML bytes back into a Go value.
+
+## How to use encoding/xml
+
+\`encoding/xml\` works like \`encoding/json\`. Use \`xml.Marshal\` to encode. Use \`xml.Unmarshal\` to decode. Use \`xml:"tag,attr"\` struct tags on fields. A struct tag is a note on a field. \`,attr\` means the field becomes an XML attribute. An attribute is a name and value pair inside a start tag, like \`id="5"\`. Without \`,attr\`, the field becomes an XML element. An element is a tag with content, like \`<name>Book</name>\`. Nested elements are elements inside other elements.`,
+    exercise: `Marshal \`Item{ID: 5, Name: "Book"}\` with \`xml:"id,attr"\` and print the XML.
+
+1. Import \`"encoding/xml"\`.
+2. Tag \`Item\` so \`ID\` is an attribute and \`Name\` is an element.
+3. Call \`xml.Marshal\` on \`Item{ID: 5, Name: "Book"}\`.
+4. Print \`string(b)\`.`,
+    hints: ["Import `\"encoding/xml\"`.", "Add `XMLName xml.Name` or tag `Item` with `xml:\"id,attr\"` on `ID`.", "Call `b, _ := xml.Marshal(Item{ID: 5, Name: \"Book\"})` and print `string(b)`."],
+    keyTakeaway: "`encoding/xml` works like `encoding/json`. Use `xml.Marshal` and `xml.Unmarshal`, and use `,attr` in a tag to make an XML attribute.",
     starterCode: `package main
 
 import (
@@ -814,10 +825,22 @@ func main() {
     slug: "gob-encoding",
     explanationMarkdown: `# Gob encoding
 
-\`encoding/gob\` is Go's fast binary self-describing serialization format for Go-to-Go RPC, caches, and disk snapshots—preserving Go types without schema files.`,
-    exercise: `Encode \`Point{3, 4}\` with \`gob.NewEncoder\` into a \`bytes.Buffer\` and decode it back.`,
-    hints: ["Import `\"encoding/gob\"`.", "Call `gob.NewEncoder(&buf).Encode(Point{3, 4})`.", "Decode with `gob.NewDecoder(&buf).Decode(&out)`."],
-    keyTakeaway: "`encoding/gob` is ideal for fast Go-to-Go binary serialization when cross-language interop isn't needed.",
+The \`encoding/gob\` package turns Go values into binary bytes and back. Binary means the data is bytes, not readable text. Serialization means turning a Go value into bytes. Gob is Go's fast binary format. It describes itself. Self-describing means the bytes carry type information. You do not need a separate schema file. A schema file is a file that lists the expected fields and types.
+
+## When to use gob
+
+Use gob for Go-to-Go RPC. RPC means one Go program calls a function in another Go program. Use gob for caches. A cache is stored data you can read again fast. Use gob for disk snapshots. A snapshot is saved data on disk that you load again later. Gob keeps Go types. It works without schema files.
+
+Gob is for Go programs only. Other languages do not read gob bytes.`,
+    exercise: `Encode \`Point{3, 4}\` with \`gob.NewEncoder\` into a \`bytes.Buffer\` and decode it back.
+
+1. Declare \`var buf bytes.Buffer\`.
+2. Call \`gob.NewEncoder(&buf).Encode(Point{3, 4})\`.
+3. Declare \`var out Point\`.
+4. Call \`gob.NewDecoder(&buf).Decode(&out)\`.
+5. Print \`out.X\` and \`out.Y\`.`,
+    hints: ["Import `\"encoding/gob\"` and `\"bytes\"`.", "Call `gob.NewEncoder(&buf).Encode(Point{3, 4})`.", "Decode with `gob.NewDecoder(&buf).Decode(&out)` and print `out.X, out.Y`."],
+    keyTakeaway: "Use `encoding/gob` for fast Go-to-Go binary data. Do not use it when another language must read the data.",
     starterCode: `package main
 
 import (
@@ -863,13 +886,20 @@ func main() {
     slug: "serialization",
     explanationMarkdown: `# Serialization
 
-Choosing a format in Go:
-- **JSON**: Public REST APIs, human-readable configs
-- **Protobuf**: High-throughput internal microservices & gRPC
-- **Gob**: Go-only caches/checkpoints`,
-    exercise: `Serialize a \`[]int{10, 20, 30}\` slice to JSON and print its byte length.`,
-    hints: ["Call `b, _ := json.Marshal([]int{10, 20, 30})`.", "Print `string(b)` and `len(b)`."],
-    keyTakeaway: "Match your serialization format to the boundary: JSON for web APIs, Protobuf for gRPC, Gob for Go-only persistence.",
+Serialization means turning a Go value into bytes so you can send or save it. Deserialization means turning bytes back into a Go value. Choose the format by who will read the bytes.
+
+## When to use each format
+
+- **JSON**: Public REST APIs and config files that a person reads. REST is a style of web API that uses HTTP.
+- **Protobuf**: Internal microservices and gRPC that must move a lot of data fast. A microservice is a small program that does one job. gRPC is a system for Go programs to call each other over a network.
+- **Gob**: Go-only caches and checkpoints. A cache is stored data you read again fast. A checkpoint is data saved so a program can resume later.`,
+    exercise: `Serialize a \`[]int{10, 20, 30}\` slice to JSON and print its byte length.
+
+1. Call \`b, _ := json.Marshal([]int{10, 20, 30})\`.
+2. Print \`string(b)\` and \`len(b)\`.
+3. \`len(b)\` is the byte length.`,
+    hints: ["Use `json.Marshal` on `[]int{10, 20, 30}` to get `b`.", "Print `string(b)` and `len(b)`.", "Write `fmt.Printf(\"%s (%dB)\\n\", string(b), len(b))`."],
+    keyTakeaway: "Pick the format for the reader. Use JSON for web APIs, Protobuf for gRPC, and Gob for Go-only storage.",
     starterCode: `package main
 
 import (
@@ -903,10 +933,23 @@ func main() {
     slug: "deserialization",
     explanationMarkdown: `# Deserialization
 
-When deserializing untrusted payloads, use \`dec.DisallowUnknownFields()\` to reject unexpected keys and \`json.Number\` (via \`dec.UseNumber()\`) to avoid \`float64\` precision loss on large 64-bit IDs!`,
-    exercise: `Use \`dec.DisallowUnknownFields()\` on \`'{"id":1,"extra":true}'\` and print \`rejected=true\`.`,
-    hints: ["Create `dec := json.NewDecoder(strings.NewReader(...))`.", "Call `dec.DisallowUnknownFields()`.", "Check `err != nil` on `dec.Decode(&out)`."],
-    keyTakeaway: "Enable `DisallowUnknownFields()` on strict API endpoints and `UseNumber()` when parsing large integer IDs dynamically.",
+Deserialization means turning bytes back into a Go value. A payload is the data you receive. Untrusted means you do not control the data. Other people can send it.
+
+## How to decode untrusted JSON safely
+
+Use \`dec.DisallowUnknownFields()\` to reject unexpected keys. A key is a field name in JSON. By default, \`json.Unmarshal\` skips unknown keys with no error. With \`DisallowUnknownFields()\`, decoding fails if a key is not in your struct.
+
+Use \`dec.UseNumber()\` to keep numbers exact. Without it, numbers decoded into \`map[string]any\` become \`float64\`. \`float64\` can lose precision on large 64-bit IDs. Precision means exact digits. With \`UseNumber()\`, the number is a \`json.Number\`. \`json.Number\` is a string form of the number. You can convert it without loss.
+
+Use \`DisallowUnknownFields()\` on strict API endpoints. Use \`UseNumber()\` when you parse large integer IDs at run time and do not know the type in advance.`,
+    exercise: `Use \`dec.DisallowUnknownFields()\` on \`'{"id":1,"extra":true}'\` and print \`rejected=true\`.
+
+1. Create \`dec := json.NewDecoder(strings.NewReader(...))\` with the JSON text.
+2. Call \`dec.DisallowUnknownFields()\`.
+3. Decode into \`&p\` with \`dec.Decode(&p)\`.
+4. Print \`rejected=true\` when \`err != nil\`.`,
+    hints: ["Create `dec := json.NewDecoder(strings.NewReader(...))`.", "Call `dec.DisallowUnknownFields()` before `dec.Decode(&p)`.", "Check `err != nil` on `dec.Decode(&p)` and print `rejected=true`."],
+    keyTakeaway: "On strict endpoints, call `DisallowUnknownFields()` to reject unknown keys. Call `UseNumber()` so large integer IDs do not lose precision.",
     starterCode: `package main
 
 import (

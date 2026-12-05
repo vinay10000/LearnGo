@@ -8,16 +8,14 @@ export const MODULE_30_LESSONS: Lesson[] = [
     slug: "io-reader-and-writer",
     explanationMarkdown: `# io.Reader and io.Writer as the Seam
 
-Your function takes a file path. To test it, you create a real file, write bytes into it, call the function, read the result back, and delete the file. Then a coworker wants the same transform over an HTTP body. You copy the function and change three lines. Now there are two copies, and the next bug gets fixed in one of them.
-
-Go offers a better seam, and it is two interfaces with one method each.
+\`io.Reader\` and \`io.Writer\` are interfaces in the \`io\` package. An interface is a type that lists methods. \`io.Reader\` has one method, \`Read\`. \`io.Writer\` has one method, \`Write\`.
 
 | Interface | Method | What it means |
 | :--- | :--- | :--- |
-| \`io.Reader\` | \`Read(p []byte) (int, error)\` | "fill up to \`len(p)\` bytes" |
-| \`io.Writer\` | \`Write(p []byte) (int, error)\` | "take these bytes" |
+| \`io.Reader\` | \`Read(p []byte) (int, error)\` | fill up to \`len(p)\` bytes |
+| \`io.Writer\` | \`Write(p []byte) (int, error)\` | take these bytes |
 
-## A function that takes a Reader works on anything
+## How to use \`io.Reader\` and \`io.Writer\`
 
 \`\`\`go
 func shout(r io.Reader, w io.Writer) error {
@@ -30,35 +28,35 @@ func shout(r io.Reader, w io.Writer) error {
 }
 \`\`\`
 
-That function never mentions a file, a socket, or a buffer. Call it with \`strings.NewReader("hi")\` and a \`bytes.Buffer\` in a test. Call it with \`os.Stdin\` and \`os.Stdout\` in a CLI. Call it with \`r.Body\` and \`w\` in an HTTP handler. The same code runs in all three places.
+The \`shout\` function does not name a file, a socket, or a buffer. Call it with \`strings.NewReader("hi")\` and a \`bytes.Buffer\` in a test. Call it with \`os.Stdin\` and \`os.Stdout\` in a command-line program. Call it with \`r.Body\` and \`w\` in an HTTP handler. The same code runs in all three places.
 
-You do not register anything and you do not write an adapter. \`*os.File\`, \`net.Conn\`, \`bytes.Buffer\`, \`strings.Reader\`, and the \`Body\` field of \`http.Response\` all have the right methods, so all of them fit.
+You do not register anything. You do not write an adapter. An adapter is extra code that changes one type so it fits another type. \`*os.File\`, \`net.Conn\`, \`bytes.Buffer\`, \`strings.Reader\`, and the \`Body\` field of \`http.Response\` all have the right methods, so all of them fit.
 
-## Read returns two values for a reason
+## What \`Read\` returns
 
-\`Read\` may fill fewer bytes than you offered. A short read is normal, not an error. It also signals the end with \`io.EOF\`, and it may hand you the last bytes in the same call that reports \`io.EOF\`. So you always use the \`n\` bytes first, then look at the error.
+\`Read\` may fill fewer bytes than the slice you pass in. A short read is normal. It is not an error. \`Read\` also signals the end of the data with \`io.EOF\`. It may give you the last bytes in the same call that returns \`io.EOF\`. Always use the \`n\` bytes first. Then look at the error.
 
-\`io.ReadAll\` hides that loop, which is why it is the right call for a request body and the wrong call for a 4 GB export. When the data does not fit in memory, you keep the loop and process one chunk at a time.
+\`io.ReadAll\` hides that loop. Use \`io.ReadAll\` for a request body. Do not use it for a 4 GB export. When the data does not fit in memory, keep the loop and process one chunk at a time. A chunk is one piece of the data.
 
-## The narrow interface is the test seam
+## How a fake reader helps in tests
 
-A fake reader is a type with one method. That is the whole reason the standard library is built this way. Your code depends on the behavior it needs, not on where the bytes come from.
+A fake reader is a type with one method, \`Read\`. Your code depends on the behavior it needs. It does not depend on where the bytes come from. That is why the standard library is built with these small interfaces.
 
-> **Gotcha:** a function that writes to \`os.Stdout\` directly cannot be tested without capturing the process output. Take a \`w io.Writer\` parameter instead and pass \`os.Stdout\` only in \`main\`. One parameter removes the whole problem.
+> **Gotcha:** a function that writes to \`os.Stdout\` directly is hard to test. You must capture the output of the whole process. Take a \`w io.Writer\` parameter instead. Pass \`os.Stdout\` only in \`main\`. One parameter removes the problem.
 
-The same idea applies to time, randomness, and the network: take the thing you call as a parameter, and the test can hand you a fake. \`io.Reader\` and \`io.Writer\` are just the two most common cases.
+The same idea applies to time, randomness, and the network. Take the thing you call as a parameter. A test can then pass a fake. \`io.Reader\` and \`io.Writer\` are the two most common cases.
 
-## Keep the interface at the edge
+## Where to put \`io.Reader\` and \`io.Writer\`
 
-Put \`io.Reader\` and \`io.Writer\` in the function signature, and let \`main\` decide what the real source is. Do not put them in every struct field. A struct that stores an \`io.Reader\` is harder to reason about than one that takes it per call, because the reader can be half consumed and nobody can see that from the type.
+Put \`io.Reader\` and \`io.Writer\` in the function signature. Let \`main\` decide what the real source is. Do not put them in every struct field. A struct that stores an \`io.Reader\` is harder to reason about. The reader may be half used, and you cannot see that from the type.
 
-The practical rule: if a function only needs bytes in or bytes out, take \`io.Reader\` or \`io.Writer\` and stop naming files, buffers, and sockets in your own code.`,
-    exercise: `Your team has a banner formatter that both the CLI and the HTTP service call. It must not care where the bytes come from. Finish \`shout\` so it reads the whole reader, uppercases the text, and writes it to the writer.
+If a function only needs bytes in or bytes out, take \`io.Reader\` or \`io.Writer\`. Do not name files, buffers, or sockets in your own code.`,
+    exercise: `Finish \`shout\` so it reads the whole reader, uppercases the text, and writes it to the writer.
 
 1. Read every byte from \`r\` with \`io.ReadAll\`.
-2. Convert the bytes to a string, uppercase it with \`strings.ToUpper\`, and write it to \`w\` with \`io.WriteString\`.
-3. Return the error from the write instead of a bare \`nil\`.
-4. Keep the input's trailing newline. The buffer should end up holding 8 bytes.
+2. Convert the bytes to a string. Uppercase it with \`strings.ToUpper\`. Write it to \`w\` with \`io.WriteString\`.
+3. Return the error from the write. Do not return a bare \`nil\`.
+4. Keep the trailing newline in the input. The buffer must hold 8 bytes.
 
 \`\`\`
 Expected output:
@@ -66,12 +64,12 @@ out: SHIP IT
 bytes: 8
 \`\`\``,
     hints: [
-      "`io.ReadAll(r)` returns `([]byte, error)` and reads until `io.EOF`.",
-      "Uppercase the string, then hand it to the writer: `io.WriteString(w, strings.ToUpper(string(data)))`.",
-      "Return the error from `io.WriteString`. Leave the newline in `ship it` so the buffer holds 8 bytes, not 7.",
+      "Use `io.ReadAll(r)`. It returns `([]byte, error)` and reads until `io.EOF`.",
+      "Uppercase the string, then write it: `io.WriteString(w, strings.ToUpper(string(data)))`.",
+      "Return the error from `io.WriteString`: `_, err = io.WriteString(w, strings.ToUpper(string(data)))` then `return err`. Keep the newline in `ship it` so the buffer holds 8 bytes, not 7.",
     ],
     keyTakeaway:
-      "Take `io.Reader` and `io.Writer` at the edge of a function instead of a file or a socket. Then one implementation serves tests, files, and HTTP bodies.",
+      "Take `io.Reader` and `io.Writer` as function parameters instead of a file or a socket, so one function works in tests, with files, and with HTTP bodies.",
     starterCode: `package main
 
 import (
@@ -140,26 +138,26 @@ func main() {
     slug: "json-with-struct-tags",
     explanationMarkdown: `# JSON In and Out with Struct Tags
 
-An upstream service sends you this payload:
+A struct tag is text in backticks after a field type. A JSON struct tag tells \`encoding/json\` which JSON key matches that field. JSON is text data made of keys and values. A struct is a Go type with named fields.
 
 \`\`\`json
 {"id":"A-1","customer":"ada","total_cents":1250}
 \`\`\`
 
-You write a struct with obvious field names, decode, and get the right ID and customer but a total of \`0\`. Nothing returns an error. The field names on the wire are \`id\`, \`customer\`, and \`total_cents\`; your Go fields are \`ID\`, \`Customer\`, and \`Total\`.
+Fields named \`ID\`, \`Customer\`, and \`Total\` decode \`id\` and \`customer\` correctly without a tag. \`total_cents\` does not decode into \`Total\`. The value stays \`0\`. No error is returned. The keys on the wire are \`id\`, \`customer\`, and \`total_cents\`. The Go fields are \`ID\`, \`Customer\`, and \`Total\`.
 
-Go matches JSON keys to field names without caring about case, so \`id\` finds \`ID\`. It does not know that \`total_cents\` means \`Total\`. A struct tag closes that gap.
+Go matches JSON keys to field names without caring about case. So \`id\` finds \`ID\`. Go does not know that \`total_cents\` means \`Total\`. A struct tag gives that mapping.
 
 | Tag | Effect |
 | :--- | :--- |
-| \`json:"id"\` | use \`id\` as the key on the wire |
+| \`json:"id"\` | use \`id\` as the key in JSON |
 | \`json:"-"\` | never read or write this field |
 | \`json:"name,omitempty"\` | skip the field when it holds the zero value |
 | \`json:",string"\` | store a number as a quoted JSON string |
 
-## The tag is the contract
+## What the tag does
 
-The tag names the wire format. The field name is your code's business. That split lets you rename a Go field during a refactor without breaking every client, and it lets you keep Go's exported-name rules while the API uses snake case.
+The tag names the key in JSON. The field name is the name in your Go code. You can rename a Go field and not break clients that send JSON. You can keep Go rules for exported field names while the JSON uses snake_case. Snake_case means words joined with underscores, like \`total_cents\`.
 
 \`\`\`go
 type Order struct {
@@ -168,33 +166,33 @@ type Order struct {
 }
 \`\`\`
 
-Decoding and encoding both read the same tag, so the two directions cannot drift apart. That is the main reason to use one struct for both instead of two hand-written maps.
+Decoding reads the tag. Encoding reads the same tag. The two directions cannot give different names. Use one struct for both directions. Do not write two hand-made maps.
 
-## Case-insensitive matching is not a substitute
+## How matching works without a tag
 
-Without a tag, \`json.Unmarshal\` will match \`"ID"\` and \`"id"\` to the field \`ID\`. It will not match \`"total_cents"\` to \`Total\`, because the underscore is a different character, not a different case. The failure is silent: the field keeps its zero value.
+Without a tag, \`json.Unmarshal\` matches \`"ID"\` and \`"id"\` to the field \`ID\`. It will not match \`"total_cents"\` to \`Total\`. The underscore is a different character. It is not a different case. The failure is silent. The field keeps its zero value.
 
-This is the most common JSON bug in Go, and it is invisible in review. If a decoded number is always \`0\`, check the tag before you check the database.
+This is the most common JSON bug in Go. You cannot see it in a code review. If a decoded number is always \`0\`, check the tag first. Check the database after that.
 
-## A dash keeps a field inside the process
+## How to skip a field with \`json:"-"\`
 
-\`json:"-"\` means the field is skipped in both directions. Use it for internal state, cached values, and anything that must never reach a client. Note the difference from \`json:"-,"\`, which names the key \`-\` and still sends the field.
+\`json:"-"\` skips the field in both directions. Use it for internal state, cached values, and data that must never go to a client. \`json:"-,"\` is different. It names the key \`-\` and still sends the field.
 
-## omitempty changes the shape, not the meaning
+## What \`omitempty\` does
 
-With \`omitempty\`, a zero string, zero number, empty slice, or nil pointer disappears from the output. That is useful for optional fields and dangerous for required ones: a client that expects \`"count": 0\` gets no key at all and may read it as missing.
+With \`omitempty\`, a zero string, a zero number, an empty slice, or a nil pointer is left out of the output. Use it for optional fields. Be careful with required fields. A client that expects \`"count": 0\` gets no key at all. The client may read the missing key as an error, or as no value.
 
-> **Rule of thumb:** tag every field that crosses a process boundary, even when the tag matches the field name. An explicit tag is a visible contract, and it stops a future rename from silently changing your API.
+> **Rule of thumb:** tag every field that crosses a process boundary, even when the tag matches the field name. An explicit tag shows the JSON name. A later rename of the Go field will not silently change your API.
 
-Encoding follows struct field order, so the output is deterministic. That makes it safe to compare in a test.
+Encoding follows struct field order. The output is always in the same order. That makes it safe to compare in a test.
 
-The practical rule: a struct tag is not decoration. It is the schema, and every field that leaves your program should declare one.`,
-    exercise: `A partner sends orders as JSON with snake_case keys and one internal field you must never echo back. Fix the \`Order\` struct so it decodes correctly and encodes only the public fields.
+Tag every field that leaves your program.`,
+    exercise: `Fix the \`Order\` struct so it decodes the JSON correctly and encodes only the public fields.
 
 1. Tag \`ID\`, \`Customer\`, and \`Total\` so they map to \`id\`, \`customer\`, and \`total_cents\`.
 2. Tag \`Internal\` so it is skipped in both directions.
-3. Decode the raw payload with \`json.Unmarshal\` into \`&o\`, then print the decoded line.
-4. Encode \`o\` again with \`json.Marshal\` and print the result after \`encoded:\`.
+3. Decode the raw payload with \`json.Unmarshal\` into \`&o\`. Print the decoded line.
+4. Encode \`o\` again with \`json.Marshal\`. Print the result after \`encoded:\`.
 
 \`\`\`
 Expected output:
@@ -202,12 +200,12 @@ decoded: A-1 ada 1250
 encoded: {"id":"A-1","customer":"ada","total_cents":1250}
 \`\`\``,
     hints: [
-      "A struct tag sits after the field type inside backticks, like `json:\"id\"`.",
-      "`json.Unmarshal` needs a pointer: `json.Unmarshal([]byte(raw), &o)`.",
-      'Put `json:"total_cents"` on `Total` and `json:"-"` on `Internal`.',
+      "Put a struct tag after the field type, inside backticks. Use `json:\"id\"`.",
+      "Use a pointer with `json.Unmarshal`: `json.Unmarshal([]byte(raw), &o)`.",
+      "Put `json:\"total_cents\"` on the `Total` field and `json:\"-\"` on the `Internal` field.",
     ],
     keyTakeaway:
-      "A JSON struct tag defines the wire name for a field. Without one, `total_cents` never reaches a field called `Total`, and the value silently stays zero.",
+      "A JSON struct tag gives the JSON key for a field. Without one, `total_cents` never reaches a field called `Total`, and the value silently stays zero.",
     starterCode: `package main
 
 import (
@@ -297,19 +295,21 @@ func main() {
     slug: "streaming-json-with-decoder",
     explanationMarkdown: `# Streaming JSON with json.Decoder
 
-The nightly export is 4 GB of newline-delimited JSON, one event per line. \`json.Unmarshal\` wants the entire file as one byte slice and one JSON value. You have neither. The file is not even a single value: it is a stream of objects.
+\`json.Decoder\` reads JSON values one at a time from an \`io.Reader\`. A stream is data that arrives piece by piece. Use a decoder for a stream of many JSON values.
 
-\`json.Decoder\` reads one value at a time from an \`io.Reader\`, so memory stays flat no matter how long the stream is.
+\`json.Unmarshal\` needs the whole file as one byte slice. It also needs one JSON value. A file with one JSON object per line is not one value. It is many values one after another. Such a file can be 4 GB. Loading it all into memory uses too much memory.
+
+With \`json.Decoder\`, memory use stays flat. Flat here means memory use does not grow as the stream grows. You read one value, process it, then read the next value.
 
 | Call | What it does |
 | :--- | :--- |
 | \`json.NewDecoder(r)\` | wraps any reader |
 | \`dec.Decode(&v)\` | reads the next JSON value |
 | \`dec.More()\` | reports whether another element follows inside an array |
-| \`dec.Buffered()\` | exposes bytes already read but not consumed |
+| \`dec.Buffered()\` | gives bytes already read but not used yet |
 | \`io.EOF\` | the stream ended cleanly |
 
-## Decode reads one value per call
+## How \`Decode\` works
 
 \`\`\`go
 dec := json.NewDecoder(strings.NewReader(stream))
@@ -326,31 +326,31 @@ for {
 }
 \`\`\`
 
-Each call consumes exactly one value and leaves the reader positioned at the next one. The decoder skips whitespace and newlines between values, so you do not need to split lines yourself. That also means pretty-printed JSON and concatenated objects work with the same loop.
+Each call to \`Decode\` uses exactly one value. It leaves the reader at the next value. The decoder skips whitespace and newlines between values. You do not need to split lines yourself. Pretty-printed JSON and objects one after another work with the same loop.
 
-## io.EOF is the end, not a failure
+## What \`io.EOF\` means
 
-The loop above treats \`io.EOF\` as a normal stop. Every other error is a real problem: a truncated object, a wrong type, a broken escape. If you print "error" for \`io.EOF\`, every clean run ends with a scary message.
+Treat \`io.EOF\` as a normal stop. \`EOF\` means end of file, or end of the data. Every other error is a real problem. Examples are a cut-off object, a wrong type, and a broken escape. If you print an error message for \`io.EOF\`, every clean run ends with a scary message.
 
-> **Gotcha:** compare with \`errors.Is(err, io.EOF)\`, not \`err == io.EOF\`. The decoder currently returns the sentinel directly, but wrapping it later would break a direct comparison and turn a clean end into a logged failure.
+> **Gotcha:** compare with \`errors.Is(err, io.EOF)\`, not \`err == io.EOF\`. The decoder returns \`io.EOF\` directly now. Later code may wrap it. A direct comparison would then fail, and a clean end would look like a failure.
 
-## Streaming changes what you can report
+## When to use \`json.Decoder\`
 
-With \`Unmarshal\` you either get every record or none. With a decoder you can process 900,000 records, hit a bad one, and still keep the work you did. That is usually what you want for an import, and it is why the importer should report the record number with the error.
+With \`Unmarshal\`, you get every record or none. With a decoder, you can process 900,000 records, find a bad one, and keep the work you did. That is usually what you want for an import. The importer should report the record number with the error.
 
-The tradeoff is that a stream is not rewindable. If you need two passes over the same data, buffer it yourself or use a seekable reader.
+A stream cannot be read again from the start. If you need two passes over the same data, save the data yourself, or use a seekable reader. A seekable reader can go back to an earlier position.
 
-## Use it for request bodies too
+## How to read request bodies and arrays
 
-An HTTP body is an \`io.Reader\`. \`json.NewDecoder(r.Body).Decode(&req)\` is the standard way to read a JSON request without loading the whole body first. The same applies to arrays: call \`dec.Token()\` once to consume \`[\`, then loop while \`dec.More()\` to read each element.
+An HTTP body is an \`io.Reader\`. \`json.NewDecoder(r.Body).Decode(&req)\` reads a JSON request. It does not load the whole body first. For an array, call \`dec.Token()\` once to use the \`[\`. Then loop while \`dec.More()\` is true. Read each element in the loop.
 
-The practical rule: reach for \`json.Decoder\` whenever the data arrives from a reader you do not control, and keep \`json.Unmarshal\` for small byte slices you already hold.`,
-    exercise: `You are importing a stream of events from a partner feed. The feed is three JSON objects, one after another, with no enclosing array. Read all three with a decoder and stop cleanly at the end of the stream.
+Use \`json.Decoder\` when the data comes from a reader you do not control. Use \`json.Unmarshal\` for small byte slices you already hold.`,
+    exercise: `Read three JSON objects sent one after another, with no enclosing array. Stop cleanly at the end of the stream. Print each record and the count.
 
 1. Create the decoder with \`json.NewDecoder(strings.NewReader(stream))\`.
-2. Decode in a loop until \`errors.Is(err, io.EOF)\`.
+2. Decode in a loop. Stop when \`errors.Is(err, io.EOF)\` is true.
 3. Print each record as \`event <id>: <name>\`.
-4. Print \`count: 3\` after the loop, using a counter you increment per record.
+4. Print \`count: 3\` after the loop. Use a counter that you increase for each record.
 
 \`\`\`
 Expected output:
@@ -360,9 +360,9 @@ event 3: cy
 count: 3
 \`\`\``,
     hints: [
-      "`dec.Decode(&e)` consumes exactly one JSON value and leaves the reader at the next one.",
-      "Loop forever, break on `errors.Is(err, io.EOF)`, and return on any other error.",
-      "Declare `var e Event` inside the loop so each record starts from a zero value, and count after a successful decode.",
+      "Use `dec.Decode(&e)` in a loop. Each call reads one JSON value and leaves the reader at the next value.",
+      "Loop forever. Break on `errors.Is(err, io.EOF)`. Return on any other error.",
+      "Write `var e Event` inside the loop so each record starts at the zero value. Increase the count after a good decode: `count++`.",
     ],
     keyTakeaway:
       "`json.Decoder` reads one value per call, so it handles streams larger than memory. Treat `io.EOF` as the normal end of the loop and every other error as a failure.",
@@ -450,30 +450,32 @@ func main() {
     slug: "http-handlers-as-functions",
     explanationMarkdown: `# HTTP Handlers as Plain Functions
 
-You need to know what \`/health\` returns. Starting a server on port 8080 to find out is slow, it fails in CI when the port is taken, and it leaves a process behind when the test crashes.
-
-A handler in Go is just a function with two arguments.
+An HTTP handler is a function that handles one HTTP request and writes one HTTP response. In Go, a handler is a plain function with two arguments. HTTP is the protocol browsers and servers use to exchange requests and responses.
 
 \`\`\`go
 func health(w http.ResponseWriter, r *http.Request)
 \`\`\`
 
-That signature is the whole contract. \`http.HandlerFunc\` turns the function into an \`http.Handler\`, and \`ServeHTTP(w, r)\` calls it. Nothing in that path needs a socket.
+That signature is the whole agreement caller and handler need. \`http.HandlerFunc\` turns the function into an \`http.Handler\`. \`ServeHTTP(w, r)\` calls it. You do not need a socket for this call. A socket is a network connection point between programs. A listener is the part of a server that waits for new network connections. A handler call needs neither.
 
-## The mux is a map from pattern to handler
+## How the mux routes requests
+
+A mux is a router. It maps a URL pattern to a handler.
 
 \`\`\`go
 mux := http.NewServeMux()
 mux.HandleFunc("/health", health)
 \`\`\`
 
-\`ServeMux\` holds the routes. \`HandleFunc\` registers a function and wraps it for you. The mux itself is also an \`http.Handler\`, so you can call \`mux.ServeHTTP(w, r)\` directly and get the full routing behavior: pattern matching, redirects, and the built-in 404.
+\`ServeMux\` holds the routes. \`HandleFunc\` registers a function for a pattern and wraps it for you. The mux itself is also an \`http.Handler\`. Call \`mux.ServeHTTP(w, r)\` directly. You get pattern matching, redirects, and the built-in 404 response. A 404 response means the path was not found.
 
-That last part matters. A request to an unregistered path returns \`404 page not found\` from the mux, not from your code. You get that behavior in a test without writing it.
+A request to an unregistered path returns \`404 page not found\` from the mux. Your code does not write that response. You get that behavior in a test without writing it.
 
-## Write the header before the body
+## The order to write a response
 
-The response has three parts and they go out in order: headers, status, body. \`w.Header().Set(...)\` must run before \`w.WriteHeader(...)\` or the first \`w.Write\`. Once the body starts, the header block is already on the wire.
+A response has three parts. They go out in this order: headers, status, body. Headers are lines that describe the response. Status is a number like \`200\` or \`404\`. Body is the content.
+
+\`w.Header().Set(...)\` must run before \`w.WriteHeader(...)\` and before the first \`w.Write\`. Once the body starts, the headers are already sent. You cannot change them.
 
 \`\`\`go
 w.Header().Set("Content-Type", "application/json")
@@ -481,23 +483,23 @@ w.WriteHeader(http.StatusOK)
 fmt.Fprint(w, \`{"status":"ok"}\`)
 \`\`\`
 
-> **Gotcha:** a second \`WriteHeader\` call is ignored and logs "superfluous response.WriteHeader call". The first status wins, so a handler that writes 200 early cannot change its mind later.
+> **Gotcha:** a second \`WriteHeader\` call is ignored. It logs \`superfluous response.WriteHeader call\`. The first status wins. A handler that writes \`200\` early cannot change it later.
 
-## A handler does not return an error
+## How a handler reports errors
 
-This surprises people coming from other frameworks. Errors are reported by writing a status code and a body, not by returning. That is why the status mapping lesson later in this module puts a small switch at the end of the handler: it is the one place that decides what the client sees.
+A handler does not return an error. It reports an error by writing a status code and a body. A later lesson in this module puts a small switch at the end of the handler. That switch decides what status and body the client sees for each error.
 
-## Call it like a function when you can
+## How to call a handler in a test
 
-For a quick check, \`health(rec, req)\` is a valid call. Use the mux when you want to test routing, and call the function directly when you want to test the function. Both are normal Go calls, and neither needs a listener.
+For a quick check, \`health(rec, req)\` is a valid call. Use the mux when you test routing. Call the function directly when you test the function. Both are normal Go calls. Neither needs a listener.
 
-The practical rule: register handlers on a mux, then serve requests into a recorder. Keep \`ListenAndServe\` in \`main\` and out of everything you want to test.`,
-    exercise: `Your service exposes \`GET /health\` and returns a small JSON body. Wire the handler into a mux and call the mux in memory, then print what the client would see.
+Register handlers on a mux. Serve requests into a recorder. A recorder is an object that stores the status, headers, and body a handler writes. Keep \`ListenAndServe\` in \`main\`. Keep it out of code you test.`,
+    exercise: `Wire the \`health\` handler into a mux. Call the mux in memory. Print the code, content type, and body the client would see.
 
 1. In \`health\`, set \`Content-Type\` to \`application/json\`.
-2. Write status \`200\`, then write the body \`{"status":"ok"}\`.
+2. Write status \`200\`. Then write the body \`{"status":"ok"}\`.
 3. Register the handler on a new \`http.ServeMux\` at \`/health\`.
-4. Serve a \`GET\` request into \`httptest.NewRecorder()\` and print the code, content type, and body.
+4. Serve a \`GET\` request into \`httptest.NewRecorder()\`. Print the code, content type, and body.
 
 \`\`\`
 Expected output:
@@ -506,9 +508,9 @@ type: application/json
 body: {"status":"ok"}
 \`\`\``,
     hints: [
-      "A handler is any function with the shape `func(w http.ResponseWriter, r *http.Request)`.",
-      "Set the header first with `w.Header().Set(...)`, then call `w.WriteHeader(http.StatusOK)`.",
-      "Serve the request with `mux.ServeHTTP(rec, req)` and read `rec.Code`, `rec.Header().Get(...)`, and `rec.Body.String()`.",
+      "Use a function with this shape: `func(w http.ResponseWriter, r *http.Request)`.",
+      "Set the header first with `w.Header().Set(\"Content-Type\", \"application/json\")`. Then call `w.WriteHeader(http.StatusOK)`.",
+      "Serve the request with `mux.ServeHTTP(rec, req)`. Read `rec.Code`, `rec.Header().Get(\"Content-Type\")`, and `rec.Body.String()`.",
     ],
     keyTakeaway:
       "A handler is a plain function of a writer and a request. Register it on a mux, then call `mux.ServeHTTP` with a recorder to run the whole route in memory.",
@@ -588,9 +590,7 @@ func main() {
     slug: "testing-handlers-with-httptest",
     explanationMarkdown: `# Testing Handlers Without a Server
 
-The handler works when you call it by hand. Then someone sends a POST and gets a 200 with a body that makes no sense. You need a test that covers three requests, and you do not want to start a server for each one.
-
-\`net/http/httptest\` gives you two pieces: a recorder that implements \`http.ResponseWriter\`, and a request builder that returns a real \`*http.Request\`.
+\`net/http/httptest\` lets you test a handler without starting a server. It gives you two things. A recorder implements \`http.ResponseWriter\`, so a handler can write to it. A request builder returns a real \`*http.Request\`. A recorder stores the status, headers, and body that a handler writes.
 
 | Helper | What you get |
 | :--- | :--- |
@@ -599,35 +599,35 @@ The handler works when you call it by hand. Then someone sends a POST and gets a
 | \`rec.Code\` | the status code the handler wrote |
 | \`rec.Body.String()\` | the body bytes as a string |
 
-## The recorder is the response
+## What the recorder stores
 
-A recorder starts empty and fills up as the handler runs. \`rec.Code\` is set by \`WriteHeader\`, \`rec.Header()\` holds the headers, and \`rec.Body\` holds the bytes. After \`ServeHTTP\` returns, everything the client would have received is sitting in that struct.
+A recorder starts empty. It fills up as the handler runs. \`WriteHeader\` sets \`rec.Code\`. \`rec.Header()\` holds the headers. \`rec.Body\` holds the bytes. After \`ServeHTTP\` returns, the recorder holds everything the client would receive.
 
-That makes the assertion boring, which is the point: compare a number, a header, and a string.
+Assert means check. Your checks are simple: compare a number, a header, and a string.
 
-## NewRequest gives you a real request
+## What \`NewRequest\` returns
 
-\`httptest.NewRequest\` parses the target the same way a server does, so \`r.URL.Path\` and \`r.URL.Query()\` work. Pass \`nil\` for a body on a GET, or \`strings.NewReader(...)\` when you need one.
+\`httptest.NewRequest\` parses the target the same way a server does. So \`r.URL.Path\` and \`r.URL.Query()\` work. Pass \`nil\` for the body on a \`GET\` request. Pass \`strings.NewReader(...)\` when you need a body.
 
-The request is valid for the handler, not for the network. It has no connection behind it, which is exactly why the test is fast.
+The request works for the handler. It has no network connection behind it. That is why the test is fast.
 
-## Assert the status and the body
+## What to assert in a test
 
-A handler that panics halfway may still leave a recorder with \`Code == 200\`, because the recorder's default is 200. A handler that forgets \`WriteHeader\` also reports 200. So a status check alone can pass on a broken response.
+A handler that panics halfway may still leave a recorder with \`Code == 200\`. The recorder default is 200. A handler that forgets \`WriteHeader\` also reports 200. So a status check alone can pass on a broken response.
 
-> **Gotcha:** \`rec.Code\` is 200 even when nothing was written. Always assert something about the body as well, and assert the exact string when the body is small.
+> **Gotcha:** \`rec.Code\` is 200 even when nothing was written. Always assert something about the body as well. Assert the exact string when the body is small.
 
-## One table covers the cases
+## How to test many cases with a table
 
-Put the method, the path, and the expected code in a slice, loop over it, and serve each request into a fresh recorder. A fresh recorder per row matters: reusing one leaks headers and body bytes from the previous case, and the failure looks like a handler bug.
+Put the method, the path, and the expected code in a slice. Loop over the slice. Serve each request into a fresh recorder. A fresh recorder for each row matters. Reusing one recorder leaks headers and body bytes from the previous case. The failure then looks like a bug in the handler.
 
-The practical rule: build the request and the recorder in memory, serve the real mux, and assert the code plus the body for every case you care about.`,
-    exercise: `The \`/hello\` route behaves differently by method, and unknown paths must 404. You want one test run that covers all three cases.
+Build the request and the recorder in memory. Serve the real mux. Assert the code and the body for every case.`,
+    exercise: `Test the \`/hello\` route for three cases. Build the mux, run all three cases, and print one line per case.
 
-1. Build a mux with a \`/hello\` handler that returns \`hello\` for GET and status \`405\` with \`method not allowed\` for anything else.
+1. Build a mux with a \`/hello\` handler. Return \`hello\` for \`GET\`. Return status \`405\` with \`method not allowed\` for any other method.
 2. Put the three cases in a slice: \`GET /hello\`, \`POST /hello\`, and \`GET /nope\`.
-3. For each case, serve it into a fresh \`httptest.NewRecorder()\` and print \`<method> <path> -> <code> <body>\`.
-4. Trim the body with \`strings.TrimSpace\` so the mux's trailing newline does not show up.
+3. For each case, serve it into a fresh \`httptest.NewRecorder()\`. Print \`<method> <path> -> <code> <body>\`.
+4. Trim the body with \`strings.TrimSpace\` so the trailing newline from the mux does not show.
 
 \`\`\`
 Expected output:
@@ -636,9 +636,9 @@ POST /hello -> 405 method not allowed
 GET /nope -> 404 404 page not found
 \`\`\``,
     hints: [
-      "Each row needs its own `httptest.NewRecorder()`, or headers and body bytes leak between cases.",
-      "Serve with `mux.ServeHTTP(rec, httptest.NewRequest(c.method, c.path, nil))`.",
-      "The mux writes `404 page not found` plus a newline, so wrap `rec.Body.String()` in `strings.TrimSpace`.",
+      "Use a fresh `httptest.NewRecorder()` for each row, or headers and body bytes leak between cases.",
+      "Serve each case with `mux.ServeHTTP(rec, httptest.NewRequest(c.method, c.path, nil))`.",
+      "The mux writes `404 page not found` plus a newline. Wrap the body in `strings.TrimSpace`: `strings.TrimSpace(rec.Body.String())`.",
     ],
     keyTakeaway:
       "`httptest.NewRecorder` plus `httptest.NewRequest` runs a real mux with no listener. Assert the status and the body together, because the recorder reports 200 by default.",
@@ -744,55 +744,57 @@ func main() {
     slug: "http-clients-with-context",
     explanationMarkdown: `# HTTP Clients with Timeouts and Context
 
-\`http.Get\` uses \`http.DefaultClient\`, which has no timeout. If the upstream accepts the connection and then goes quiet, your goroutine waits forever. Under load those goroutines pile up until the process runs out of memory.
+An HTTP client sends requests and reads responses. A timeout is a time limit. If the time limit passes, the call stops and returns an error.
 
-Two separate limits fix this, and you usually want both.
+\`http.Get\` uses \`http.DefaultClient\`. \`http.DefaultClient\` has no timeout. If the other server accepts the connection and then sends nothing, your goroutine waits forever. A goroutine is a function running at the same time as other work inside a program. Under load, many goroutines wait. The process can run out of memory.
 
-| Knob | What it covers | How you set it |
+Use two limits. Most calls need both.
+
+| Setting | What it covers | How you set it |
 | :--- | :--- | :--- |
 | \`Client.Timeout\` | the whole exchange, including reading the body | \`&http.Client{Timeout: 2 * time.Second}\` |
 | Context deadline | the call, plus cancellation from the caller | \`context.WithTimeout\` |
-| \`Transport\` | how the bytes actually travel | \`&http.Client{Transport: ...}\` |
+| \`Transport\` | how the bytes travel | \`&http.Client{Transport: ...}\` |
 
-## The client owns the timeout
+## How \`Client.Timeout\` works
 
-A timeout on the client is a hard ceiling for one call. It covers dialing, sending, waiting for headers, and reading the body. There is no separate knob for each phase unless you build a custom transport.
+A timeout on the client is a hard limit for one call. It covers dialing, sending, waiting for headers, and reading the body. There is no separate setting for each phase. You need a custom transport for that. A transport moves the bytes for the client.
 
 \`\`\`go
 client := &http.Client{Timeout: 2 * time.Second}
 \`\`\`
 
-Do not use \`http.DefaultClient\` in a service. It is shared, it has no timeout, and any code in the process can change its settings.
+Do not use \`http.DefaultClient\` in a service. It is shared by all code in the process. Any code can change its settings. It has no timeout.
 
-## Context carries the caller's deadline
+## How a context deadline works
 
-The context is how a deadline travels through your code. If an HTTP request arrives with a 500ms budget, you pass its context to the upstream call, and the upstream work is cancelled when the budget runs out.
+A context carries a deadline and cancellation through your code. Cancellation means stop the work now. If an HTTP request arrives with a 500ms budget, pass its context to the next call. The next call is cancelled when the budget runs out. Budget here means the time allowed for the work.
 
 \`\`\`go
 req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 \`\`\`
 
-Never build the request with \`http.NewRequest\` and then attach the context later. \`NewRequestWithContext\` is the one call that puts the deadline on the request from the start.
+Never build the request with \`http.NewRequest\`. Then attach the context later. \`NewRequestWithContext\` puts the deadline on the request from the start. Use that call.
 
-> **Gotcha:** \`Client.Timeout\` covers the body read as well. A 2s timeout on a call that streams a large response fails in the middle of the read, and the error looks like a network fault.
+> **Gotcha:** \`Client.Timeout\` covers the body read as well. A 2s timeout on a call that reads a large response fails in the middle of the read. The error looks like a network fault.
 
-## RoundTripper is the test seam
+## How to use a fake \`RoundTripper\` in tests
 
-A transport has one method: \`RoundTrip(*http.Request) (*http.Response, error)\`. The client calls it and does not care whether the bytes went to a socket. A fake that prints the request and returns a canned response lets you test the timeout wiring and the URL with no network at all.
+A transport has one method: \`RoundTrip(*http.Request) (*http.Response, error)\`. The client calls it. The client does not care if the bytes went to a socket. A fake \`RoundTripper\` prints the request and returns a canned response. Canned here means a fixed response you write in the test. You can test the timeout settings and the URL with no network at all.
 
-The same seam is how proxies, retries, and tracing are added: wrap the real transport, inspect the request, call the inner one.
+You add proxies, retries, and tracing the same way. Wrap the real transport. Inspect the request. Call the inner transport.
 
-## Cancel as soon as you are done
+## When to cancel a context
 
-\`context.WithTimeout\` returns a cancel function. Call it with \`defer\` even when the call succeeds. It releases the timer and tells the runtime the context is finished. A leaked cancel is a small leak that adds up in a busy server.
+\`context.WithTimeout\` returns a cancel function. Call it with \`defer\`, even when the call succeeds. It releases the timer. It tells the runtime the context is finished. A cancel function you never call is a small leak. Leaks add up in a busy server.
 
-The practical rule: every outbound call gets a context with a deadline and a client with a timeout. Neither one alone covers the whole exchange.`,
-    exercise: `You are writing the client for a health check, and the test suite must not open a socket. Build the request with a deadline, send it through a fake transport, and print what happened.
+Give every outgoing call a context with a deadline. Give its client a timeout. Neither limit alone covers the whole exchange.`,
+    exercise: `Build a health check client that sends through a fake transport. Do not open a socket. Print the deadline result, the request, the status, and the body.
 
-1. Create a context with a 2 second timeout and defer its cancel function.
+1. Create a context with a 2 second timeout. Defer its cancel function.
 2. Build the request with \`http.NewRequestWithContext\` for \`GET https://api.example.com/health\`.
 3. Give the client a 2 second \`Timeout\` and \`fakeTransport{}\` as its \`Transport\`.
-4. Print \`deadline set:\` before the call, then \`status:\` and \`body:\` after it.
+4. Print \`deadline set:\` before the call. Then print \`status:\` and \`body:\` after the call.
 
 \`\`\`
 Expected output:
@@ -802,12 +804,12 @@ status: 200
 body: {"ok":true}
 \`\`\``,
     hints: [
-      "`context.WithTimeout(context.Background(), 2*time.Second)` returns the context and a cancel function.",
-      "`http.NewRequestWithContext(ctx, http.MethodGet, url, nil)` puts the deadline on the request itself.",
+      "Create the context with `context.WithTimeout(context.Background(), 2*time.Second)`. It returns the context and a cancel function.",
+      "Put the deadline on the request itself: `http.NewRequestWithContext(ctx, http.MethodGet, url, nil)`.",
       "Set both fields on the client: `&http.Client{Timeout: 2 * time.Second, Transport: fakeTransport{}}`.",
     ],
     keyTakeaway:
-      "Every outbound request needs a context deadline and a client timeout. `RoundTripper` is the seam that lets you test the client without a socket.",
+      "Every outgoing request needs a context deadline and a client timeout. A fake `RoundTripper` lets you test the client without a socket.",
     starterCode: `package main
 
 import (
@@ -941,9 +943,9 @@ func main() {
     slug: "table-driven-tests",
     explanationMarkdown: `# Table-Driven Tests that Catch Regressions
 
-A slug validator has one job and many ways to be wrong: empty input, uppercase letters, a space, a trailing dash, a digit where a letter belongs. Writing one test function per case hides the pattern and makes the last case easy to forget.
+A table-driven test puts test cases in a table. Each row holds an input and the expected result. One loop runs the same check for every row. A regression is a bug where code that worked before stops working.
 
-A table puts every case in one place, and the loop stays the same.
+A slug validator checks a URL slug. A slug is the part of a URL used as a short name, like \`go-rocks\`. This validator can fail in many ways: empty input, uppercase letters, a space, a trailing dash, and a digit where a letter belongs. One test function per case hides that pattern. The last case is also easy to forget.
 
 \`\`\`go
 cases := []struct {
@@ -957,39 +959,39 @@ cases := []struct {
 }
 \`\`\`
 
-## The table is the test
+## How a table-driven test works
 
-The table holds the inputs and the expected answers. The loop holds the comparison. Adding a case means adding one line, and it is impossible to add a case that skips the assertion.
+The table holds the inputs and the expected answers. The loop holds the comparison. Adding a case means adding one line. You cannot add a case and skip the comparison.
 
-This shape also documents the behavior. A reader can see every accepted and rejected input in one screen, which is faster than reading twelve function bodies.
+The table also documents the behavior. A reader sees every accepted and rejected input on one screen. That is faster than reading twelve function bodies.
 
-## Name every row
+## Why you name each row
 
-The name is not decoration. When the suite runs with \`go test -run\`, the name is how you run one case. In a failure message it is how you know which input broke.
+The name matters. When the test suite runs with \`go test -run\`, the name lets you run one case. In a failure message, the name tells you which input broke.
 
-Use the input itself when it is readable, and a short label when it is not. \`upper\` is better than \`case_2\`.
+Use the input itself when it is readable. Use a short label when it is not. \`upper\` is better than \`case_2\`.
 
-## Report the input, the result, and the expectation
+## What to print when a test fails
 
 \`\`\`go
 fmt.Printf("%s %s got=%v want=%v\\n", status, tc.name, got, tc.want)
 \`\`\`
 
-A failure line must let someone reproduce the bug without opening the file. \`FAIL upper got=true want=false\` does that. A bare \`FAIL\` does not, and neither does a line that prints only the index.
+A failure line must let someone reproduce the bug without opening the file. \`FAIL upper got=true want=false\` does that. A bare \`FAIL\` does not. A line that prints only the index does not.
 
-> **Gotcha:** do not compute the expected value inside the table. If \`want\` is built with the same helper the code uses, the test agrees with the bug. Write literals.
+> **Gotcha:** do not compute the expected value inside the table. If \`want\` is built with the same helper the code uses, the test agrees with the bug. Write literal values. A literal is a plain value written directly in the code, like \`false\` or \`1250\`.
 
-## One failure should not hide the rest
+## How to report all failures in one run
 
-Count the failures and print the total at the end instead of returning on the first mismatch. One run then shows every broken case, and you fix them in one pass. \`t.Run(tc.name, ...)\` gives each row its own subtest for the same reason.
+Count the failures. Print the total at the end. Do not return on the first mismatch. One run then shows every broken case. You fix them in one pass. \`t.Run(tc.name, ...)\` gives each row its own subtest for the same reason.
 
-A table also makes the cost of a new case obvious: one line and one run. When the suite grows past a handful of cases, that low cost is what keeps people adding them instead of skipping the awkward input.
+A table makes the cost of a new case clear: one line and one run. When the suite grows past a handful of cases, that low cost keeps people adding cases. They do not skip the awkward input.
 
-The practical rule: when the same check runs on many inputs, put the inputs in a table, name each row, and print enough on failure to reproduce it.`,
-    exercise: `The slug validator is used by the blog and the docs site, and a regression here breaks published URLs. Run the whole table so every case is checked in one pass.
+When the same check runs on many inputs, put the inputs in a table. Name each row. Print enough on failure to reproduce it.`,
+    exercise: `Run the whole table in one pass. Print \`PASS\` or \`FAIL\` for each case. Count the failures and print the total.
 
-1. Loop over \`cases\` and call \`validSlug(tc.in)\`.
-2. Print \`PASS\` when the result matches \`tc.want\`, otherwise \`FAIL\`, in the form \`<status> <name> got=<got> want=<want>\`.
+1. Loop over \`cases\`. Call \`validSlug(tc.in)\` for each row.
+2. Print \`PASS\` when the result matches \`tc.want\`. Print \`FAIL\` otherwise. Use the form \`<status> <name> got=<got> want=<want>\`.
 3. Count the failures in a variable.
 4. Print \`failed=<n>\` after the loop.
 
@@ -1003,12 +1005,12 @@ PASS upper got=false want=false
 failed=0
 \`\`\``,
     hints: [
-      "`for _, tc := range cases` gives you one row per iteration, with `tc.name`, `tc.in`, and `tc.want`.",
-      "Set `status := \"PASS\"`, switch it to `\"FAIL\"` and increment `failed` when `got != tc.want`.",
-      'Print the row with `fmt.Printf("%s %s got=%v want=%v\\n", status, tc.name, got, tc.want)`.',
+      "Loop with `for _, tc := range cases`. Each row gives you `tc.name`, `tc.in`, and `tc.want`.",
+      "Set `status := \"PASS\"`. Change it to `\"FAIL\"` and increase `failed` when `got != tc.want`: `failed++`.",
+      "Print the row with `fmt.Printf(\"%s %s got=%v want=%v\\n\", status, tc.name, got, tc.want)`.",
     ],
     keyTakeaway:
-      "A table-driven test keeps inputs and expectations side by side and runs one loop over all of them. Name each row and print the input, the result, and the expectation on failure.",
+      "A table-driven test keeps inputs and expected results side by side and runs one loop over all of them. Name each row and print the input, the result, and the expected value on failure.",
     starterCode: `package main
 
 import "fmt"
@@ -1114,49 +1116,51 @@ func main() {
     slug: "retries-with-bounded-backoff",
     explanationMarkdown: `# Retries with Bounded Backoff
 
-A deploy restarts the upstream for 300ms. Your request lands in that window and gets a 503. One second later the same call would have worked. A single attempt turns a routine deploy into a user-visible error.
+A retry means calling the same operation again after a failure. Backoff means waiting between tries. Bounded means there is a limit on tries and on total time. Bounded backoff means the wait grows between tries, and the retries stop at a set limit.
 
-Retrying fixes it, but naive retrying makes outages worse: every client hammers the recovering server at the same instant.
+A deploy restarts the other server for 300ms. Your request lands in that window and gets a \`503\` status. \`503\` means the service is not available right now. One second later, the same call would work. A single attempt turns a routine deploy into an error the user sees.
 
-## Retry only what can succeed later
+Retries fix that case. Naive retries make outages worse. If every client retries at the same instant, they add load to the server that is still recovering.
 
-A 503, a timeout, a connection reset: those can pass on the next try. A 400 or a 404 will fail the same way forever. Retrying them wastes time, adds load, and hides the real bug behind three log lines.
+## When to retry a request
 
-Classify the error before you loop. If you cannot say why the next attempt might work, do not make one.
+Retry only failures that can pass on the next try. A \`503\`, a timeout, and a connection reset can pass later. A \`400\` and a \`404\` will fail the same way every time. \`400\` means bad request. \`404\` means not found. Retrying them wastes time. It adds load. It hides the real bug behind three log lines.
 
-## Back off, and bound the total
+Classify the error before you loop. Classify here means decide what kind of error it is. If you cannot say why the next try might work, do not make another try.
 
-Wait 100ms, then 200ms, then 400ms. Doubling spreads the attempts out and gives the upstream room to recover. Add jitter when many clients run at once, so they do not retry in lockstep.
+## How long to wait between tries
 
-Bound both the attempts and the total time. A request that retries for ten minutes is worse than a fast failure, because it holds a connection and a goroutine while the user waits.
+Wait 100ms, then 200ms, then 400ms. Doubling the wait spreads the tries out. It gives the other server room to recover. Add jitter when many clients run at once. Jitter is a small random extra wait. It stops clients from retrying at the same time.
+
+Limit both the number of tries and the total time. A request that retries for ten minutes is worse than a fast failure. It holds a connection and a goroutine while the user waits.
 
 \`\`\`go
 wait := time.Duration(100*(1<<uint(attempt-1))) * time.Millisecond
 \`\`\`
 
-## Make the sleep injectable
+## How to make the wait replaceable in tests
 
 \`\`\`go
 var sleep = func(d time.Duration) {}
 \`\`\`
 
-A package-level function variable can be replaced in a test. The test then runs in microseconds instead of seconds, and it can record the delays and assert on them without waiting for anything.
+A package-level function variable can be replaced in a test. Package-level means the variable belongs to the package, not to one function. The test then runs in microseconds instead of seconds. It can record the delays and check them. It does not wait in real time.
 
-> **Gotcha:** \`time.Sleep\` cannot be interrupted. If the caller cancels while your code sleeps, the goroutine still waits out the delay. Real code should select on \`ctx.Done()\` and a timer, and return as soon as the caller gives up.
+> **Gotcha:** \`time.Sleep\` cannot be interrupted. If the caller cancels while your code sleeps, the goroutine still waits out the delay. Real code should use \`select\` with \`ctx.Done()\` and a timer. Return as soon as the caller gives up.
 
-## Retries need idempotency
+## When retrying a write is safe
 
-Retrying a GET is safe. Retrying a POST that charges a card is not, because the first attempt may have succeeded and only the response was lost. Send an idempotency key and let the server deduplicate before you retry a write.
+Retrying a \`GET\` request is safe. A \`GET\` request only reads data. Retrying a \`POST\` request that charges a card is not safe. \`POST\` here means a request that creates or changes data. The first attempt may have succeeded. Only the response was lost. Send an idempotency key and let the server deduplicate before you retry a write. Idempotent means sending the same request twice has the same effect as sending it once. Deduplicate means the server recognizes the same key and does not do the work twice.
 
-If the upstream cannot deduplicate, do not retry the write at all. Surface the error and let the caller decide, because a duplicate charge is worse than a failed request.
+If the other server cannot deduplicate, do not retry the write. Return the error. Let the caller decide. A duplicate charge is worse than a failed request.
 
-The practical rule: retry only transient failures, double the delay each time, cap the attempts, and make the wait replaceable so tests do not sleep.`,
-    exercise: `The billing worker calls an upstream that returns 503 for the first two attempts during a deploy. Add a bounded retry so it survives the restart without hammering the server.
+Retry only temporary failures. Double the delay each time. Cap the number of tries. Make the wait replaceable so tests do not sleep.`,
+    exercise: `Add a bounded retry to the billing worker call. The other server returns \`503\` for the first two tries. Survive the restart without sending tries too fast.
 
-1. Loop from attempt 1 to \`max\`, calling \`call(attempt)\` each time.
-2. On success, print \`attempt <n>: ok\` and \`total backoff <d>\`, then return.
-3. On failure, print \`attempt <n>: <error>\`. If attempts remain, print \`backoff <d>\` and call \`sleep\` with a delay that doubles from 100ms.
-4. Add each delay to a running total so the final line shows \`300ms\`.
+1. Loop from attempt 1 to \`max\`. Call \`call(attempt)\` each time.
+2. On success, print \`attempt <n>: ok\` and \`total backoff <d>\`. Then return.
+3. On failure, print \`attempt <n>: <error>\`. If tries remain, print \`backoff <d>\` and call \`sleep\` with a delay that doubles from 100ms.
+4. Add each delay to a running total. The final line must show \`300ms\`.
 
 \`\`\`
 Expected output:
@@ -1169,12 +1173,12 @@ total backoff 300ms
 succeeded after 3 attempts
 \`\`\``,
     hints: [
-      "Keep a running `total time.Duration` and add each wait to it before sleeping.",
-      "The delay is `time.Duration(100*(1<<uint(attempt-1))) * time.Millisecond`.",
-      "Print `backoff %s` before `sleep(wait)`, and print the total only on the success path.",
+      "Keep a running total: `var total time.Duration`. Add each wait to it before you sleep: `total += wait`.",
+      "Calculate the delay with `time.Duration(100*(1<<uint(attempt-1))) * time.Millisecond`.",
+      "Print `backoff %s` before `sleep(wait)`. Print the total only on the success path.",
     ],
     keyTakeaway:
-      "Retry only transient failures, double the delay between attempts, cap the total, and put the sleep behind a replaceable function so tests never wait.",
+      "Retry only temporary failures, double the delay between tries, cap the total, and put the sleep behind a replaceable function so tests never wait.",
     starterCode: `package main
 
 import (
@@ -1272,9 +1276,11 @@ func main() {
     slug: "graceful-shutdown",
     explanationMarkdown: `# Graceful Shutdown
 
-You deploy a new version. The deploy platform sends SIGTERM, the process exits at once, and a request that was halfway through a database write dies. The client sees a connection reset and retries, but the write may already have committed.
+Graceful shutdown stops a server in a fixed order so requests already running finish before the process exits. In-flight means started but not finished. A process is a running program.
 
-A graceful shutdown is three steps in a fixed order: stop accepting new work, finish what is in flight, then exit.
+A deploy platform sends \`SIGTERM\` to stop a new version from starting in the old process. \`SIGTERM\` is a stop signal from the operating system. If the process exits at once, a request halfway through a database write dies. Database write means saving data to a database. The client sees a connection reset. The client retries. The write may already have been saved.
+
+Graceful shutdown has three steps in a fixed order: stop accepting new work, finish work in flight, then exit.
 
 | Step | Action | Effect |
 | :--- | :--- | :--- |
@@ -1282,15 +1288,15 @@ A graceful shutdown is three steps in a fixed order: stop accepting new work, fi
 | 2 | \`srv.Shutdown(ctx)\` | waits for active handlers to return |
 | 3 | exit | the process ends after the drain |
 
-## Shutdown closes the listener first
+Drain means wait for running requests to finish.
 
-\`http.Server.Shutdown\` closes the listener, then waits for active connections to become idle. Handlers keep running, so an in-flight request completes normally. When the wait finishes, Shutdown returns nil.
+## What \`Shutdown\` does first
 
-If the drain takes longer than the context allows, Shutdown returns \`context.DeadlineExceeded\` and leaves the connections open. At that point you call \`srv.Close()\` and accept the cut.
+\`http.Server.Shutdown\` closes the listener. Then it waits for active connections to become idle. Idle means no request is running on that connection. Handlers keep running. An in-flight request completes normally. When the wait finishes, \`Shutdown\` returns \`nil\`.
 
-## The signal is just a context cancel
+If the drain takes longer than the context allows, \`Shutdown\` returns \`context.DeadlineExceeded\`. It leaves the connections open at that point. Then call \`srv.Close()\`. Accept that those requests are cut.
 
-The usual shape:
+## How a signal becomes a context cancel
 
 \`\`\`go
 ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -1298,26 +1304,26 @@ defer stop()
 <-ctx.Done()
 \`\`\`
 
-\`NotifyContext\` returns a context that is cancelled when the signal arrives. You do not handle the signal in a goroutine by hand. Then you build a second context with a timeout for the drain, because the signal context is already cancelled and useless as a deadline.
+\`NotifyContext\` returns a context that is cancelled when the signal arrives. You do not handle the signal in a goroutine by hand. Then build a second context with a timeout for the drain. The signal context is already cancelled. It cannot be used as a deadline.
 
-> **Gotcha:** do not pass the cancelled signal context to \`Shutdown\`. It is already done, so Shutdown returns immediately and nothing drains. Build a fresh \`context.WithTimeout\` for the shutdown.
+> **Gotcha:** do not pass the cancelled signal context to \`Shutdown\`. It is already done. \`Shutdown\` returns at once and nothing drains. Build a fresh \`context.WithTimeout\` for the shutdown.
 
-## The order is the lesson
+## Why the order matters
 
-Print the steps and the order becomes obvious: running, signal, stop accepting, drain, listener closed, complete. If your logs show "complete" before "drain", you called Shutdown in a goroutine and exited before it finished.
+Print the steps. The order becomes clear: running, signal, stop accepting, drain, listener closed, complete. If your logs show \`complete\` before \`drain\`, you called \`Shutdown\` in a goroutine. You exited before it finished.
 
-That mistake is common because \`Shutdown\` blocks. People move it into a goroutine to keep \`main\` responsive, then forget to wait for the goroutine before returning. The process exits, and the drain never happens.
+That mistake is common because \`Shutdown\` blocks. Blocks here means the call waits and does not return at once. People move it into a goroutine to keep \`main\` responsive. Responsive means \`main\` keeps running. Then they forget to wait for the goroutine before returning. The process exits. The drain never happens.
 
-## Pick a drain budget you can defend
+## How long to wait for the drain
 
-Five seconds is a reasonable default for a small service. The number should come from your slowest normal request, not from a guess. If a request can take two minutes, either the budget covers it or you accept that long requests are cut on deploy.
+Five seconds is a reasonable default for a small service. Set the number from your slowest normal request. Do not guess. If a request can take two minutes, either the budget covers it, or you accept that long requests are cut on deploy. Budget here means the time allowed for the drain.
 
-The practical rule: stop the listener, drain with a deadline, then exit. In that order, every time.`,
-    exercise: `The deploy pipeline sends a stop signal and expects the process to finish its current work. Model the shutdown order so you can see it in the logs.
+Stop the listener. Drain with a deadline. Then exit. Use that order every time.`,
+    exercise: `Model the shutdown order so you can see it in the logs. Simulate the stop signal, then shut down with a deadline.
 
-1. Simulate the signal with \`cancel()\`, then wait on \`<-ctx.Done()\` and print \`signal received\`.
+1. Simulate the signal with \`cancel()\`. Then wait on \`<-ctx.Done()\` and print \`signal received\`.
 2. Build a shutdown context with a 5 second timeout.
-3. Call \`srv.Shutdown(shutdownCtx)\`, then print \`3. listener closed: true\`.
+3. Call \`srv.Shutdown(shutdownCtx)\`. Then print \`3. listener closed: true\`.
 4. Finish with \`shutdown complete\`.
 
 \`\`\`
@@ -1330,9 +1336,9 @@ signal received
 shutdown complete
 \`\`\``,
     hints: [
-      "`context.WithCancel` gives you the cancel function. Call it, then receive from `ctx.Done()` to model the signal arriving.",
-      "The drain needs its own deadline: `context.WithTimeout(context.Background(), 5*time.Second)`.",
-      "Call `srv.Shutdown(shutdownCtx)` before printing the final two lines, so the drain finishes first.",
+      "Use `context.WithCancel` to get a cancel function. Call `cancel()`. Then receive from `ctx.Done()` to model the signal arriving.",
+      "Give the drain its own deadline: `context.WithTimeout(context.Background(), 5*time.Second)`.",
+      "Call `srv.Shutdown(shutdownCtx)` before you print the final two lines, so the drain finishes first.",
     ],
     keyTakeaway:
       "Graceful shutdown stops the listener, drains in-flight work with a deadline, then exits. Never pass the already-cancelled signal context to `Shutdown`.",
@@ -1432,9 +1438,11 @@ func main() {
     slug: "structured-logging-with-slog",
     explanationMarkdown: `# Structured Logging with slog
 
-A line that reads \`handled request for user 42 in 12ms\` is fine for a human and useless for a query. You cannot filter by user, and you cannot compute the 99th percentile without a regex.
+Structured logging writes log records as named fields, not as one plain sentence. \`slog\` is the Go package for this. A log record is one log entry. A handler decides the format of the output. A handler here is code that formats and writes log records.
 
-\`slog\` writes records as key-value pairs, and a handler decides the format.
+A line like \`handled request for user 42 in 12ms\` is fine for a human. It is useless for a query. A query is a search over log data. You cannot filter by user from that line. You cannot compute the 99th percentile without a regular expression. The 99th percentile means a value that 99 percent of results are at or below. A regular expression is a pattern for matching text.
+
+\`slog\` writes records as key-value pairs. A key-value pair is a name and a value, like \`status=200\`.
 
 | Piece | What it is |
 | :--- | :--- |
@@ -1443,30 +1451,32 @@ A line that reads \`handled request for user 42 in 12ms\` is fine for a human an
 | \`slog.NewJSONHandler(w, opts)\` | one JSON object per line |
 | \`logger.Info(msg, "key", value)\` | a record with attributes |
 
-## A record is level, message, and attributes
+Attribute here means one key-value pair in a record.
+
+## What a record contains
 
 \`\`\`go
 log.Info("request handled", "method", "GET", "path", "/health", "status", 200)
 \`\`\`
 
-The message is fixed. The variable data goes in pairs. That split is what makes the output queryable: \`status\` is a field you can index, not a word inside a sentence.
+The message is fixed. The variable data goes in pairs. That split makes the output queryable. Queryable means you can search and filter by field. \`status\` is a field you can index. Index here means store it so you can find it fast. \`status\` is not just a word inside a sentence.
 
-Never build the message with \`fmt.Sprintf\`. If you do, the values become part of the string and the structure is gone.
+Never build the message with \`fmt.Sprintf\`. If you do, the values become part of the string. The structure is then gone.
 
-## Handlers decide the format
+## How handlers choose the output format
 
-Text is readable in a terminal. JSON is what a log pipeline wants. Your code calls the same methods either way, which is why you can switch in \`main\` without touching a single call site.
+Text is readable in a terminal. A terminal is the text screen where command output appears. JSON is what a log pipeline wants. A log pipeline is a system that collects and processes logs. Your code calls the same methods in both cases. You can switch format in \`main\` without touching a single call site.
 
 \`\`\`go
 handler := slog.NewTextHandler(&buf, nil)
 log := slog.New(handler)
 \`\`\`
 
-The handler is also where levels are filtered. \`HandlerOptions.Level\` drops records below a threshold before they are formatted, so a debug line costs almost nothing in production.
+The handler is also where levels are filtered. A level is a severity like debug, info, or error. \`HandlerOptions.Level\` drops records below a set level before they are formatted. A debug line then costs almost nothing in production.
 
-## Remove the timestamp when output must be exact
+## How to drop the timestamp in tests
 
-The text handler writes \`time=...\` first. That value changes on every run, so a test that compares the whole line fails. \`HandlerOptions.ReplaceAttr\` lets you drop it:
+The text handler writes \`time=...\` first. That value changes on every run. A test that compares the whole line fails. \`HandlerOptions.ReplaceAttr\` lets you drop it:
 
 \`\`\`go
 ReplaceAttr: func(groups []string, a slog.Attr) slog.Attr {
@@ -1479,19 +1489,19 @@ ReplaceAttr: func(groups []string, a slog.Attr) slog.Attr {
 
 Returning a zero \`slog.Attr\` discards the attribute. This is a test-only trick. In production you want the time.
 
-> **Gotcha:** the text handler quotes any value that contains a space. \`msg="request handled"\` and \`err="connection refused"\` keep the line parseable. If you build the line with \`fmt\`, you have to remember that yourself.
+> **Gotcha:** the text handler quotes any value that contains a space. \`msg="request handled"\` and \`err="connection refused"\` keep the line parseable. Parseable means a program can read the fields back reliably. If you build the line with \`fmt\`, you must remember to add those quotes yourself.
 
-## Keep the logger in one place
+## Where to keep the logger
 
-Pass the logger in, or store it on your service struct. Do not call the package-level \`slog.Info\` from deep inside the code, because then a test cannot redirect it. The package default writes to standard error with a timestamp, and that is hard to compare.
+Pass the logger in, or store it on your service struct. Do not call the package-level \`slog.Info\` from deep inside the code. A test then cannot redirect it. Redirect means send the output to a buffer the test controls. The package default writes to standard error with a timestamp. Standard error is the output stream for error messages. That output is hard to compare in a test.
 
-The practical rule: log events, not sentences. Message plus key-value pairs, one handler chosen in \`main\`, and a logger you can inject.`,
-    exercise: `The service logs two events during a request: one handled request and one upstream failure. Replace the plain text lines with slog records written into a buffer.
+Log events, not sentences. Use a fixed message plus key-value pairs. Choose one handler in \`main\`. Pass the logger in so tests can replace it.`,
+    exercise: `Replace the plain text lines with \`slog\` records. Write both records into a buffer, then print the buffer.
 
-1. Create a \`bytes.Buffer\` and a text handler that writes to it.
+1. Create a \`bytes.Buffer\`. Create a text handler that writes to it.
 2. Drop the time attribute with \`ReplaceAttr\` so the output is stable.
 3. Log \`request handled\` at INFO with \`method=GET\`, \`path=/health\`, and \`status=200\`.
-4. Log \`upstream failed\` at ERROR with \`err=connection refused\` and \`attempt=3\`, then print the buffer.
+4. Log \`upstream failed\` at ERROR with \`err=connection refused\` and \`attempt=3\`. Then print the buffer.
 
 \`\`\`
 Expected output:
@@ -1499,12 +1509,12 @@ level=INFO msg="request handled" method=GET path=/health status=200
 level=ERROR msg="upstream failed" err="connection refused" attempt=3
 \`\`\``,
     hints: [
-      "`slog.NewTextHandler(&buf, &slog.HandlerOptions{...})` writes the formatted records into the buffer.",
-      "In `ReplaceAttr`, compare `a.Key` with `slog.TimeKey` and return `slog.Attr{}` to drop it.",
-      "Attributes are alternating keys and values: `log.Error(\"upstream failed\", \"err\", \"connection refused\", \"attempt\", 3)`.",
+      "Use `slog.NewTextHandler(&buf, &slog.HandlerOptions{...})`. It writes the formatted records into the buffer.",
+      "In `ReplaceAttr`, compare `a.Key` with `slog.TimeKey`. Return `slog.Attr{}` to drop the time.",
+      "Write attributes as alternating keys and values: `log.Error(\"upstream failed\", \"err\", \"connection refused\", \"attempt\", 3)`.",
     ],
     keyTakeaway:
-      "Log a fixed message plus key-value attributes, and let the handler decide the format. Keep the logger injectable and drop the timestamp only in tests.",
+      "Log a fixed message plus key-value attributes, and let the handler decide the format. Pass the logger in from outside and drop the timestamp only in tests.",
     starterCode: `package main
 
 import (
@@ -1566,54 +1576,58 @@ func main() {
     slug: "configuration-from-environment",
     explanationMarkdown: `# Configuration from the Environment
 
-The same binary runs on your laptop, in staging, and in production. The port, the timeout, and the database URL differ. Compiling a new binary for each one is how you end up deploying the staging build to production.
+Configuration from the environment means a program reads its settings from environment variables at startup. Environment variables are values set outside the program, by the machine or the operator. Startup means the start of the program.
 
-Read configuration once, at startup, into a struct.
+The same binary can run on your laptop, in staging, and in production. A binary is the built program file. Staging is a test environment like production. Production is the real environment for users. The port, the timeout, and the database URL differ in each place. If you compile a new binary for each place, you can deploy the staging build to production by mistake.
 
-| Rule | Why |
+Read configuration once, at startup, into a struct. A struct holds the settings in named fields.
+
+| Rule | Reason |
 | :--- | :--- |
 | default first | the common case needs no variables |
 | override from the environment | each environment changes only what it must |
-| parse and validate | a bad value should stop the process, not surface later |
+| parse and validate | a bad value should stop the process, not fail later |
 | return an error | \`main\` decides how to report it and exits |
 
-## Defaults first, then overrides
+Parse means convert text to a value, like converting \`"5s"\` to a duration. Validate means check that the value is acceptable.
 
-Start with a struct that already works. Then replace a field when its variable is set. An empty variable means "not set", so the default survives.
+## The order to load settings
 
-This order matters. If you parse first and apply defaults after, you overwrite the operator's value with your own.
+Start with a struct that already works. These are the defaults. Then replace a field when its variable is set. An empty variable means not set. So the default stays.
 
-## Parse at startup and fail fast
+This order matters. If you parse first and apply defaults after, you overwrite the value the operator set with your own default.
 
-\`time.ParseDuration\` and \`strconv.ParseBool\` return errors. Wrap them with the variable name so the message says which setting is wrong:
+## How to parse settings and fail at startup
+
+\`time.ParseDuration\` and \`strconv.ParseBool\` return errors. Wrap the error with the variable name. The message then says which setting is wrong:
 
 \`\`\`go
 return Config{}, fmt.Errorf("TIMEOUT: %w", err)
 \`\`\`
 
-A process that starts with a broken timeout and fails on the first request is much harder to debug than one that refuses to start.
+A process that starts with a broken timeout, then fails on the first request, is much harder to debug. A process that refuses to start is easier to debug. Fail fast means stop at startup when a setting is bad.
 
-Required values need an explicit check. \`os.Getenv\` returns \`""\` for both "unset" and "set to empty", and for a required value both cases are fatal.
+Required values need an explicit check. \`os.Getenv\` returns \`""\` for both unset and set to empty. For a required value, both cases are fatal. Fatal here means the program must stop.
 
-> **Gotcha:** never log the DSN or any secret when the config fails. Log the variable name, not the value. Error messages end up in tickets, dashboards, and crash reporters.
+> **Gotcha:** never log the DSN or any secret when the config fails. Log the variable name, not the value. A DSN is a database connection string. It often contains a password. Error messages end up in tickets, dashboards, and crash reporters. Other people can read those places.
 
-## Take a map, not the process
+## How to make the loader testable
 
-\`os.Getenv\` reads the real machine. A test that depends on it passes on your laptop and fails in CI, or worse, passes because someone exported the variable months ago.
+\`os.Getenv\` reads the real machine. A test that depends on it passes on your laptop and fails in CI. CI means a system that runs tests automatically. Worse, a test can pass because someone exported the variable months ago.
 
-Make the loader take a \`map[string]string\` and build that map from the real environment only in \`main\`. Now the test states its own environment and the result is repeatable. This is the same seam idea as \`io.Reader\`: take the thing you read from as a parameter.
+Make the loader take a \`map[string]string\`. A map here holds variable names and values. Build that map from the real environment only in \`main\`. The test then states its own environment. The result is repeatable. This is the same idea as \`io.Reader\`: take the thing you read from as a parameter.
 
-## Print the config once, without secrets
+## What to print at startup
 
-A single startup line with the address, timeout, and debug flag saves hours. Print the DSN's host or a hash, never the password. If you cannot print a value safely, print that it is set.
+Print one startup line with the address, timeout, and debug flag. That line saves hours of debugging. Print the host from the DSN, or a hash of it. Never print the password. A hash is a short code made from data. If you cannot print a value safely, print that it is set.
 
-The practical rule: defaults, then environment overrides, then validation, all at startup, and all behind a function that takes a map so you can test it.`,
-    exercise: `The service reads four settings and refuses to start without a database URL. Load them from a map that stands in for the environment.
+Load defaults first. Apply environment overrides second. Validate last. Do all of this at startup. Put it behind a function that takes a map, so you can test it.`,
+    exercise: `Write the \`Load\` function. It reads four settings from a map. It refuses to start without a database URL.
 
 1. Start with \`Addr: ":8080"\` and a 5 second timeout.
 2. Return an error \`DATABASE_URL is required\` when the value is missing.
-3. Override \`ADDR\` when set, parse \`TIMEOUT\` with \`time.ParseDuration\`, and parse \`DEBUG\` with \`strconv.ParseBool\`.
-4. Wrap parse errors with the variable name, as in \`TIMEOUT: ...\`, and print the three result lines.
+3. Override \`ADDR\` when set. Parse \`TIMEOUT\` with \`time.ParseDuration\`. Parse \`DEBUG\` with \`strconv.ParseBool\`.
+4. Wrap parse errors with the variable name, as in \`TIMEOUT: ...\`. Print the three result lines. The \`main\` function already prints them.
 
 \`\`\`
 Expected output:
@@ -1622,12 +1636,12 @@ missing: DATABASE_URL is required
 bad timeout: TIMEOUT: time: invalid duration "soon"
 \`\`\``,
     hints: [
-      "Check `env[\"DATABASE_URL\"] == \"\"` before anything else and return `errors.New(\"DATABASE_URL is required\")`.",
-      "Only override a default when the variable is non-empty: `if v := env[\"ADDR\"]; v != \"\" { ... }`.",
+      "Check `env[\"DATABASE_URL\"] == \"\"` before anything else. Return `errors.New(\"DATABASE_URL is required\")`.",
+      "Override a default only when the variable is non-empty: `if v := env[\"ADDR\"]; v != \"\" { cfg.Addr = v }`.",
       "Wrap parse failures with `fmt.Errorf(\"TIMEOUT: %w\", err)` so the setting name is in the message.",
     ],
     keyTakeaway:
-      "Load config once at startup: defaults first, environment overrides second, validation last. Take a map instead of reading the process so the loader is testable.",
+      "Load config once at startup: defaults first, environment overrides second, validation last. Take a map instead of reading the process, so the loader can be tested.",
     starterCode: `package main
 
 import (
@@ -1768,9 +1782,11 @@ func main() {
     slug: "errors-at-the-boundary",
     explanationMarkdown: `# Errors at the Boundary
 
-A handler returns 500 for every failure. A user typo and a dead database look identical in the dashboard, and the on-call engineer cannot tell which alert matters.
+A handler turns internal errors into HTTP status codes and bodies. HTTP status codes are numbers like \`400\`, \`404\`, and \`500\`. A body is the text sent back to the client.
 
-The boundary is where internal errors become HTTP. Map them once, in one place, with \`errors.Is\`.
+If a handler returns \`500\` for every failure, a user typo and a dead database look identical in the dashboard. A dashboard is a screen that shows counts and alerts. The on-call engineer cannot tell which alert matters. On-call means the person who fixes urgent problems.
+
+Map each error to a status code once, in one place, in the handler. Use \`errors.Is\` to check the error.
 
 | Failure | Sentinel | Status |
 | :--- | :--- | :--- |
@@ -1778,7 +1794,7 @@ The boundary is where internal errors become HTTP. Map them once, in one place, 
 | missing record | \`ErrNotFound\` | 404 |
 | anything else | none | 500 |
 
-## Sentinels name the failure
+## What sentinel errors are
 
 \`\`\`go
 var (
@@ -1787,17 +1803,17 @@ var (
 )
 \`\`\`
 
-A sentinel is a package-level error value that callers can compare against. The message is for humans; the identity is for code. Keep them small and few, one per condition the boundary needs to recognize.
+A sentinel is a package-level error value that callers can compare against. Package-level means the variable belongs to the package. The message is for humans. The identity of the value is for code. Identity here means which exact error value it is. Keep sentinels small and few. Use one per condition the handler needs to recognize.
 
-## errors.Is survives wrapping
+## How \`errors.Is\` works with wrapped errors
 
-Return \`fmt.Errorf("lookup %q: %w", id, ErrNotFound)\` and the caller can still ask \`errors.Is(err, ErrNotFound)\`. The \`%w\` verb keeps the chain. \`%v\` throws it away, and the check fails.
+Return \`fmt.Errorf("lookup %q: %w", id, ErrNotFound)\`. The caller can still ask \`errors.Is(err, ErrNotFound)\`. The \`%w\` verb keeps the chain of errors. The \`%v\` verb throws the chain away. The check then fails.
 
-That is the whole reason to wrap instead of building a new string. You keep the context for the log and the identity for the switch.
+Wrap the error instead of building a new string. You keep the context for the log. You keep the identity for the switch. Context here means extra facts about this error, like the lookup id.
 
-## Map once, at the edge
+## Where to map errors to status codes
 
-Do the mapping in the handler, not in the store. The store does not know about HTTP, and it should not. The handler is the only layer that knows a 404 is the right answer for a missing record.
+Do the mapping in the handler. Do not do it in the store. The store is the code that reads and writes data. It does not know about HTTP. It should not know. The handler is the only layer that knows a missing record should give a \`404\`.
 
 \`\`\`go
 switch {
@@ -1811,20 +1827,20 @@ default:
 }
 \`\`\`
 
-Order matters. Check the specific sentinels before the default, or everything becomes 500. The empty \`case err == nil\` is intentional: success keeps the 200 and the \`ok\` body set above.
+Order matters. Check the specific sentinels before the default case. Otherwise everything becomes \`500\`. The empty \`case err == nil:\` is intentional. Success keeps the \`200\` status and the \`ok\` body set above the switch.
 
-> **Gotcha:** log the full error on the server, return a short body to the client. A stack trace or a SQL string in a response is an information leak, and it also tells an attacker how your schema looks.
+> **Gotcha:** log the full error on the server. Return a short body to the client. A stack trace or a SQL string in a response leaks information. A stack trace lists the functions where the error happened. SQL is the language used to query a database. A leak tells an attacker how your schema looks. Schema means the structure of your database tables.
 
-## The body is part of the contract
+## What body to send to the client
 
-A 400 with an empty body is hard to debug from the client side. Send a short, fixed phrase per case: \`invalid input\`, \`not found\`, \`internal error\`. Do not echo the raw error, because it may contain values you do not want to publish.
+A \`400\` with an empty body is hard to debug from the client side. Send one short, fixed phrase per case: \`invalid input\`, \`not found\`, \`internal error\`. Do not echo the raw error. Echo here means send the error text back as it is. The raw error may contain values you do not want to publish.
 
-The practical rule: wrap errors with \`%w\`, compare with \`errors.Is\`, and map to a status code in exactly one place at the edge.`,
-    exercise: `The item endpoint fails in three different ways, and each one needs its own status code. Map the errors in the handler so the client gets a useful code and the log keeps the detail.
+Wrap errors with \`%w\`. Compare with \`errors.Is\`. Map to a status code in exactly one place, in the handler.`,
+    exercise: `Map the errors in the handler. Each failure needs its own status code. The log keeps the full error. The client gets a short body.
 
-1. Return \`ErrInvalid\` for an empty id, \`ErrNotFound\` for id \`13\`, and \`ErrInternal\` for anything else.
-2. In the handler, use a switch with \`errors.Is\` to set \`code\` and \`body\` for each case.
-3. Keep \`200\` and \`ok\` when there is no error, and use \`500\` with \`internal error\` as the default.
+1. Return \`ErrInvalid\` for an empty id. Return \`ErrNotFound\` for id \`13\`. Return \`ErrInternal\` for anything else.
+2. In the handler, use a switch with \`errors.Is\`. Set \`code\` and \`body\` for each case.
+3. Keep \`200\` and \`ok\` when there is no error. Use \`500\` with \`internal error\` as the default.
 4. Print the log line for an error before the \`code=... body=...\` line.
 
 \`\`\`
@@ -1838,12 +1854,12 @@ log: store unreachable: internal failure
 code=500 body=internal error
 \`\`\``,
     hints: [
-      "`errors.Is(err, ErrInvalid)` and `errors.Is(err, ErrNotFound)` each get their own case, before the `default`.",
+      "Give `errors.Is(err, ErrInvalid)` and `errors.Is(err, ErrNotFound)` each their own case, before the `default` case.",
       "Assign both values at once: `code, body = http.StatusNotFound, \"not found\"`.",
-      "Call `w.WriteHeader(code)` after the switch, and keep the `fmt.Printf(\"log: %v\")` line before it so the order matches.",
+      "Call `w.WriteHeader(code)` after the switch. Keep the `fmt.Printf(\"log: %v\\n\", err)` line before it, so the order matches.",
     ],
     keyTakeaway:
-      "Wrap errors with `%w` so their identity survives, then map them to status codes in one switch at the HTTP boundary using `errors.Is`.",
+      "Wrap errors with `%w` so their identity survives, then map them to status codes in one switch in the handler using `errors.Is`.",
     starterCode: `package main
 
 import (

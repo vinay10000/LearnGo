@@ -8,9 +8,9 @@ export const MODULE_35_LESSONS: Lesson[] = [
     slug: "the-cache-contract",
     explanationMarkdown: `# The Cache Contract
 
-A session lookup costs a database round trip. A rendered page costs a template pass. A rate limit counter costs nothing to compute but everything to lose. So you reach for a map, and within an hour three questions arrive: what do I get back when the key is gone, how do I know the value is stale, and how does the caller tell those two apart?
+A cache is a map in memory. Code stores a value under a key. Code reads the value back by key.
 
-Get the contract right before you write the storage. Every lesson after this one keeps the same four methods, so a wrong shape here costs you the whole module.
+This lesson defines the four cache methods. Write these method signatures first. Later lessons keep the same four methods. If the signatures are wrong here, the later lessons will not fit.
 
 | Method | Signature | Meaning |
 | :--- | :--- | :--- |
@@ -34,17 +34,21 @@ type Cache interface {
 }
 \`\`\`
 
-## Get returns two values because a miss is normal
+## What \`Get\` returns
 
-A cache miss is not a failure. It is the expected outcome the first time anyone asks for anything. So \`Get\` does not return an error. It returns \`([]byte, bool)\`, the same shape as \`v, ok := m[k]\`.
+A cache miss means the key is not in the cache. A miss is normal. The first request for a key always misses.
 
-That bool forces the caller to deal with the empty case. If \`Get\` returned only a value, a missing key would hand back \`nil\` and the caller would happily send an empty response to a user.
+So \`Get\` does not return an error. \`Get\` returns \`([]byte, bool)\`. This is the same shape as \`v, ok := m[k]\`.
 
-> **Why it matters:** an interface that returns \`error\` for a miss pushes every caller into \`if err != nil\` branches that all mean the same thing. A bool says "not found" once and lets the caller decide whether that is worth logging.
+The bool tells the caller if the key was found. If \`Get\` returned only a value, a missing key would return \`nil\`. The caller might then send an empty response to a user.
 
-## An expired entry is a miss, not a third return value
+> **Why it matters:** If \`Get\` returned an \`error\` for a miss, every caller would need an \`if err != nil\` branch. All those branches would mean the same thing. A bool says "not found" once. The caller decides whether to log it.
 
-You have three states to think about: the key is there, the key was never there, and the key is there but too old to trust. The contract only reports two of them, because callers behave the same way for the last two. They recompute.
+## How expiry works in \`Get\`
+
+An entry can be in three states. The key is present and not expired. The key is not present. The key is present but expired.
+
+\`Get\` reports only two results. A missing key and an expired key both return a miss. In both cases, the caller recomputes the value.
 
 \`\`\`go
 if !it.ExpiresAt.IsZero() && !c.now().Before(it.ExpiresAt) {
@@ -52,20 +56,24 @@ if !it.ExpiresAt.IsZero() && !c.now().Before(it.ExpiresAt) {
 }
 \`\`\`
 
-The zero time means "no deadline". \`now.Before(exp)\` is the exact test, so an entry is expired at the instant it reaches its deadline, not one tick later.
+The zero time means "no deadline". \`now.Before(exp)\` is false when the current time reaches the deadline. So an entry is expired at the deadline time. It does not expire one tick later.
 
-If you need the distinction for a log line, ask the concrete type. The interface stays small and the debugging detail stays out of the contract.
+If you need to tell missing apart from expired, for example for a log line, ask the concrete type. The interface stays small.
 
-## Len counts entries, not live keys
+## What \`Len\` counts
 
-\`Len\` returns \`len(c.items)\`. Nothing removes an expired item on a write, so a key that died an hour ago still occupies a slot. That is honest for now: this lesson only reads. Lesson 3 makes reads clean up after themselves, and lesson 5 adds a sweeper so the count converges without traffic.
+\`Len\` returns \`len(c.items)\`. It counts entries in the map.
 
-## The caller owns the value
+Nothing in this lesson removes an expired item on a write. So an expired key from an hour ago still takes one slot in the map. This lesson only reads. Lesson 3 makes reads delete expired items. Lesson 5 adds a sweeper. The sweeper removes expired items even without reads.
 
-\`Set\` copies the incoming slice. Without the copy, a caller who reuses one buffer for every request would rewrite every stored value. The same rule runs the other way: return the stored slice, do not hand back a pointer into your map, and treat values as read-only.
+## How \`Set\` copies the value
 
-Write the interface first, then a map behind it. When a later lesson adds shards or a linked list, the caller never notices.`,
-    exercise: `You are writing the storage layer for a session service. The team agreed on the interface first, and your job is the map behind it.
+\`Set\` copies the slice that the caller passes in. Without the copy, a caller that reuses one buffer for every request would change every stored value.
+
+The same rule applies in the other direction. \`Get\` returns the stored slice. It does not return a pointer into the map. Treat values as read-only. Do not change a value after you get it.
+
+Write the interface first. Then write a map behind it. Later lessons add shards or a linked list behind the same interface. The caller does not change.`,
+    exercise: `Write the map behind the cache interface.
 
 1. Define \`Item\` with \`Key string\`, \`Value []byte\`, and \`ExpiresAt time.Time\`.
 2. Define the \`Cache\` interface with \`Set\`, \`Get\`, \`Delete\`, and \`Len\` exactly as above.
@@ -85,12 +93,12 @@ expired user:2
 len = 3
 \`\`\``,
     hints: [
-      "The zero \`time.Time\` is the \"never expires\" marker, so test it with `it.ExpiresAt.IsZero()` before comparing anything.",
-      "An entry is dead when `!c.now().Before(it.ExpiresAt)`, and `Set` only fills `ExpiresAt` when `ttl > 0`.",
-      "Print from a helper: `value, _ := c.Get(key)`, then switch on `c.Status(key)` and print `hit <key> value=<v>` for a hit.",
+      "Use the zero `time.Time` to mean \"never expires\". Test it with `it.ExpiresAt.IsZero()` before you compare times.",
+      "Use `!c.now().Before(it.ExpiresAt)` to test expiry. In `Set`, fill `ExpiresAt` only when `ttl > 0`.",
+      "Write this in the print helper: `value, _ := c.Get(key)`. Then switch on `c.Status(key)`. For a hit, print `hit <key> value=<v>`.",
     ],
     keyTakeaway:
-      "A cache miss is a normal outcome, so `Get` returns `([]byte, bool)` and never an error. An expired entry reads as a miss, and the caller recomputes.",
+      "`Get` returns `([]byte, bool)` and never an error, because a miss is normal. An expired entry also returns a miss, and the caller recomputes the value.",
     starterCode: `package main
 
 import (
@@ -308,19 +316,21 @@ len = 3`,
     slug: "a-sharded-map",
     explanationMarkdown: `# A Sharded Map
 
-One map with one mutex is correct and simple. It is also a single door into a room everyone wants to enter. At a few thousand reads a second the queue behind that mutex is the slowest part of your service, and adding CPU cores makes it worse, not better, because every core now waits on the same lock.
+A sharded map splits one map into several smaller maps. Each smaller map is a shard. Each shard has its own lock.
 
-The fix is not a cleverer lock. It is more locks, each guarding a smaller map.
+Use shards when many goroutines write to one map. A goroutine is a function that runs at the same time as other goroutines. With one lock, every write waits for the same lock. With several shards, writes to different keys use different locks. They do not wait for each other.
 
-## One lock for everything is a queue
+## What one lock does
 
-\`sync.RWMutex\` lets readers share, so read-heavy traffic already scales. The problem is writers. Every \`Set\` takes the write lock, and while it holds it no reader can enter, no matter which key they want. Two requests for different keys still fight, and they fight for no reason.
+\`sync.RWMutex\` is a lock that lets several readers run at the same time. So many readers can run together.
 
-Split the keyspace into shards and they stop fighting. A write to \`user:1\` takes shard 3's lock. A read of \`post:9\` takes shard 2's lock. Neither waits.
+Writers are the problem. Every \`Set\` takes the write lock. While \`Set\` holds the write lock, no reader can run. This is true even for a different key. Two requests for different keys still wait for each other. They wait for no reason.
 
-## FNV-1a turns a key into a shard number
+Split the keys into shards. Then the requests stop waiting. A write to \`user:1\` takes shard 3's lock. A read of \`post:9\` takes shard 2's lock. Neither request waits for the other.
 
-You need a hash that is fast, stable, and spreads keys evenly. FNV-1a is all three, and it lives in the standard library:
+## What FNV-1a does
+
+A hash function turns a key into a number. FNV-1a is a hash function in the standard library. It is fast. It gives the same number for the same key every time. It spreads keys evenly across shards:
 
 \`\`\`go
 func shardFor(key string, n int) int {
@@ -330,9 +340,9 @@ func shardFor(key string, n int) int {
 }
 \`\`\`
 
-Two rules. Use the same function for reads and writes, or a key is stored in one shard and looked for in another. And never change the shard count on a live cache, because every key moves and every entry becomes unreachable.
+Follow two rules. Use the same hash function for reads and for writes. If you use different functions, a key is stored in one shard and read from another shard. Never change the number of shards on a cache that is running. Every key would move to a different shard. Every entry would become unreachable.
 
-## Two locks per shard, not one for the cache
+## How to use one lock per shard
 
 \`\`\`go
 type shard struct {
@@ -341,24 +351,24 @@ type shard struct {
 }
 \`\`\`
 
-Each shard owns its map and its lock. Nothing outside the shard touches either. \`Get\` takes \`RLock\`, \`Set\` and \`Delete\` take \`Lock\`, and \`Len\` walks the shards one at a time, taking each read lock in turn.
+Each shard has its own map and its own lock. Only code for that shard touches them. \`Get\` takes \`RLock\`. \`Set\` and \`Delete\` take \`Lock\`. \`Len\` visits the shards one at a time. It takes each shard's read lock in turn.
 
-> **Rule of thumb:** a lock should protect the smallest thing that must stay consistent. One mutex per shard means four threads writing four different keys never meet.
+> **Rule of thumb:** A lock should protect the smallest thing that must stay correct. With one lock per shard, four goroutines that write four different keys do not wait for each other.
 
-## The tradeoff is uneven shards and a slower Len
+## Common mistake: uneven shards and a slower \`Len\`
 
-Hashing is not balancing. With four shards and a handful of keys, one shard will hold more than another, and no hash fixes that. With a thousand keys the spread is close enough to even, which is the case that matters.
+Hashing does not balance keys exactly. With four shards and a few keys, one shard holds more keys than another. No hash fixes that. With a thousand keys, the spread is close to even. That is the case that matters.
 
-\`Len\` gets slower because it visits every shard, and it takes each lock separately, so it is a snapshot of four moments rather than one. That is fine for a metric and wrong for an invariant.
+\`Len\` is slower with shards. \`Len\` visits every shard. It takes each lock separately. So \`Len\` reads four moments in time, not one moment. That is fine for a metric. It is wrong if you need all counts from one moment.
 
-Print the shard for each key before you trust the design. If one shard takes most of your traffic, the hash is fine and your keys are not: a prefix like \`user:\` shared by millions of keys is exactly what FNV spreads well, while sequential keys with no prefix are not.
+Print the shard number for each key before you trust the design. If one shard gets most of your traffic, the hash is fine and your keys are the problem. A prefix like \`user:\` shared by millions of keys spreads well with FNV. Sequential keys with no prefix do not spread well.
 
-> **Gotcha:** \`h.Sum32()\` returns a \`uint32\`, so the modulo must use \`uint32(n)\` and the result must be converted back to \`int\` before indexing a slice. Mixing the two types is a compile error, and casting the wrong one overflows.
+> **Gotcha:** \`h.Sum32()\` returns a \`uint32\`. So the modulo must use \`uint32(n)\`. Convert the result back to \`int\` before you use it to index a slice. If you mix the two types, the code does not compile. If you cast the wrong number, the result is too large for \`int\`.
 
-The interface does not change. The caller still sees four methods, and that is the point of starting with a contract.`,
-    exercise: `Your cache is now behind an API gateway and the single mutex shows up as a flat line at the top of the latency chart. You are splitting it into four shards.
+The interface does not change. The caller still sees four methods.`,
+    exercise: `Split the cache into four shards.
 
-1. Define \`shard\` with a \`sync.RWMutex\` and a \`map[string]Item\`, and \`ShardedCache\` holding a slice of shards plus the injected clock.
+1. Define \`shard\` with a \`sync.RWMutex\` and a \`map[string]Item\`. Define \`ShardedCache\` with a slice of shards and the injected clock.
 2. Write \`shardFor(key string, n int) int\` using \`hash/fnv\` and \`Sum32() % uint32(n)\`.
 3. Give \`Set\` and \`Delete\` the shard's write lock, and \`Get\` its read lock. \`Len\` sums the shards.
 4. Print \`<key> -> shard <n>\` for the eight keys below, then write 100 more keys from four goroutines and wait for all of them.
@@ -382,12 +392,12 @@ shard 3: 28 keys
 get user:1 -> v true
 \`\`\``,
     hints: [
-      "Pick the shard once at the top of each method, then lock only that shard: `s := c.shards[shardFor(key, len(c.shards))]`.",
-      "`h := fnv.New32a(); h.Write([]byte(key))` then `int(h.Sum32() % uint32(n))`, with the import `hash/fnv`.",
-      "Use `wg.Add(1)` before each goroutine, `defer wg.Done()` inside it, and `wg.Wait()` before you print any totals.",
+      "Use `shardFor` to pick the shard. Pick it once at the top of each method. Lock only that shard: `s := c.shards[shardFor(key, len(c.shards))]`.",
+      "Use `hash/fnv`. Write `h := fnv.New32a()` and `h.Write([]byte(key))`. Then write `int(h.Sum32() % uint32(n))`.",
+      "Before each goroutine, write `wg.Add(1)`. Inside the goroutine, write `defer wg.Done()`. Before you print totals, write `wg.Wait()`.",
     ],
     keyTakeaway:
-      "Pick the shard with a stable hash like FNV-1a and give every shard its own lock, so writes to different keys never wait on each other. Use the same hash for reads and writes.",
+      "Use FNV-1a to pick a shard for each key, and give each shard its own lock. Writes to different keys then do not wait for each other. Use the same hash for reads and writes.",
     starterCode: `package main
 
 import (
@@ -671,13 +681,13 @@ get user:1 -> v true`,
     slug: "ttl-and-lazy-expiry",
     explanationMarkdown: `# TTL and Lazy Expiry
 
-Sessions expire. Password reset tokens expire. The cached copy of a product page goes stale the moment someone edits the price. Without a time limit, your cache slowly turns into a database with worse queries, and every stale read looks like a bug in someone else's code.
+TTL is the time a value stays valid. TTL means time to live.
 
-The fix is one field and one comparison. The interesting part is where the cleanup happens.
+Without a time limit, old values stay in the cache. A read can return an old value. This lesson adds a deadline to each entry. \`Get\` deletes an expired entry when it reads it. This is lazy expiry.
 
-## Expiry is a timestamp, not a timer
+## What expiry means
 
-Do not start a \`time.AfterFunc\` per key. Ten thousand keys would mean ten thousand timers, and each one needs a closure that holds the key and finds the entry again. Instead, store the moment the entry dies:
+Store the deadline time in the entry. Do not start a \`time.AfterFunc\` for each key. A timer is a function that runs after a set time. Ten thousand keys would need ten thousand timers. Each timer needs a closure that holds the key and finds the entry again. Instead, store the time when the entry expires:
 
 \`\`\`go
 type Item struct {
@@ -687,11 +697,11 @@ type Item struct {
 }
 \`\`\`
 
-A zero \`ExpiresAt\` means the entry never expires, which is why \`Set\` only fills it when the ttl is greater than zero. Comparing against a timestamp is one branch and needs no background goroutine.
+A zero \`ExpiresAt\` means the entry never expires. So \`Set\` fills \`ExpiresAt\` only when the ttl is greater than zero. To check expiry, compare the current time with \`ExpiresAt\`. This check needs no background goroutine. A goroutine is a function that runs at the same time as other goroutines.
 
-## An expired read deletes the entry
+## How lazy expiry works
 
-The read path already checks the timestamp. While it is there, it may as well do the removal:
+When \`Get\` reads an entry, it checks the deadline. If the entry is expired, \`Get\` deletes it:
 
 \`\`\`go
 it, ok := c.items[key]
@@ -705,28 +715,28 @@ if !it.ExpiresAt.IsZero() && !c.now().Before(it.ExpiresAt) {
 return it.Value, true
 \`\`\`
 
-This is lazy expiry. Nothing runs on a schedule. The cost of the cleanup is paid by whoever asked for the dead key, and only for the keys that anyone still asks about. Keys nobody reads stay in memory forever, which is the price you pay for having no background work at all.
+This is lazy expiry. No code runs on a schedule. The read that finds an expired key pays the cost of the delete. Only keys that someone reads are cleaned up. Keys that nobody reads stay in memory forever. That is the cost of having no background work.
 
-> **Gotcha:** delete the entry while you hold the write lock, not the read lock. If you take \`RLock\` for the lookup and then try to \`delete\`, you are mutating a map under a read lock, and the race detector will tell you so at the worst possible time.
+> **Gotcha:** Delete the entry while you hold the write lock, not the read lock. If you take \`RLock\` for the lookup and then call \`delete\`, you change the map while you hold a read lock. The race detector reports this error.
 
-## Time must be injected
+## How to inject the clock
 
-Never call \`time.Now()\` inside \`Get\`. Take a function:
+Do not call \`time.Now()\` inside \`Get\`. Pass a clock function instead:
 
 \`\`\`go
 func NewMapCache(now func() time.Time) *MapCache
 \`\`\`
 
-Production passes \`time.Now\`. A test passes a closure over a variable it can move forward. Now a five minute ttl is testable in microseconds, and the test never sleeps. Every later lesson in this module keeps that seam, including the sweeper, which needs it even more.
+In production, pass \`time.Now\`. In a test, pass a closure over a variable that the test can move forward. Then a five minute ttl takes microseconds to test. The test never sleeps. Every later lesson in this module passes the clock in the same way. The sweeper in lesson 5 also needs this clock.
 
-## Len lies until someone looks
+## What \`Len\` counts with lazy expiry
 
-After the read above, \`Len\` drops by one. Before the read, it did not. So \`Len\` reports the number of entries the map holds, not the number of live keys. Those differ by however many dead keys nobody has touched.
+After the read above, \`Len\` drops by one. Before the read, \`Len\` does not drop. So \`Len\` reports the number of entries in the map. It does not report the number of live keys. The two numbers differ by the number of expired keys that nobody has read.
 
-That is not a bug to hide, it is a property to know. A dashboard that graphs \`Len\` will show a sawtooth: growth from writes, drops when old keys are read. If you need a true count, you need a sweeper, and that is the next lesson but one.
+Know this fact. Do not hide it. A dashboard that graphs \`Len\` goes up from writes. It goes down when old keys are read. If you need a true count of live keys, you need a sweeper. Lesson 5 adds a sweeper.
 
-The practical rule: put the deadline in the data, check it on every read, and let the reader clean up. It costs one branch and removes an entire class of background machinery.`,
-    exercise: `A login service keeps reset tokens in the cache for five minutes. Support reports that old tokens still resolve, and memory never drops after a busy hour.
+Rule: store the deadline in the entry. Check it on every read. Let the reader delete the expired entry. This costs one branch. It needs no background code.`,
+    exercise: `Add lazy expiry. When \`Get\` finds an expired entry, it deletes the entry.
 
 1. Keep the \`Item\` and \`Cache\` types from lesson 1.
 2. Make \`Set\` store \`c.now().Add(ttl)\` in \`ExpiresAt\` when the ttl is greater than zero, and leave it zero otherwise.
@@ -746,12 +756,12 @@ get user:2 miss
 len = 1
 \`\`\``,
     hints: [
-      "Lazy expiry means the read path does the deleting, so \`Get\` needs a real lock around both the lookup and the `delete`.",
-      "Guard the comparison with `if !it.ExpiresAt.IsZero() && !c.now().Before(it.ExpiresAt)` so entries without a deadline never expire.",
-      "Call `delete(c.items, key)` immediately before `return nil, false` inside that branch.",
+      "Use lazy expiry: the read in `Get` does the deleting. `Get` needs a write lock around both the lookup and the `delete`.",
+      "Use this check: `if !it.ExpiresAt.IsZero() && !c.now().Before(it.ExpiresAt)`. Entries with no deadline never expire.",
+      "Inside that branch, write `delete(c.items, key)` right before `return nil, false`.",
     ],
     keyTakeaway:
-      "Store the deadline as a `time.Time`, treat the zero value as never, and delete the entry during the read that discovers it is dead. Inject the clock so tests never wait.",
+      "Store the deadline as a `time.Time`. The zero value means never expires. Delete the entry in the read that finds it expired. Pass the clock in, so tests do not wait.",
     starterCode: `package main
 
 import (
@@ -951,17 +961,17 @@ len = 1`,
     slug: "lru-eviction-with-a-doubly-linked-list",
     explanationMarkdown: `# LRU Eviction
 
-A cache with no size limit is a memory leak that works. Traffic doubles, keys multiply, and one morning the process is killed by the kernel with no error in the log. You need a ceiling, and the moment you have a ceiling you need a rule for what to throw away.
+LRU eviction limits the number of entries in a cache. LRU means least recently used.
 
-Least recently used is the rule most systems pick. Throw away the key nobody has touched for the longest time, because a key touched a second ago is the one most likely to be asked for again.
+When the cache is full and you add a new key, LRU deletes the key that was used longest ago. A key that was used one second ago is more likely to be used again. So LRU keeps that key.
 
-## A map cannot tell you what is oldest
+## What a map cannot do
 
-A map answers "is this key here" in constant time. It cannot answer "which key has gone untouched longest", because it keeps no order at all. Go randomises map iteration on purpose so you cannot even pretend.
+A map answers "is this key here" in constant time. Constant time means the time does not grow as the map grows. A map cannot answer "which key was used longest ago". A map keeps no order. Go also changes the order of map iteration on purpose.
 
-So you keep two structures: a map for lookup, and a list for order. The map holds a pointer into the list, so a hit can jump straight to its node without scanning.
+So keep two structures. Keep a map for lookup. Keep a list for order. The map holds a pointer to a list node. On a hit, the code jumps straight to that node. It does not scan the list.
 
-## container/list is the queue
+## What \`container/list\` is
 
 \`container/list\` is a doubly linked list. Every operation you need is O(1) because the element pointer is stored:
 
@@ -981,17 +991,17 @@ type entry struct {
 }
 \`\`\`
 
-## Get is a write
+## Why \`Get\` takes the write lock
 
-This is the part that surprises people. A read changes the order, because reading is what makes a key recent. So \`Get\` takes the write lock, not the read lock, and calls \`MoveToFront\`.
+A read changes the order. Reading a key makes that key the most recently used key. So \`Get\` takes the write lock, not the read lock. \`Get\` then calls \`MoveToFront\`.
 
-That kills the reader concurrency you gained in lesson 2. A sharded LRU needs a lock per shard and a list per shard, and \`Get\` still takes the exclusive lock on its shard. Honest tradeoff: an LRU is a read-write cache, not a read-mostly one.
+This removes the reader concurrency from lesson 2. A sharded LRU needs one lock per shard and one list per shard. \`Get\` still takes the exclusive lock on its shard. An LRU cache is a read-write cache. It is not a read-mostly cache.
 
-> **Gotcha:** \`Set\` on a key that already exists must update the value and move the element, not push a second one. Push a duplicate and the map points at the new element while the old one sits in the list forever, and the cache grows past its limit while \`Len\` looks correct.
+> **Gotcha:** When \`Set\` uses a key that already exists, update the value and move the element. Do not push a second element. If you push a duplicate, the map points to the new element. The old element stays in the list forever. The cache grows past its limit. \`Len\` still looks correct.
 
-## Eviction happens after the insert
+## When eviction runs
 
-Do the insert, then trim:
+Insert the new entry first. Then delete entries from the back until the list fits the capacity:
 
 \`\`\`go
 for c.order.Len() > c.capacity {
@@ -1002,12 +1012,12 @@ for c.order.Len() > c.capacity {
 }
 \`\`\`
 
-A \`for\` loop, not an \`if\`, so a capacity that shrank still converges. Print every eviction while you build this. The order is the only way to see whether the list and the map agree, and a silent eviction bug looks exactly like a cache that is working.
+Use a \`for\` loop, not an \`if\`. If the capacity shrank, the loop deletes entries until the list fits again. Print every eviction while you build this. The printed order shows whether the list and the map agree. A bug in eviction with no print looks the same as a cache that works.
 
-> **Rule of thumb:** when two structures must stay in sync, print the one that carries the invariant. For an LRU that is the list, front to back.`,
-    exercise: `The product cache is now capped at three entries per pod. You need least recently used eviction and a way to prove the order is right.
+> **Rule of thumb:** When two structures must stay in sync, print the structure that must stay correct. For an LRU, print the list from front to back.`,
+    exercise: `Add LRU eviction with a capacity of three entries. Print the list order after each step to check the order.
 
-1. Define \`entry\` with the \`Item\` and a \`*list.Element\`, and \`LRUCache\` with a capacity, a \`*list.List\`, a \`map[string]*entry\`, and the injected clock.
+1. Define \`entry\` with the \`Item\` and a \`*list.Element\`. Define \`LRUCache\` with a capacity, a \`*list.List\`, a \`map[string]*entry\`, and the injected clock.
 2. In \`Set\`, update and move an existing key to the front. For a new key, push it to the front, then evict from the back while the list is longer than the capacity.
 3. In \`Get\`, return a miss for a missing or expired key, and move the element to the front on every hit.
 4. Add \`keys() []string\` that walks the list from front to back.
@@ -1031,12 +1041,12 @@ evict c
 order: e d a
 \`\`\``,
     hints: [
-      "Keep the key string in `order.PushFront(key)` so the eviction loop can read `back.Value.(string)` and delete it from the map.",
-      "On a hit, call `c.order.MoveToFront(e.elem)` before returning the value, and on an existing key call it after updating `e.item`.",
-      "Evict with a loop: `for c.order.Len() > c.capacity { back := c.order.Back(); old := back.Value.(string); c.order.Remove(back); delete(c.items, old); fmt.Println(\"evict\", old) }`.",
+      "Use `order.PushFront(key)` to store the key string in the list. The eviction loop then reads `back.Value.(string)` and deletes that key from the map.",
+      "On a hit, call `c.order.MoveToFront(e.elem)` before you return the value. On an existing key in `Set`, update `e.item`, then call `c.order.MoveToFront(e.elem)`.",
+      "Write this eviction loop: `for c.order.Len() > c.capacity { back := c.order.Back(); old := back.Value.(string); c.order.Remove(back); delete(c.items, old); fmt.Println(\"evict\", old) }`.",
     ],
     keyTakeaway:
-      "An LRU needs a map for lookup and a list for order. A read is a write because it moves the key to the front, and eviction trims from the back after the insert.",
+      "An LRU uses a map for lookup and a list for order. A read moves the key to the front, so a read takes the write lock. Eviction deletes entries from the back after the insert.",
     starterCode: `package main
 
 import (
@@ -1311,33 +1321,33 @@ order: e d a`,
     slug: "a-background-sweeper",
     explanationMarkdown: `# A Background Sweeper
 
-Lazy expiry has one hole. It only cleans up keys somebody asks for. A key that is written once, never read, and lives for five minutes stays in memory until the process restarts. Do that a few million times and the heap graph goes up and never comes down.
+A sweeper is a background goroutine. A goroutine is a function that runs at the same time as other goroutines. The sweeper walks the whole cache on a schedule. It deletes expired entries. It reports what it deleted.
 
-A sweeper closes the hole. It walks the whole cache on a schedule, deletes what is dead, and reports what it did.
+Use a sweeper with lazy expiry. Lazy expiry only deletes a key when someone reads that key. A key that is written once, never read, and lives five minutes stays in memory with lazy expiry. It stays until the process restarts.
 
-## Lazy expiry leaves garbage
+## What lazy expiry and a sweeper each do
 
-The two mechanisms do different jobs and you want both. Lazy expiry keeps a read correct: a dead key never returns a value, even if the sweeper has not run yet. The sweeper keeps the heap honest: dead keys leave even when nobody looks at them.
+You need both. Lazy expiry keeps a read correct. An expired key never returns a value, even if the sweeper has not run yet. The sweeper removes expired keys even when nobody reads them.
 
-Neither one replaces the other. Remove the read check and you serve stale data between sweeps. Remove the sweeper and \`Len\` grows without bound.
+Neither one replaces the other. If you remove the read check, reads return old values between sweeps. If you remove the sweeper, \`Len\` grows without a limit.
 
-## A tick channel, not a timer
+## How to pass ticks to the sweeper
 
-The obvious version calls \`time.NewTicker\` inside the cache. That works, and it is untestable, because your test now waits on wall-clock time and a slow CI machine makes it flaky.
+Do not call \`time.NewTicker\` inside the cache. A test then waits on real time. On a slow machine, that test fails at random times.
 
-Take the channel as a parameter instead:
+Pass a tick channel as a parameter instead. A tick channel is a channel that sends a value on each tick:
 
 \`\`\`go
 func (c *MapCache) Run(ctx context.Context, ticks <-chan time.Time)
 \`\`\`
 
-Production passes \`time.NewTicker(30 * time.Second).C\`. A test passes a plain channel and sends a value whenever it wants a sweep. The loop does not know or care where the ticks come from, and the test runs in microseconds.
+In production, pass \`time.NewTicker(30 * time.Second).C\`. In a test, pass a plain channel. The test sends a value when it wants a sweep. The loop does not know where the ticks come from. The test runs in microseconds.
 
-> **Why it matters:** a background loop is the hardest part of a cache to test. Making the clock and the tick source parameters is the difference between a test that proves the sweep works and a test that sleeps for thirty seconds and still fails on a loaded machine.
+> **Why it matters:** A background loop is the hardest part of a cache to test. If the clock and the tick channel are parameters, a test can prove the sweep works. If the loop uses real time, a test sleeps for thirty seconds. It can still fail on a slow, busy machine.
 
-## Cancel ends the loop, and the clock needs a lock
+## How to stop the loop, and why the clock needs a lock
 
-A goroutine with a \`for {}\` and no exit is a leak with extra steps. Every sweep loop needs two cases:
+A goroutine with a \`for {}\` loop and no exit runs forever. Every sweep loop needs two cases:
 
 \`\`\`go
 for {
@@ -1351,18 +1361,18 @@ for {
 }
 \`\`\`
 
-The \`select\` picks whichever case is ready. When the context is cancelled, the loop prints and returns, and the \`WaitGroup\` in \`main\` unblocks. Without the cancel case the program hangs on shutdown, and \`go test\` hangs with it.
+The \`select\` picks the case that is ready. When the context is cancelled, the loop prints and returns. The \`WaitGroup\` in \`main\` then continues. Without the cancel case, the program hangs on shutdown. \`go test\` also hangs.
 
-The clock has the same problem. The sweeper reads it from a goroutine while \`main\` writes it. That is a data race, and it is invisible until you run with \`-race\`. Wrap the clock in a small type with its own mutex and pass \`clk.Now\` as the injected function. Advancing the time and sending a tick then becomes ordered: the write to the clock happens before the send, and the receive happens before the sweep.
+The clock has the same race problem. The sweeper reads the clock from a goroutine. \`main\` writes the clock. That is a data race. You see it only when you run with \`-race\`. Wrap the clock in a small type with its own mutex. Pass \`clk.Now\` as the clock function. Then the order is clear: write the clock, send a tick, receive the tick, run the sweep.
 
-## Sweep returns a number, not nothing
+## What \`Sweep\` returns
 
-\`Sweep() (removed int, remaining int)\` gives the loop something to print, and it gives the caller a metric. It also forces you to hold the lock for the whole walk, which is correct: you are mutating the map, so the deletion and the count belong in one critical section.
+\`Sweep() (removed int, remaining int)\` returns two numbers. The loop prints these numbers. The caller also gets a metric from them. Hold the lock for the whole walk. You change the map in the walk. So the deletes and the count belong in one locked section.
 
-> **Gotcha:** do not call \`c.Len()\` from inside \`Sweep\` while you hold the lock. \`Len\` takes the same lock and \`sync.Mutex\` is not reentrant, so the goroutine deadlocks against itself. Return the count from inside the critical section instead.`,
-    exercise: `Sessions are piling up in the cache and nothing removes them. You are adding a sweeper that runs on a tick you control.
+> **Gotcha:** Do not call \`c.Len()\` from inside \`Sweep\` while you hold the lock. \`Len\` takes the same lock. \`sync.Mutex\` is not reentrant. Reentrant means the same goroutine can take the lock again. It cannot. So the goroutine waits for itself forever. Return the count from inside the locked section instead.`,
+    exercise: `Add a sweeper. The sweeper runs on a tick channel that you control.
 
-1. Add a \`sync.Mutex\` to \`MapCache\` and take it in every method.
+1. Add a \`sync.Mutex\` to \`MapCache\`. Take the lock in every method.
 2. Write \`Sweep() (removed int, remaining int)\` that deletes every entry whose \`ExpiresAt\` has passed, using \`c.now()\`.
 3. Write \`Run(ctx context.Context, ticks <-chan time.Time)\` that sweeps on each tick, prints \`sweep <n>: removed <r> keys=<k>\`, and prints \`stopped\` and returns when the context is cancelled.
 4. Wrap the clock in a type with its own mutex, and advance it from \`main\` before each tick.
@@ -1380,12 +1390,12 @@ stopped
 live keys: 2
 \`\`\``,
     hints: [
-      "The loop is `select` on `ctx.Done()` and `ticks`, with the cancel case printing `stopped` and returning before the tick case.",
-      "In `Sweep`, take the lock once, range over the map, and `delete` every key where `!it.ExpiresAt.IsZero() && !now.Before(it.ExpiresAt)`.",
-      "Return both numbers from inside the lock: `return removed, len(c.items)`, so the loop never calls `Len` while it holds the mutex.",
+      "Use a loop with `select` on `ctx.Done()` and `ticks`. In the cancel case, print `stopped` and return. Put the cancel case before the tick case.",
+      "In `Sweep`, take the lock once. Range over the map. Call `delete` for every key where `!it.ExpiresAt.IsZero() && !now.Before(it.ExpiresAt)`.",
+      "Return both numbers from inside the lock: `return removed, len(c.items)`. Do not call `Len` while you hold the mutex.",
     ],
     keyTakeaway:
-      "Take the tick channel and the clock as parameters so the sweep loop is testable, give it a cancel case so it can stop, and return the count from inside the lock instead of calling Len.",
+      "Pass the tick channel and the clock as parameters, so a test can control both. Add a cancel case so the loop can stop. Return the count from inside the lock. Do not call `Len` there.",
     starterCode: `package main
 
 import (
@@ -1698,13 +1708,15 @@ live keys: 2`,
     slug: "persistence-snapshot-and-restore",
     explanationMarkdown: `# Persistence: Snapshot and Restore
 
-A restart wipes the cache, and the next thousand requests all miss. That is usually fine, because a cache is allowed to be empty. It stops being fine when the cache holds state that is expensive to rebuild: a warm rate limit window, a rendered index page, a signed session that took three calls to assemble.
+A snapshot is a copy of the live entries in the cache. You write the snapshot when the program stops. You read it back when the program starts. This lesson writes one snapshot function and one load function.
 
-You are not building a database. You want a snapshot you can write on shutdown and read on boot, and you want it in one function.
+A restart empties the cache. The next thousand requests then miss. That is usually fine. A cache is allowed to be empty. It is a problem when the cache holds values that are expensive to rebuild. Examples are a rate limit window, a rendered index page, and a signed session that took three calls to build.
 
-## A snapshot is a list of live entries
+This is not a database. You need one write on shutdown and one read on boot.
 
-Collect what is worth keeping, sort it, and encode it:
+## How to write a snapshot
+
+Collect the live entries. Sort them by key. Encode them as JSON:
 
 \`\`\`go
 keys := make([]string, 0, len(c.items))
@@ -1714,13 +1726,13 @@ for k := range c.items {
 sort.Strings(keys)
 \`\`\`
 
-Sorting is not for the reader. It is so two snapshots of the same state produce identical bytes, which makes the file diffable and the test stable. A map's iteration order is random by design, so without the sort the same cache gives you a different file each run.
+Sort for stable output. Two snapshots of the same cache then give identical bytes. You can compare two files with diff. A test gets the same result each run. Map iteration order is random by design. Without the sort, the same cache gives a different file each run.
 
-Skip entries that are already dead when the snapshot is taken. Writing a corpse to disk just means the loader has to throw it away later.
+Skip entries that are expired when you take the snapshot. If you write an expired entry to disk, the loader must discard it later.
 
-## []byte becomes base64 in JSON
+## How \`[]byte\` is encoded in JSON
 
-\`encoding/json\` treats \`[]byte\` as binary and encodes it as a base64 string. That is the right choice, because JSON has no byte type and arbitrary bytes are not valid UTF-8. The cost is that \`"ada"\` comes back as \`"YWRh"\` and the file is no longer readable by eye.
+\`encoding/json\` encodes a \`[]byte\` value as a base64 string. Base64 is text that represents binary bytes. JSON has no byte type. Arbitrary bytes are not valid UTF-8 text. So base64 is the right choice. The cost is that \`"ada"\` becomes \`"YWRh"\` in the file. You cannot read the value by eye in the file.
 
 \`\`\`go
 var buf bytes.Buffer
@@ -1729,15 +1741,15 @@ if err := json.NewEncoder(&buf).Encode(live); err != nil {
 }
 \`\`\`
 
-\`Encoder.Encode\` writes a trailing newline. \`Marshal\` does not. Pick one and be consistent, because the difference shows up in every test that compares output.
+\`Encoder.Encode\` writes a trailing newline at the end. \`Marshal\` does not. Pick one method and use it each time. The difference shows up in every test that compares output.
 
-> **Gotcha:** \`json.NewEncoder(&buf).Encode\` appends to the buffer, it does not reset it. If you reuse one buffer across several snapshots you get every snapshot concatenated, and the decoder will read only the first one and stop.
+> **Gotcha:** \`json.NewEncoder(&buf).Encode\` appends to the buffer. It does not reset the buffer. If you reuse one buffer for several snapshots, the buffer holds all snapshots one after another. The decoder reads only the first snapshot and stops.
 
-## Time keeps moving while you are away
+## Why the snapshot stores an absolute deadline
 
-The snapshot stores \`ExpiresAt\` as an absolute timestamp, which is what you want. A ttl of thirty seconds is meaningless after a restart; a deadline of 12:00:30 is not.
+The snapshot stores \`ExpiresAt\` as an absolute time. A ttl of thirty seconds means nothing after a restart. A deadline of 12:00:30 still means something after a restart.
 
-So the loader must compare each entry against the clock it was given, not against the time the file was written:
+So the loader compares each entry against the clock it was given. It does not compare against the time when the file was written:
 
 \`\`\`go
 if !it.ExpiresAt.IsZero() && !now().Before(it.ExpiresAt) {
@@ -1746,18 +1758,18 @@ if !it.ExpiresAt.IsZero() && !now().Before(it.ExpiresAt) {
 }
 \`\`\`
 
-This is the same test as the read path, in a different place. A process that was down for an hour comes back with a cache that is correctly mostly empty, and the entries that survived are the ones that were meant to.
+This is the same expiry test as the read path. It runs in a different place. If the process was down for an hour, the restored cache is mostly empty. That result is correct. The entries that remain are the entries that should remain.
 
-## Restore is a filter, not a copy
+## How restore filters entries
 
-Count what you kept and what you dropped, and return both. That number is the only signal you get that a restore went wrong. A restore that silently loads zero entries looks exactly like a cold cache until someone notices the latency.
+Restore does not copy every entry. It filters them. Count the entries you kept. Count the entries you dropped. Return both counts. Those counts show if a restore went wrong. A restore that loads zero entries with no counts looks the same as a cold cache. Someone notices only from slow responses.
 
-> **Rule of thumb:** every load path returns a count and an error. Silence is not success.
+> **Rule of thumb:** Every load path returns a count and an error. No count and no error does not mean success.
 
-The exercise snapshots three entries, jumps the clock an hour, and restores. Two of the three are gone.`,
-    exercise: `Your pods restart on every deploy and the rate limit window resets with them. You are adding a snapshot on shutdown and a restore on boot.
+The exercise snapshots three entries. It moves the clock forward one hour. It then restores. Two of the three entries are gone.`,
+    exercise: `Add a snapshot on shutdown and a restore on boot.
 
-1. Keep the \`Item\` and \`Cache\` types, and add \`Snapshot() ([]byte, error)\` that collects live entries in key order and encodes them with \`encoding/json\` into a \`bytes.Buffer\`.
+1. Keep the \`Item\` and \`Cache\` types. Add \`Snapshot() ([]byte, error)\`. It collects live entries in key order. It encodes them with \`encoding/json\` into a \`bytes.Buffer\`.
 2. Add \`Load(now func() time.Time, data []byte) (*MapCache, int, int)\` that decodes the entries and returns the cache plus the restored and skipped counts.
 3. Skip any entry whose \`ExpiresAt\` has already passed, using the clock passed in.
 4. Print \`snapshot: <json>\`, then \`restored: <n>\`, then \`skipped: <n>\`.
@@ -1773,12 +1785,12 @@ skipped: 2
 user:1 = a
 \`\`\``,
     hints: [
-      "Build a sorted `[]string` of keys first, then append each live `Item` to a `[]Item` in that order so the JSON is stable.",
-      "Encode with `var buf bytes.Buffer; json.NewEncoder(&buf).Encode(live)` and decode with `json.NewDecoder(bytes.NewReader(data)).Decode(&items)`.",
-      "Count `skipped++` when `!it.ExpiresAt.IsZero() && !now().Before(it.ExpiresAt)`, and only add the rest to the new cache's map.",
+      "Build a sorted `[]string` of keys first. Then append each live `Item` to a `[]Item` in that order. The JSON is then stable.",
+      "Encode with `var buf bytes.Buffer; json.NewEncoder(&buf).Encode(live)`. Decode with `json.NewDecoder(bytes.NewReader(data)).Decode(&items)`.",
+      "When `!it.ExpiresAt.IsZero() && !now().Before(it.ExpiresAt)` is true, write `skipped++`. Add only the other entries to the new cache's map.",
     ],
     keyTakeaway:
-      "Snapshot live entries in a stable key order and store absolute deadlines, then filter on load with the clock you were given. Return the restored and skipped counts so a silent failure is visible.",
+      "Snapshot live entries in sorted key order. Store absolute deadlines. On load, filter entries with the clock you were given. Return the restored and skipped counts.",
     starterCode: `package main
 
 import (
@@ -2033,9 +2045,9 @@ user:1 = a`,
     slug: "a-command-protocol",
     explanationMarkdown: `# A Command Protocol
 
-You have a cache that works in Go. The next request is always the same: can I drive it from a shell, from a test script, from another language? The answer that costs the least is a line protocol. One command per line in, one reply per line out.
+A command protocol is a text format for cache commands. This lesson uses a line protocol. You send one command per line. The cache sends one reply per line.
 
-Redis settled this shape decades ago, and everyone already knows it. You do not need a new format, you need the same four verbs and the same reply conventions.
+Use this protocol when a shell, a test script, or code in another language must drive the cache. Redis uses the same four verbs and the same reply forms. Use those forms here.
 
 | Command | Form | Reply |
 | :--- | :--- | :--- |
@@ -2044,9 +2056,9 @@ Redis settled this shape decades ago, and everyone already knows it. You do not 
 | \`DEL\` | \`DEL key\` | \`1\` if it existed, \`0\` if not |
 | \`TTL\` | \`TTL key\` | seconds left, \`-1\` no deadline, \`-2\` missing |
 
-## Parse once, then dispatch
+## How to parse a command line
 
-\`strings.Fields\` splits on any run of spaces and drops empty pieces, which is exactly what a command line needs. No \`strings.Split(line, " ")\`, because that hands you empty arguments when the operator types two spaces.
+\`strings.Fields\` splits a line on any run of spaces. It drops empty pieces. Use \`strings.Fields\` for a command line. Do not use \`strings.Split(line, " ")\`. That function gives empty arguments when the line has two spaces in a row.
 
 \`\`\`go
 fields := strings.Fields(line)
@@ -2056,11 +2068,11 @@ if len(fields) == 0 {
 cmd := strings.ToUpper(fields[0])
 \`\`\`
 
-Uppercase the command and leave the arguments alone. Keys and values are case sensitive; \`user:1\` and \`User:1\` are different entries. Then a \`switch\` on the command name, with one case per verb, keeps every reply in one place.
+Make the command uppercase. Leave the arguments as they are. Keys and values are case sensitive. \`user:1\` and \`User:1\` are different entries. Then use a \`switch\` on the command name. Write one case per verb. All replies stay in one place.
 
-## Replies follow Redis conventions
+## What each reply means
 
-\`(nil)\` is not a value and not an error. It is the protocol's way of saying the key is not there, and a client can check for it without parsing anything. \`TTL\` returns an integer, not a duration string, because clients do arithmetic on it.
+\`(nil)\` is not a value. It is not an error. It means the key is not there. A client can check for \`(nil)\` without parsing other text. \`TTL\` returns an integer. It does not return a duration string. Clients do arithmetic on the TTL value.
 
 \`\`\`go
 left := it.ExpiresAt.Sub(c.now())
@@ -2070,13 +2082,13 @@ if left <= 0 {
 return int(left / time.Second)
 \`\`\`
 
-Truncation, not rounding. Redis reports whole seconds remaining, and an entry with 900 milliseconds left reads as \`0\`, which still means alive. \`-1\` for no deadline and \`-2\` for no key are separate on purpose: one means "this key is forever", the other means "this key is gone".
+Truncate the seconds. Do not round. Redis reports whole seconds left. An entry with 900 milliseconds left reports \`0\`. \`0\` still means the entry is alive. \`-1\` means no deadline. \`-2\` means no key. The two codes are different on purpose. One means "this key has no deadline". The other means "this key is gone".
 
-> **Rule of thumb:** errors are replies too. Prefix them with \`(error) \` and keep going. A protocol handler that panics or exits on a bad line is a server that one typo can kill.
+> **Rule of thumb:** Send errors as replies too. Start each error reply with \`(error) \`. Then keep going. Do not panic and do not exit on a bad line. One typo must not stop the server.
 
-## Arity is the first thing you check
+## When to check the argument count
 
-Every command has an allowed argument count, and checking it before you touch the cache is what stops an index panic:
+Arity is the number of arguments a command needs. Each command allows a fixed count. Check the count before you touch the cache. This check stops an index panic:
 
 \`\`\`go
 if len(fields) != 3 && len(fields) != 5 {
@@ -2084,25 +2096,25 @@ if len(fields) != 3 && len(fields) != 5 {
 }
 \`\`\`
 
-A \`SET\` with four fields is a client bug, and it should get a reply that names the command. The same check on \`GET\`, \`DEL\`, and \`TTL\` costs one line each and removes every "index out of range" from your logs.
+A \`SET\` with four fields is a client bug. Reply with an error that names the command. Do the same check for \`GET\`, \`DEL\`, and \`TTL\`. Each check costs one line. The checks stop all "index out of range" errors.
 
-\`DEL\` needs a little care. It reports whether the key existed, so ask before you delete:
+\`DEL\` needs care. It reports whether the key existed. So check first, then delete:
 
 \`\`\`go
 _, existed := c.Get(key)
 c.Delete(key)
 \`\`\`
 
-> **Gotcha:** if the key is expired but not yet swept, \`Get\` says no and \`TTL\` says \`-2\`, but the entry is still in the map. \`DEL\` returning \`0\` is correct, and the sweeper finishes the job.
+> **Gotcha:** If the key is expired but the sweeper has not deleted it yet, \`Get\` says no and \`TTL\` says \`-2\`. The entry is still in the map. \`DEL\` returns \`0\`. That result is correct. The sweeper deletes the entry later.
 
-## Echo the input while you build it
+## How to print the input and the reply
 
-Printing \`> \` before each line makes the transcript readable and lets the test compare request and reply together. When the output is wrong you can see which command produced it.
+Print \`> \` before each input line. Then print the reply. The output then shows each request with its reply. A test can compare request and reply together. When output is wrong, you can see which command caused it.
 
-The exercise runs ten lines through one cache and prints both sides.`,
-    exercise: `The platform team wants to drive the cache from a shell script without writing Go. You are adding a line protocol with four verbs.
+The exercise runs ten lines through one cache. It prints both the input and the reply for each line.`,
+    exercise: `Add a line protocol with four verbs. A shell script can then drive the cache without Go code.
 
-1. Write \`execute(c *MapCache, line string) string\` that splits with \`strings.Fields\`, uppercases the verb, and switches on it.
+1. Write \`execute(c *MapCache, line string) string\`. Split the line with \`strings.Fields\`. Make the verb uppercase. Switch on the verb.
 2. Support \`SET key value\` and \`SET key value EX seconds\`, replying \`OK\`.
 3. Support \`GET\` (the value or \`(nil)\`), \`DEL\` (\`1\` or \`0\`), and \`TTL\` (seconds, \`-1\`, or \`-2\`).
 4. Return \`(error) wrong number of arguments for '<verb>'\` for a bad arity and \`(error) unknown command '<verb>'\` for anything else.
@@ -2132,12 +2144,12 @@ OK
 (error) unknown command 'flushall'
 \`\`\``,
     hints: [
-      "Check the argument count before indexing `fields`, so a short command returns an error instead of panicking.",
-      "For `TTL`, compare `it.ExpiresAt` with `c.now()` and return `int(left / time.Second)`, with `-1` for a zero deadline and `-2` for a missing key.",
-      "`DEL` needs `_, existed := c.Get(key)` before `c.Delete(key)` so it can return `1` or `0`.",
+      "Check the argument count before you index `fields`. A short command then returns an error. It does not panic.",
+      "For `TTL`, compare `it.ExpiresAt` with `c.now()`. Return `int(left / time.Second)`. Return `-1` for a zero deadline. Return `-2` for a missing key.",
+      "For `DEL`, write `_, existed := c.Get(key)` before `c.Delete(key)`. Then return `1` if `existed` is true, and `0` if it is false.",
     ],
     keyTakeaway:
-      "Parse with `strings.Fields`, uppercase the verb, check arity before indexing, and reply with the Redis conventions: `(nil)`, `1`/`0`, `-1`/`-2`, and `(error) ...`.",
+      "Parse with `strings.Fields`. Make the verb uppercase. Check the argument count before you index. Reply with `(nil)`, `1`/`0`, `-1`/`-2`, and `(error) ...`.",
     starterCode: `package main
 
 import (
@@ -2433,13 +2445,13 @@ OK
     slug: "benchmark-and-report",
     explanationMarkdown: `# Stats and a Cache Report
 
-A cache you cannot measure is a guess with a mutex. The question is never "does it work". It is "is it helping", and that has a number: of every lookup, how many were served from memory and how many fell through to the thing behind it.
+Stats are counts of cache events. This lesson counts sets, gets, hits, misses, evictions, and expirations. A hit means a read found a live value in memory. A miss means a read did not find a live value.
 
-The counter is four lines of code. The hard part is counting the right events in the right place.
+The key number is the hit rate. The hit rate says how many reads memory served, and how many reads fell through to the code behind the cache.
 
-## Counters live next to the data
+## Where the counters live
 
-Keep them in the same struct as the map, behind the same lock:
+Keep the counters in the same struct as the map. Protect the counters with the same lock:
 
 \`\`\`go
 type Stats struct {
@@ -2452,11 +2464,11 @@ type Stats struct {
 }
 \`\`\`
 
-Two separate locks, one for entries and one for counters, is a deadlock waiting for someone to take them in the other order. One lock is enough until a profile says otherwise.
+Do not use two separate locks. One lock for entries and one lock for counters can deadlock. Deadlock means each goroutine waits for a lock that the other goroutine holds. Someone must take the two locks in the other order. One lock is enough until a profile says otherwise.
 
-The rule for \`Gets\`: increment it once at the top of \`Get\`, before any branch. \`Hits\` and \`Misses\` are exclusive, so \`Hits + Misses\` must equal \`Gets\`. If those three numbers disagree, you have a branch that returns without counting.
+For \`Gets\`: increment it once at the top of \`Get\`, before any branch. \`Hits\` and \`Misses\` are exclusive. Exclusive means each read counts in one of them, not both. So \`Hits + Misses\` must equal \`Gets\`. If the three numbers disagree, a branch returns without counting.
 
-## A hit rate without denominators is a lie
+## How to compute the hit rate
 
 \`\`\`go
 total := c.stats.Hits + c.stats.Misses
@@ -2466,30 +2478,30 @@ if total > 0 {
 }
 \`\`\`
 
-Guard the division. A cache that has served zero requests has no hit rate, and \`0 / 0\` in floating point is \`NaN\`, which formats as \`NaN%\` and ruins the dashboard. Reporting \`0.0\` for "no data" is a small lie, but it is a lie every reader already understands.
+Guard the division. A cache that has served zero requests has no hit rate. \`0 / 0\` in floating point is \`NaN\`. \`NaN\` formats as \`NaN%\`. That output breaks a dashboard. Report \`0.0\` for "no data". It is not exact, but every reader understands it.
 
-Format with one decimal and a literal percent sign: \`%.1f%%\`. Two decimals suggests a precision a sample of eight lookups does not have.
+Format the rate with one decimal and a percent sign: \`%.1f%%\`. Two decimals suggests more precision than a sample of eight lookups has.
 
-> **Why it matters:** a hit rate is the only number that tells you whether the cache earns its memory. A 20 percent rate on a big cache means you are paying for storage and still hitting the database on four of every five requests.
+> **Why it matters:** The hit rate tells you if the cache earns its memory. A 20 percent rate on a big cache means you pay for storage and you still read from the database on four of every five requests.
 
-## Evictions and expirations are different failures
+## Evictions and expirations are different
 
-They both remove an entry and they both look like a miss afterwards. They mean opposite things.
+Both remove an entry. Both look like a miss on the next read. They mean different things.
 
-An eviction says the cache was too small: a key that was still valid got thrown out to make room. Raise the capacity or lower the ttl. An expiration says the entry reached its deadline: the cache was doing its job, and the data was simply old. A rising eviction count is a sizing problem. A rising expiration count is usually normal traffic.
+An eviction means the cache was too small. A valid key was deleted to make room. Raise the capacity or lower the ttl. An expiration means the entry reached its deadline. The cache did its job. The data was old. A rising eviction count is a sizing problem. A rising expiration count is usually normal traffic.
 
-Counting them separately is the difference between "we need more memory" and "this is working as designed".
+Count them apart. Then you can tell "we need more memory" apart from "this is working as designed".
 
-> **Gotcha:** an expired entry found on a read is a miss, not a hit, and it is also an expiration. Increment both, and never increment \`Hits\` for a value you are about to throw away.
+> **Gotcha:** An expired entry found on a read is a miss, not a hit. It is also an expiration. Increment both counters. Never increment \`Hits\` for a value that you are about to delete.
 
-## The report must be identical every run
+## How to print the report
 
-Every number in the report comes from counters, not from map order, so it is already stable. Keep it that way: no timestamps, no durations, no "as of" line. A report you can diff between two runs is a report you can put in a test.
+Every number in the report comes from counters. No number comes from map order. So the report is stable. Keep it stable. Add no timestamps. Add no durations. Add no "as of" line. You can compare two reports with diff. You can put the report in a test.
 
-Print it as one block, key equals value, one group per line. When a test compares the whole block, a single wrong counter fails loudly instead of hiding in prose.
+Print the report as one block. Print each group on one line as key equals value. A test compares the whole block. One wrong counter then fails the test at once.
 
-The exercise runs a fixed script through a capacity-3 cache and prints the trace plus the block.`,
-    exercise: `Your manager asks whether the cache is worth its memory. You are adding the counters and the report that answers it.
+The exercise runs a fixed script through a capacity-3 cache. It prints the trace and the report block.`,
+    exercise: `Add the counters and the report. The report shows if the cache is worth its memory.
 
 1. Add a \`Stats\` struct with \`Sets\`, \`Gets\`, \`Hits\`, \`Misses\`, \`Evictions\`, and \`Expirations\`.
 2. Increment \`Gets\` once at the top of \`Get\`, then exactly one of \`Hits\` or \`Misses\`. Count an expired read as a miss and an expiration.
@@ -2514,12 +2526,12 @@ evictions=2 expirations=1
 keys=2
 \`\`\``,
     hints: [
-      "Increment `Gets` before the map lookup, then `Misses` in each miss branch and `Hits` only on the path that returns a value.",
-      "For the expired branch, increment `Misses` and `Expirations` together, because an expired read is both.",
-      "`Report` builds one string with `fmt.Sprintf` and `%.1f%%`, then `main` prints it with `fmt.Print`, since the string already ends in a newline.",
+      "Increment `Gets` before the map lookup. Increment `Misses` in each miss branch. Increment `Hits` only on the path that returns a value.",
+      "In the expired branch, increment `Misses` and `Expirations` together. An expired read is both a miss and an expiration.",
+      "In `Report`, build one string with `fmt.Sprintf` and `%.1f%%`. In `main`, print it with `fmt.Print`. The string already ends in a newline.",
     ],
     keyTakeaway:
-      "Count gets once, then exactly one of hits or misses, and keep evictions separate from expirations because one means the cache is too small and the other means it is working. A report built only from counters is stable enough to test.",
+      "Count each get once, then count it as a hit or a miss. Keep evictions apart from expirations. Evictions mean the cache is too small. Expirations mean the cache is working. A report from counters only is stable enough for a test.",
     starterCode: `package main
 
 import (

@@ -8,9 +8,10 @@ export const MODULE_19_LESSONS: Lesson[] = [
     slug: "unit-testing",
     explanationMarkdown: `# Unit Testing
 
-Shipping a change without tests means you only find out a helper broke when a user hits it. Go builds a test runner right into the \`go\` command, so you do not need to install or configure a separate framework.
+A unit test is a small test for one function. It checks one result. It does not run your whole program.
+Go includes a test runner in the \`go\` command. You do not install or configure a separate framework.
 
-Test files live next to the code they test and end in \`_test.go\`:
+Test files sit next to the code that they test. Test file names end in \`_test.go\`:
 
 \`\`\`go
 // math_test.go
@@ -26,36 +27,38 @@ func TestAdd(t *testing.T) {
 }
 \`\`\`
 
-Run \`go test ./...\` from your module root to compile and run every test in the repository.
+Run \`go test ./...\` from your module root. This compiles your code and runs every test.
 
-## Naming rules that go test looks for
+## Naming rules for test files and functions
 
-Go's test runner relies on strict naming conventions instead of annotations or config files:
+Go finds tests by name. You do not use annotations or config files.
 
-- **File name:** must end in \`_test.go\`. The \`go build\` command ignores these files when building your production binary.
-- **Function name:** must start with \`Test\` followed by an uppercase letter or digit, like \`TestAdd\` or \`TestParseV2\`.
-- **Signature:** must take a single \`*testing.T\` parameter and return nothing.
+- **File name:** The file name must end in \`_test.go\`. The \`go build\` command ignores these files when it builds your production binary.
+- **Function name:** The function name must start with \`Test\`. The next letter must be uppercase, or a digit. Examples: \`TestAdd\` and \`TestParseV2\`.
+- **Signature:** A signature is the function's parameters and return values. The function must take one \`*testing.T\` parameter. It must return nothing. \`*testing.T\` is the type for a test.
 
-> **Gotcha:** if you name a function \`Testadd\` with a lowercase \`a\`, \`go test\` silently skips it without warning. Always capitalize the next letter.
+> **Gotcha:** If you name a function \`Testadd\` with a lowercase \`a\`, \`go test\` skips it. It shows no warning. Always use an uppercase letter after \`Test\`.
 
-## Reporting failures with Errorf and Fatalf
+## How to report a failure with Errorf and Fatalf
 
-You have two main ways to fail a test on \`t\`:
+\`t\` is the test value. You use it to report a failure.
 
-- \`t.Errorf(format, args...)\` marks the test as failed and keeps running the rest of the function. Use this when you want to see all broken assertions in one run.
-- \`t.Fatalf(format, args...)\` marks the test as failed and stops that test function immediately. Use this when continuing would panic, such as after a failed setup step or a non-nil \`err\`.
+- \`t.Errorf(format, args...)\` marks the test as failed. It keeps running the rest of the function. Use this when you want to see all failed checks in one run.
+- \`t.Fatalf(format, args...)\` marks the test as failed. It stops that test function at once. Use this when continuing would panic. This happens after a failed setup step or a non-nil \`err\`.
 
-Write failure messages in \`got X, want Y\` order. When a test fails in CI, that single line tells you what happened without opening the file.
+Write failure messages in \`got X, want Y\` order. CI is the system that runs tests automatically. That one line tells you what failed. You do not need to open the file.
 
-## Making helpers point to the real line
+## How to use t.Helper() in a helper
 
-When you extract a repeated check into a helper function, failures report the line inside the helper instead of the test line that called it. Call \`t.Helper()\` as the first line of any test helper so Go reports the caller's line number instead.
+A helper is a small function that you reuse in tests.
+When you move a repeated check into a helper function, the failure reports the line inside the helper. It does not report the test line that called the helper.
+Call \`t.Helper()\` as the first line of any test helper. Go then reports the caller's line number.
 
-Keep unit tests fast, deterministic, and focused on one function or behavior at a time.`,
-    exercise: `You are adding a basic \`add(a, b int) int\` helper to a billing package and want a quick sanity check before opening a pull request.
+Keep unit tests fast. Keep them deterministic. Deterministic means the test gives the same result every run. Test one function or one behavior at a time.`,
+    exercise: `Write a check for the \`add(a, b int) int\` function.
 
-1. Keep the \`add(a, b int) int\` function that returns \`a + b\`.
-2. In \`main\`, verify that \`add(2, 3)\` equals \`5\`, panicking with a \`got %d, want 5\` message if it does not.
+1. Keep the \`add(a, b int) int\` function. It returns \`a + b\`.
+2. In \`main\`, check that \`add(2, 3)\` equals \`5\`. If it does not equal \`5\`, panic with a \`got %d, want 5\` message.
 3. Print \`PASS: TestAdd\` when the check succeeds.
 
 \`\`\`
@@ -63,12 +66,12 @@ Expected output:
 PASS: TestAdd
 \`\`\``,
     hints: [
-      "Think about how a unit test checks an actual result against an expected value and fails loudly on mismatch.",
-      "Compare `add(2, 3)` to `5` inside an `if` statement and call `panic` if they differ.",
+      "Use `add(2, 3)` to get the actual result. Compare it to the expected value `5`.",
+      "Compare `add(2, 3)` to `5` inside an `if` statement. If they differ, panic with `panic(fmt.Sprintf(\"got %d, want 5\", got))`.",
       "Print `PASS: TestAdd` with `fmt.Println(\"PASS: TestAdd\")` after the check passes.",
     ],
     keyTakeaway:
-      "Put tests in `_test.go` files with `func TestXxx(t *testing.T)` and run `go test ./...`. Use `t.Fatalf` for preconditions and `t.Errorf` for independent checks.",
+      "Put tests in `_test.go` files with `func TestXxx(t *testing.T)`, run `go test ./...`, use `t.Fatalf` when the test cannot continue, and use `t.Errorf` for separate checks.",
     starterCode: `package main
 
 import "fmt"
@@ -104,22 +107,22 @@ func main() {
     slug: "integration-testing",
     explanationMarkdown: `# Integration Testing
 
-Unit tests prove your functions work in isolation, but bugs often hide in the glue between layers. A handler might pass the wrong ID format to a service, or a SQL query might fail against a real database schema. Integration tests wire those real pieces together and verify they cooperate.
+An integration test checks that real parts of your program work together. A unit test checks one function alone. An integration test can find a bug between parts. For example, a handler might pass the wrong ID format to a service. A SQL query might fail with a real database schema. SQL is the language you use to ask a database for data. A schema is the set of tables and columns in a database.
 
 Go gives you two built-in ways to keep slow integration tests separate from fast unit tests:
 
 | Mechanism | How you run it | Best for |
 | :--- | :--- | :--- |
-| \`testing.Short()\` | \`go test -short ./...\` | Quick skips in the same file |
-| \`//go:build integration\` | \`go test -tags=integration ./...\` | Suites needing external services |
+| \`testing.Short()\` | \`go test -short ./...\` | Skip tests quickly in the same file |
+| \`//go:build integration\` | \`go test -tags=integration ./...\` | Test suites that need external services |
 
-## Why you should separate slow tests from fast ones
+## Why to separate slow tests from fast tests
 
-If \`go test ./...\` takes 45 seconds because it boots a database container, developers stop running it before every commit. Keep your default \`go test ./...\` under a second by gating network, disk, and database tests behind a flag or build tag.
+If \`go test ./...\` takes 45 seconds, people stop running it before every commit. Booting a database container can cause the 45 seconds. Keep your normal \`go test ./...\` under one second. Put network, disk, and database tests behind a flag or a build tag. A flag is an option you pass to the command. A build tag is a line in a file that says when to include the file.
 
-## Skipping heavy tests with testing.Short()
+## How to skip heavy tests with testing.Short()
 
-Call \`testing.Short()\` at the top of any slow test. When someone passes \`-short\`, the test exits cleanly and shows up as skipped rather than failed:
+Call \`testing.Short()\` at the top of any slow test. \`-short\` is a flag for \`go test\`. When someone passes \`-short\`, the test stops and shows as skipped. It does not show as failed:
 
 \`\`\`go
 func TestUserStoreIntegration(t *testing.T) {
@@ -130,9 +133,9 @@ func TestUserStoreIntegration(t *testing.T) {
 }
 \`\`\`
 
-## Isolating suites with build tags
+## How to separate test suites with build tags
 
-When integration tests need external dependencies like Docker or a staging database, put \`//go:build integration\` on line 1 of the file, followed by a blank line:
+A suite is a group of related tests. Use build tags when a test needs a service outside your code. Examples: Docker or a staging database. Docker runs containers, which are small isolated programs. Put \`//go:build integration\` on line 1 of the file. Put a blank line after it:
 
 \`\`\`go
 //go:build integration
@@ -140,26 +143,26 @@ When integration tests need external dependencies like Docker or a staging datab
 package user_test
 \`\`\`
 
-Normal \`go test ./...\` ignores that file completely. Your CI pipeline can then run unit tests on every push and run \`go test -tags=integration ./...\` in a dedicated stage.
+Normal \`go test ./...\` ignores that file. CI is the system that runs tests automatically. CI can run unit tests on every push. CI can run \`go test -tags=integration ./...\` in a separate stage. A stage is one step in CI.
 
-> **Rule of thumb:** use \`testing.Short()\` when a test only needs local resources and takes a few hundred milliseconds; use \`//go:build integration\` when a test requires external infrastructure.`,
-    exercise: `You are verifying that an in-memory \`Store\` returns the expected user record during an integration check.
+> **Rule of thumb:** Use \`testing.Short()\` when a test needs only local resources and takes a few hundred milliseconds. Use \`//go:build integration\` when a test needs a service outside your code.`,
+    exercise: `Write an integration check for \`Store\`. The check confirms that \`Store\` returns the expected user record.
 
 1. Keep the \`Store\` type as \`map[int]string\`.
-2. Initialize \`s := Store{1: "alice"}\` and verify that \`s[1]\` equals \`"alice"\`, panicking if it does not.
-3. Print \`PASS: Integration\` once the check passes.
+2. Create \`s := Store{1: "alice"}\`. Check that \`s[1]\` equals \`"alice"\`. Panic if it does not equal \`"alice"\`.
+3. Print \`PASS: Integration\` when the check passes.
 
 \`\`\`
 Expected output:
 PASS: Integration
 \`\`\``,
     hints: [
-      "An integration check wires a store and its caller together and verifies the stored data comes back intact.",
-      "Look up key `1` in `s` and compare it to `\"alice\"`.",
-      "Call `fmt.Println(\"PASS: Integration\")` after the `if s[1] != \"alice\"` check.",
+      "Use the `Store` value `s`. Look up key `1` in `s`.",
+      "Compare `s[1]` to `\"alice\"`. Panic if they differ.",
+      "Print the result with `fmt.Println(\"PASS: Integration\")` after the `if s[1] != \"alice\"` check.",
     ],
     keyTakeaway:
-      "Gate slow or external-service tests behind `testing.Short()` or `//go:build integration` so `go test ./...` stays fast enough to run on every save.",
+      "Put slow tests and tests that need external services behind `testing.Short()` or `//go:build integration` so `go test ./...` stays fast.",
     starterCode: `package main
 
 import "fmt"
@@ -197,7 +200,9 @@ func main() {
     slug: "end-to-end-testing",
     explanationMarkdown: `# End-to-End Testing
 
-Testing a handler function directly is hard when it expects an \`http.ResponseWriter\` and an \`*http.Request\`. Spinning up a real server on port 8080 inside every test is worse, because parallel tests collide on the same port. Go's \`net/http/httptest\` package solves both problems by running your full HTTP stack in memory.
+An end-to-end test checks a whole flow, from request to response. For HTTP, it tests your handler with a real request and checks the response.
+A handler is a function that handles an HTTP request. It expects an \`http.ResponseWriter\` and an \`*http.Request\`. \`http.ResponseWriter\` writes the response. \`*http.Request\` holds the request.
+Starting a real server on port 8080 in every test causes a problem. Parallel tests use the same port and collide. Go's \`net/http/httptest\` package runs your full HTTP stack in memory. Memory means it stays inside the test process. It does not use a network port.
 
 \`\`\`go
 rec := httptest.NewRecorder()
@@ -207,17 +212,18 @@ handler.ServeHTTP(rec, req)
 // Inspect rec.Code, rec.Header(), and rec.Body.String()
 \`\`\`
 
-## Calling handlers in memory with NewRecorder
+## How to call handlers in memory with NewRecorder
 
-\`httptest.NewRecorder()\` implements \`http.ResponseWriter\`. Instead of writing bytes to a network socket, it captures the status code, headers, and body in memory. Pair it with \`httptest.NewRequest\`, which builds a valid server-side \`*http.Request\` without returning an error.
+\`httptest.NewRecorder()\` implements \`http.ResponseWriter\`. To implement means to provide the required methods. A socket is a network connection point. NewRecorder does not write bytes to a socket. It saves the status code, headers, and body in memory. Headers are extra information sent with the response.
+Use \`httptest.NewRequest\` with NewRecorder. It builds a valid \`*http.Request\` for a server. It returns no error.
 
-Call \`handler.ServeHTTP(rec, req)\` on your router or \`http.HandlerFunc\`. That single call exercises your routing, middleware, JSON encoding, and status codes in one pass.
+Call \`handler.ServeHTTP(rec, req)\` on your router or \`http.HandlerFunc\`. That one call runs routing, middleware, JSON encoding, and status codes. Routing picks the handler for a path. Middleware runs code before or after the handler. JSON encoding turns data into JSON text.
 
-> **Why it matters:** in-memory \`httptest\` checks never fail with "address already in use" when CI runs packages in parallel, and each request finishes in microseconds.
+> **Why it matters:** In-memory \`httptest\` checks do not fail with "address already in use" when CI runs packages in parallel. Each request finishes in microseconds. A microsecond is one millionth of a second.
 
-## When you actually need httptest.NewServer
+## When to use httptest.NewServer
 
-\`NewRecorder\` does not open a TCP socket. If you are testing an HTTP client, redirect behavior, or timeouts over a real network connection, use \`httptest.NewServer(handler)\` instead:
+\`NewRecorder\` does not open a TCP socket. TCP is the protocol for network connections. Use \`httptest.NewServer(handler)\` when you test an HTTP client, redirect behavior, or timeouts over a real network connection:
 
 \`\`\`go
 srv := httptest.NewServer(handler)
@@ -226,30 +232,31 @@ defer srv.Close()
 resp, err := srv.Client().Get(srv.URL + "/health")
 \`\`\`
 
-\`NewServer\` binds to an unused ephemeral port on \`127.0.0.1\` and gives you \`srv.URL\`. Always call \`defer srv.Close()\` so the background server shuts down when the test ends.
+\`NewServer\` uses an unused ephemeral port on \`127.0.0.1\`. Ephemeral means the system picks a free port. It gives you \`srv.URL\`. Always call \`defer srv.Close()\`. This shuts down the background server when the test ends.
 
-## What to check on the response
+## What to check in the response
 
-Check \`rec.Code\` first, then headers like \`Content-Type\`, and finally \`rec.Body.String()\` or JSON decoding. Checking status codes before decoding the body prevents confusing JSON parse errors when a route returns \`404\` or \`500\`.
+Check \`rec.Code\` first. Then check headers like \`Content-Type\`. Then check \`rec.Body.String()\` or decode the JSON. Decoding means turning JSON text back into data.
+Check the status code before you decode the body. If a route returns \`404\` or \`500\`, you get a clear error. You do not get a confusing JSON parse error.
 
-Prefer \`httptest.NewRecorder\` for testing your own handlers, and reach for \`httptest.NewServer\` when testing an HTTP client.`,
-    exercise: `You need an end-to-end check for a \`/health\` endpoint before deploying a service.
+Use \`httptest.NewRecorder\` to test your own handlers. Use \`httptest.NewServer\` to test an HTTP client.`,
+    exercise: `Write an end-to-end check for a \`/health\` endpoint.
 
-1. Create an \`http.HandlerFunc\` that writes \`http.StatusOK\` and the body \`"ok"\`.
-2. Create a recorder with \`httptest.NewRecorder()\` and send a \`GET /health\` request with \`httptest.NewRequest\`.
-3. Call \`h.ServeHTTP(rec, ...)\` and print \`status=200 body=ok\` using \`rec.Code\` and \`rec.Body.String()\`.
+1. Create an \`http.HandlerFunc\`. It writes \`http.StatusOK\` and the body \`"ok"\`.
+2. Create a recorder with \`httptest.NewRecorder()\`. Create a \`GET /health\` request with \`httptest.NewRequest\`.
+3. Call \`h.ServeHTTP(rec, ...)\`. Print \`status=200 body=ok\` using \`rec.Code\` and \`rec.Body.String()\`.
 
 \`\`\`
 Expected output:
 status=200 body=ok
 \`\`\``,
     hints: [
-      "Use `net/http/httptest` to invoke an `http.Handler` in memory without binding a port.",
-      "Pass `rec := httptest.NewRecorder()` and `httptest.NewRequest(\"GET\", \"/health\", nil)` to `h.ServeHTTP`.",
-      "Format the result with `fmt.Printf(\"status=%d body=%s\\n\", rec.Code, rec.Body.String())`.",
+      "Use `net/http/httptest`. It calls an `http.Handler` in memory. It uses no port.",
+      "Create `rec := httptest.NewRecorder()`. Create the request with `httptest.NewRequest(\"GET\", \"/health\", nil)`. Pass both to `h.ServeHTTP`.",
+      "Print the result with `fmt.Printf(\"status=%d body=%s\\n\", rec.Code, rec.Body.String())`.",
     ],
     keyTakeaway:
-      "`net/http/httptest` lets you exercise your real HTTP router, middleware, and serialization in memory with zero port conflicts.",
+      "`net/http/httptest` runs your real HTTP router, middleware, and serialization in memory, so tests have no port conflicts.",
     starterCode: `package main
 
 import (
@@ -295,7 +302,8 @@ func main() {
     slug: "table-driven-tests",
     explanationMarkdown: `# Table-Driven Tests
 
-When you test a function against five or ten inputs, copying the same test body five times creates a mess. Every time the function signature changes, you have to edit five nearly identical blocks. Go's answer is the table-driven test: a slice of structs holding inputs and expected outputs, paired with one loop.
+A table-driven test is one test that checks many inputs. Each input has one expected output. You store the inputs and expected outputs in a slice of structs. A slice is a list of values. A struct is a type that groups named fields. You run one loop over the slice.
+If you copy the same test body five times, you must edit five similar blocks when the function signature changes. A signature is the function's parameters and return values.
 
 \`\`\`go
 cases := []struct {
@@ -314,40 +322,40 @@ for _, tc := range cases {
 }
 \`\`\`
 
-## Why copy-pasting test functions breaks down
+## Why copied test functions cause problems
 
-Duplicate test functions hide missing edge cases. When all cases sit together in a slice, you can scan the table in two seconds and spot that zero, negative numbers, or empty strings are missing. Adding a new edge case takes one line instead of a whole new function.
+Copied test functions hide missing cases. An edge case is an input at a limit, like zero or an empty string. When all cases sit in one slice, you can scan the table in two seconds. You can see if zero, negative numbers, or empty strings are missing. Adding a new edge case takes one line. You do not write a whole new function.
 
-## Naming every row in the table
+## How to name every row in the table
 
-Always include a \`name string\` field as the first field in your struct. When row 7 fails in CI, \`"empty input: got 0, want 1"\` tells you why it failed far faster than \`"case 7 failed"\`.
+Always put a \`name string\` field first in your struct. The name describes the case. When row 7 fails in CI, \`"empty input: got 0, want 1"\` explains the failure. It is faster to read than \`"case 7 failed"\`.
 
-You can also use a \`map[string]struct{ ... }\` where the map key is the test name. Maps iterate in random order, which helps catch tests that accidentally depend on running in sequence.
+You can also use a \`map[string]struct{ ... }\`. The map key is the test name. A map is a collection of key and value pairs. Maps run in random order. Random order helps you find tests that depend on running in sequence.
 
-## Keeping the loop body simple
+## How to keep the loop body simple
 
-Put everything that varies between cases into the struct fields: inputs, expected output, and \`wantErr bool\`. Avoid writing \`if tc.name == "special"\` inside the loop.
+Put all values that change between cases in the struct fields. Use fields for inputs, expected output, and \`wantErr bool\`. Do not write \`if tc.name == "special"\` inside the loop.
 
-> **Gotcha:** if your loop body needs branches for specific test names, that case does not belong in the table. Split it into its own test function so both stay easy to read.
+> **Gotcha:** If your loop needs branches for specific test names, that case does not belong in the table. Put it in its own test function. Both tests stay easy to read.
 
-Use a table whenever two or more test cases share the same setup and assertion shape.`,
-    exercise: `You are testing an \`abs(n int) int\` math helper across negative, zero, and positive inputs.
+Use a table when two or more test cases use the same setup and the same check.`,
+    exercise: `Write a table-driven test for \`abs(n int) int\`. Test negative, zero, and positive inputs.
 
-1. Keep \`abs(n int) int\` returning \`-n\` for negative numbers and \`n\` otherwise.
+1. Keep \`abs(n int) int\`. It returns \`-n\` for negative numbers. It returns \`n\` for other numbers.
 2. Define a slice \`cases\` with rows \`{"neg", -5, 5}\`, \`{"zero", 0, 0}\`, and \`{"pos", 3, 3}\`.
-3. Loop over \`cases\`, panic with \`tc.name\` on mismatch, and print \`3/3 cases passed\` at the end.
+3. Loop over \`cases\`. Panic with \`tc.name\` when a result does not match. Print \`3/3 cases passed\` at the end.
 
 \`\`\`
 Expected output:
 3/3 cases passed
 \`\`\``,
     hints: [
-      "Group the test inputs and expected outputs into a slice of anonymous structs.",
-      "Range over `cases`, call `abs(tc.in)`, and compare it with `tc.want`.",
+      "Use a slice of anonymous structs. Put the test inputs and expected outputs in the slice.",
+      "Range over `cases`. Call `abs(tc.in)`. Compare the result with `tc.want`.",
       "Print the summary with `fmt.Printf(\"%d/%d cases passed\\n\", len(cases), len(cases))`.",
     ],
     keyTakeaway:
-      "Table-driven tests store inputs and expected results in a `[]struct` slice so adding new edge cases takes one line.",
+      "A table-driven test stores inputs and expected results in a `[]struct` slice, so you add a new case with one line.",
     starterCode: `package main
 
 import "fmt"
@@ -413,10 +421,17 @@ func main() {
     slug: "subtests",
     explanationMarkdown: `# Subtests
 
-\`t.Run(tc.name, func(t *testing.T) { ... })\` creates isolated subtests so you can run a single case with \`go test -run TestFoo/neg\` and parallelize with \`t.Parallel()\`.`,
-    exercise: `Simulate subtest runner output for two named subtests \`"valid"\` and \`"empty"\`.`,
-    hints: ["Write a helper `runSubtest(name string, fn func())`.", "Print `--- PASS: <name>`."],
-    keyTakeaway: "`t.Run` gives every table row its own isolated test lifecycle and `-run` filterability.",
+A subtest is a test inside a test. It checks one case.
+\`t.Run(tc.name, func(t *testing.T) { ... })\` creates a subtest for one table row. Each subtest runs alone. A failure in one subtest does not stop the others.
+You can run one subtest with \`go test -run TestFoo/neg\`. \`TestFoo\` is the parent test. \`neg\` is the subtest name.
+Call \`t.Parallel()\` inside a subtest to run subtests at the same time. Parallel means at the same time.`,
+    exercise: `Write subtest output for two named subtests, \`"valid"\` and \`"empty"\`.
+
+1. Write a helper \`runSubtest(name string, fn func())\`.
+2. Call the helper for \`"valid"\` and for \`"empty"\`.
+3. In the helper, run \`fn()\`. Then print \`--- PASS: <name>\` for each subtest.`,
+    hints: ["Use a helper function named `runSubtest`. It takes a name and a function.", "In the helper, call `fn()` first. Then print the pass line.", "Print the result with `fmt.Println(\"--- PASS:\", name)`."],
+    keyTakeaway: "`t.Run` gives each table row its own subtest, so you can run one case with `-run` or run cases in parallel with `t.Parallel()`.",
     starterCode: `package main
 
 import "fmt"
@@ -454,10 +469,16 @@ func main() {
     slug: "test-fixtures",
     explanationMarkdown: `# Test fixtures
 
-Store sample JSON/golden files in a \`testdata/\` directory (ignored by \`go build\`), and use \`t.TempDir()\` + \`t.Cleanup()\` for automatic per-test cleanup.`,
-    exercise: `Create a temporary test directory with \`os.MkdirTemp\`, clean it up with \`defer os.RemoveAll\`, and print \`cleaned\`.`,
-    hints: ["Use `os.MkdirTemp(\"\", \"fixture-*\")`.", "Defer `os.RemoveAll(dir)`.", "Print `cleaned`."],
-    keyTakeaway: "Use `testdata/` for static fixtures and `t.TempDir()` for writable per-test directories.",
+A test fixture is sample data or a sample file that a test uses.
+Store sample JSON files and golden files in a \`testdata/\` directory. A golden file is a file with the expected output. \`go build\` ignores the \`testdata/\` directory.
+Use \`t.TempDir()\` for a temporary directory that one test can write to. Use \`t.Cleanup()\` to remove the directory when the test ends. Cleanup runs automatically.`,
+    exercise: `Create a temporary test directory and remove it when the program ends.
+
+1. Create a directory with \`os.MkdirTemp\`.
+2. Remove the directory with \`defer os.RemoveAll\`. Defer runs the removal when \`main\` ends.
+3. Print \`cleaned\`.`,
+    hints: ["Use `os.MkdirTemp(\"\", \"fixture-*\")` to create the directory.", "Remove it with `defer os.RemoveAll(dir)`.", "Print the result with `fmt.Println(\"cleaned\")`."],
+    keyTakeaway: "Use `testdata/` for fixed sample files and `t.TempDir()` for a writable temporary directory for one test.",
     starterCode: `package main
 
 import (
@@ -493,10 +514,15 @@ func main() {
     slug: "test-coverage",
     explanationMarkdown: `# Test coverage
 
-Run \`go test -cover ./...\` to print line coverage, or \`go test -coverprofile=cov.out && go tool cover -html=cov.out\` to inspect uncovered branches visually.`,
-    exercise: `Print the two commands to generate and view an HTML Go coverage report.`,
-    hints: ["Print `go test -coverprofile=cov.out ./...` and `go tool cover -html=cov.out`."],
-    keyTakeaway: "Use `-coverprofile` + `go tool cover -html` to spot untested error paths, not just chase 100% vanity metrics.",
+Test coverage is the share of your code that tests run. It is usually a percent.
+Run \`go test -cover ./...\` to print line coverage. Line coverage means the percent of lines that tests run.
+Run \`go test -coverprofile=cov.out && go tool cover -html=cov.out\` to view the result in HTML. HTML is the language of web pages. You can see uncovered branches in the report. A branch is a different path in code, like an \`if\` or \`else\` path.`,
+    exercise: `Print the two commands for a Go coverage report in HTML.
+
+1. Print \`go test -coverprofile=cov.out ./...\`.
+2. Print \`go tool cover -html=cov.out\`.`,
+    hints: ["Use `fmt.Println` for each command.", "Print `go test -coverprofile=cov.out ./...` on one line. Print `go tool cover -html=cov.out` on the next line.", "Use `fmt.Println(\"go tool cover -html=cov.out\")` for the second line."],
+    keyTakeaway: "Use `-coverprofile` and `go tool cover -html` to find code that tests do not run, such as error paths.",
     starterCode: `package main
 
 import "fmt"
@@ -524,10 +550,17 @@ func main() {
     slug: "benchmarks",
     explanationMarkdown: `# Benchmarks
 
-Benchmark functions are named \`func BenchmarkXxx(b *testing.B)\` and run with \`go test -bench=. -benchmem\`, reporting ns/op, B/op, and allocs/op.`,
-    exercise: `Time 1,000 iterations of a function using \`time.Since(start)\` and print \`bench_done=true\`.`,
-    hints: ["Record `start := time.Now()`.", "Loop 1000 times.", "Print `bench_done=true`."],
-    keyTakeaway: "Always pass `-benchmem` when benchmarking so you optimize both latency (ns/op) and allocations (B/op).",
+A benchmark is a test that measures speed and memory use.
+Name benchmark functions \`func BenchmarkXxx(b *testing.B)\`. \`b\` is a \`*testing.B\` value. Run them with \`go test -bench=. -benchmem\`.
+The report shows \`ns/op\`, \`B/op\`, and \`allocs/op\`. \`ns/op\` is nanoseconds per operation. \`B/op\` is bytes allocated per operation. \`allocs/op\` is allocations per operation.`,
+    exercise: `Measure how long 1,000 loop iterations take.
+
+1. Record the start time with \`time.Now()\`.
+2. Loop 1000 times.
+3. Call \`time.Since(start)\`.
+4. Print \`bench_done=true\`.`,
+    hints: ["Use `time.Now()` to record the start time.", "Run the loop 1000 times. Then call `time.Since(start)`.", "Use `fmt.Println(\"bench_done=true\", sum > 0)` to print the result."],
+    keyTakeaway: "Pass `-benchmem` when you benchmark so you measure both speed in `ns/op` and memory use in `B/op`.",
     starterCode: `package main
 
 import (
@@ -571,10 +604,17 @@ func main() {
     slug: "fuzz-testing",
     explanationMarkdown: `# Fuzz testing
 
-Built into Go since 1.18! Write \`func FuzzParse(f *testing.F)\`, seed with \`f.Add(...)\`, and run \`go test -fuzz=FuzzParse\` to automatically discover edge-case panics.`,
-    exercise: `Test a \`reverse(s string) string\` property check (reversing twice equals original) across multiple seed inputs.`,
-    hints: ["Write `reverse` over `[]rune`.", "Verify `reverse(reverse(s)) == s`.", "Print `fuzz_property=ok`."],
-    keyTakeaway: "Fuzzing discovers unexpected UTF-8, empty-slice, and boundary panics that hand-written unit tests miss.",
+Fuzz testing feeds many inputs to your code. It finds inputs that cause panics. It is built into Go since 1.18.
+Write \`func FuzzParse(f *testing.F)\`. Seed it with \`f.Add(...)\`. A seed is a starting input.
+Run \`go test -fuzz=FuzzParse\`. Go then creates new inputs and tests them. It finds edge-case panics. An edge case is an input at a limit, like an empty string.`,
+    exercise: `Write a property check for \`reverse(s string) string\`. Reversing a string twice must give the original string.
+
+1. Write \`reverse\` over \`[]rune\`. A rune is one character.
+2. Check each seed input in the list.
+3. Verify \`reverse(reverse(s)) == s\` for each input.
+4. Print \`fuzz_property=ok\`.`,
+    hints: ["Use `[]rune(s)` in `reverse` so you handle all characters.", "Compare `reverse(reverse(s))` to `s` for each seed input.", "Print the result with `fmt.Println(\"fuzz_property=ok\")`."],
+    keyTakeaway: "Fuzz testing finds panics with UTF-8 text, empty slices, and boundary inputs that hand-written unit tests often miss.",
     starterCode: `package main
 
 import "fmt"
@@ -626,10 +666,17 @@ func main() {
     slug: "mocking",
     explanationMarkdown: `# Mocking
 
-Because Go interfaces are implicit and small, **hand-written struct fakes/stubs** are often cleaner and easier to maintain than reflection-based mocking frameworks.`,
-    exercise: `Create a \`FakeMailer\` implementing \`Mailer\` (\`Send(to string) error\`) that records sent recipients.`,
-    hints: ["Define `type Mailer interface { Send(to string) error }`.", "Append `to` to `f.Sent` inside `FakeMailer.Send`.", "Print `sent=1`."],
-    keyTakeaway: "Small interfaces let you write simple 5-line in-memory fakes in tests with zero framework magic.",
+Mocking means you use a fake object in a test. The fake replaces a real dependency.
+Go interfaces are implicit and small. Implicit means a type meets an interface when it has the required methods. You do not declare that it implements the interface.
+For this reason, **hand-written struct fakes and stubs** often work well. A fake records what code calls on it. A stub returns fixed values. They are easier to maintain than mocking frameworks that use reflection. Reflection means code that inspects types at run time.`,
+    exercise: `Write a \`FakeMailer\` that records sent recipients.
+
+1. Define \`type Mailer interface { Send(to string) error }\`.
+2. Define \`FakeMailer\` with a \`Sent []string\` field.
+3. In \`FakeMailer.Send\`, append \`to\` to \`f.Sent\` and return \`nil\`.
+4. Call \`Send("ada@go.dev")\` through \`Mailer\`. Print \`sent=1\`.`,
+    hints: ["Define `type Mailer interface { Send(to string) error }`.", "In `FakeMailer.Send`, append `to` to `f.Sent` with `f.Sent = append(f.Sent, to)`.", "Print the count with `fmt.Printf(\"sent=%d\\n\", len(fm.Sent))`."],
+    keyTakeaway: "Small Go interfaces let you write a simple in-memory fake in about 5 lines, with no mocking framework.",
     starterCode: `package main
 
 import "fmt"
@@ -679,10 +726,17 @@ func main() {
     slug: "testify",
     explanationMarkdown: `# Testify
 
-\`github.com/stretchr/testify\` provides \`assert\` / \`require\` helpers (\`require.NoError\`, \`assert.Equal\`). \`require\` stops the test immediately on failure (like \`t.Fatal\`); \`assert\` records failure and continues (like \`t.Error\`).`,
-    exercise: `Write tiny \`requireEqual(got, want int)\` helper mirroring Testify's fail-fast behavior.`,
-    hints: ["Panic or fail if `got != want`.", "Test `requireEqual(42, 42)`.", "Print `requireEqual: pass`."],
-    keyTakeaway: "Use `require` for preconditions (like `err == nil`) and `assert` for checking multiple fields at once.",
+Testify is a test library. Its import path is \`github.com/stretchr/testify\`.
+It provides \`assert\` and \`require\` helpers. Examples: \`require.NoError\` and \`assert.Equal\`.
+\`require\` stops the test at once when a check fails. This is like \`t.Fatal\`.
+\`assert\` records the failure and continues the test. This is like \`t.Error\`.`,
+    exercise: `Write a small \`requireEqual(got, want int)\` helper. It must fail fast, like Testify's \`require\`.
+
+1. Compare \`got\` with \`want\`.
+2. Panic if \`got != want\`.
+3. Call \`requireEqual(42, 42)\`. Print \`requireEqual: pass\`.`,
+    hints: ["Use an `if` statement. Check `got != want`.", "Panic with `panic(fmt.Sprintf(\"got %d, want %d\", got, want))` if the values differ.", "Print the result with `fmt.Println(\"requireEqual: pass\")`."],
+    keyTakeaway: "Use `require` for checks that must pass before the test continues, such as `err == nil`, and use `assert` to check several fields at once.",
     starterCode: `package main
 
 import "fmt"
@@ -722,10 +776,14 @@ func main() {
     slug: "gomock",
     explanationMarkdown: `# GoMock
 
-\`go.uber.org/mock\` (\`mockgen\`) generates type-safe mock implementations from Go interfaces using \`//go:generate mockgen ...\`—useful when mocking large external interfaces you don't own.`,
-    exercise: `Print the standard \`//go:generate\` directive used with \`mockgen\`.`,
-    hints: ["Print `//go:generate mockgen -source=repo.go -destination=mock_repo.go`."],
-    keyTakeaway: "Use `mockgen` for large third-party interfaces; prefer simple hand-written fakes for small 1–3 method interfaces.",
+GoMock creates mock implementations from Go interfaces. A mock is a fake object that a test controls. A mock implementation is code that acts like the real type.
+\`go.uber.org/mock\` is the library. \`mockgen\` is its code generator. Type-safe means Go checks the types at compile time.
+Run \`mockgen\` with a \`//go:generate mockgen ...\` line in your code. Use it for large external interfaces that you do not own.`,
+    exercise: `Print the \`//go:generate\` directive for \`mockgen\`.
+
+1. Print \`//go:generate mockgen -source=repo.go -destination=mock_repo.go\`.`,
+    hints: ["Use `fmt.Println` to print one line.", "Print the directive as plain text.", "Use `fmt.Println(\"//go:generate mockgen -source=repo.go -destination=mock_repo.go\")`."],
+    keyTakeaway: "Use `mockgen` for large third-party interfaces, and use simple hand-written fakes for interfaces with 1 to 3 methods.",
     starterCode: `package main
 
 import "fmt"
@@ -751,10 +809,16 @@ func main() {
     slug: "debugging-with-delve",
     explanationMarkdown: `# Debugging with Delve
 
-**Delve** (\`dlv\`) is Go's dedicated debugger. Unlike \`gdb\`, Delve understands goroutines, channels, slices, and Go interfaces natively (\`dlv debug\`, \`dlv test\`, \`b main.go:12\`, \`grs\`).`,
-    exercise: `Print the three core Delve commands: \`dlv debug\`, \`dlv test\`, and \`dlv attach\`.`,
-    hints: ["Print each command on its own line."],
-    keyTakeaway: "Delve (`dlv`) is Go-aware—use `grs` to inspect all active goroutines at any breakpoint.",
+Delve is the debugger for Go. The command is \`dlv\`. A debugger is a tool that lets you pause a program and inspect it.
+Unlike \`gdb\`, Delve understands Go types directly. It understands goroutines, channels, slices, and Go interfaces. A goroutine is a function that runs at the same time as other code. A channel sends values between goroutines.
+Commands: \`dlv debug\` runs a program in the debugger. \`dlv test\` runs tests in the debugger. \`b main.go:12\` sets a breakpoint at line 12 in \`main.go\`. A breakpoint pauses the program. \`grs\` lists all goroutines.`,
+    exercise: `Print three Delve commands.
+
+1. Print \`dlv debug\`.
+2. Print \`dlv test\`.
+3. Print \`dlv attach\`.`,
+    hints: ["Use `fmt.Println` for each command.", "Print each command on its own line.", "Use `fmt.Println(\"dlv debug\")`, `fmt.Println(\"dlv test\")`, and `fmt.Println(\"dlv attach\")`."],
+    keyTakeaway: "Delve (`dlv`) understands Go types, and `grs` lists all active goroutines at a breakpoint.",
     starterCode: `package main
 
 import "fmt"
@@ -784,10 +848,16 @@ func main() {
     slug: "debugging-in-vs-code",
     explanationMarkdown: `# Debugging in VS Code
 
-VS Code's Go extension uses Delve under the hood. You can click **debug test** right above any \`TestXxx\` function or configure \`.vscode/launch.json\` to attach to running binaries.`,
-    exercise: `Print a minimal VS Code \`launch.json\` mode (\`"debug"\`) and program path (\`"\${workspaceFolder}"\`).`,
-    hints: ["Print `mode=debug program=${workspaceFolder}`."],
-    keyTakeaway: "Click \"debug test\" CodeLens directly above any `func TestXxx` in VS Code to step through failing tests.",
+VS Code is a code editor. Its Go extension uses Delve to debug Go code.
+Click **debug test** above any \`TestXxx\` function. VS Code runs that test in Delve. CodeLens is the small text above a function that you can click.
+Or configure \`.vscode/launch.json\`. This file sets how VS Code starts the debugger. You can attach to a running binary. Attach means the debugger connects to a program that is already running.`,
+    exercise: `Print a minimal VS Code \`launch.json\` setting.
+
+1. Print the mode \`"debug"\`.
+2. Print the program path \`"\${workspaceFolder}"\`. \`\${workspaceFolder}\` is the folder you opened in VS Code.
+3. Print the result as \`mode=debug program=\${workspaceFolder}\`.`,
+    hints: ["Use `fmt.Println` to print one line.", "Print `mode=debug` and `program=${workspaceFolder}`.", "Use `fmt.Println(\"mode=debug program=${workspaceFolder}\")`."],
+    keyTakeaway: "Click the \"debug test\" CodeLens above any `func TestXxx` in VS Code to step through a failing test.",
     starterCode: `package main
 
 import "fmt"
@@ -813,10 +883,17 @@ func main() {
     slug: "race-detection",
     explanationMarkdown: `# Race detection
 
-Running \`go test -race ./...\` instruments every memory read and write at compile time, catching concurrent map writes, unsynchronized shared counters, and WaitGroup races.`,
-    exercise: `Run a race-free concurrent calculation using a \`chan int\` and print \`race_free=true\`.`,
-    hints: ["Send result over a channel instead of mutating a shared var without a lock.", "Print `race_free=true`."],
-    keyTakeaway: "Make `go test -race ./...` mandatory in your CI pipeline.",
+A race condition is a bug where two goroutines access the same data at the same time and the result depends on timing.
+Run \`go test -race ./...\` to find race conditions. At compile time, Go adds checks to every memory read and write. Compile time is when Go builds your code.
+The race detector finds concurrent map writes, unsynchronized shared counters, and WaitGroup races. Concurrent means at the same time. Unsynchronized means code has no lock or channel to control access. A lock is a tool that permits only one goroutine at a time. A WaitGroup waits for a group of goroutines to finish.`,
+    exercise: `Write a concurrent calculation with no race. Use a \`chan int\`.
+
+1. Create \`ch := make(chan int, 1)\`. A channel sends values between goroutines.
+2. In a goroutine, send \`100\` on \`ch\`.
+3. Receive the value from \`ch\`.
+4. Print \`race_free=true\`.`,
+    hints: ["Send the result over a channel. Do not change a shared variable without a lock.", "Receive the value with `_ = <-ch`.", "Print the result with `fmt.Println(\"race_free=true\")`."],
+    keyTakeaway: "Run `go test -race ./...` in CI on every change to find race conditions.",
     starterCode: `package main
 
 import "fmt"
@@ -848,14 +925,18 @@ func main() {
     slug: "profiling-tests",
     explanationMarkdown: `# Profiling tests
 
+Profiling measures where a program spends time and memory. A profile is data that shows this use.
 Capture CPU and memory profiles directly from benchmarks:
 \`\`\`bash
 go test -bench=. -cpuprofile=cpu.prof -memprofile=mem.prof
 go tool pprof -http=:8081 cpu.prof
-\`\`\``,
-    exercise: `Print the \`go test\` command that captures both CPU and memory profiles.`,
-    hints: ["Print `go test -bench=. -cpuprofile=cpu.prof -memprofile=mem.prof`."],
-    keyTakeaway: "Combine `-bench=.` with `-cpuprofile` and `-memprofile` to pinpoint hotspots with `go tool pprof`.",
+\`\`\`
+\`-cpuprofile=cpu.prof\` saves CPU use to \`cpu.prof\`. \`-memprofile=mem.prof\` saves memory use to \`mem.prof\`. \`go tool pprof\` reads a profile. A hotspot is code that uses the most time or memory.`,
+    exercise: `Print the \`go test\` command that captures CPU and memory profiles.
+
+1. Print \`go test -bench=. -cpuprofile=cpu.prof -memprofile=mem.prof\`.`,
+    hints: ["Use `fmt.Println` to print one line.", "Print the full `go test` command as plain text.", "Use `fmt.Println(\"go test -bench=. -cpuprofile=cpu.prof -memprofile=mem.prof\")`."],
+    keyTakeaway: "Combine `-bench=.` with `-cpuprofile` and `-memprofile`, then use `go tool pprof` to find hotspots.",
     starterCode: `package main
 
 import "fmt"

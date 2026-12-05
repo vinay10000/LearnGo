@@ -8,9 +8,9 @@ export const MODULE_24_LESSONS: Lesson[] = [
     slug: "secure-coding-practices",
     explanationMarkdown: `# Secure Coding Practices
 
-Most security bugs in Go do not come from memory corruption. They come from trusting input, leaking timing signals, or shipping dependencies with known flaws. Go gives you a strong standard library to stop these bugs early, as long as you use the right primitives.
+Secure coding practices are habits that prevent common security bugs. A constant-time compare checks secrets without leaking how many bytes matched. A timing attack uses response time to guess a secret byte by byte.
 
-Here are the core defensive habits for everyday Go code:
+Most security bugs in Go do not come from memory corruption. They come from trusting input, leaking timing signals, or shipping dependencies with known flaws. Go's standard library has tools to stop these bugs.
 
 | Practice | Standard Tool | What It Prevents |
 | :--- | :--- | :--- |
@@ -21,9 +21,9 @@ Here are the core defensive habits for everyday Go code:
 
 ## Why standard string equality leaks secrets
 
-When you write \`token == expected\`, Go compares bytes from left to right and returns \`false\` on the first mismatch. An attacker measuring response times over thousands of requests can tell how many leading bytes matched. Guessing a 32-byte key drops from an impossible search to a few hundred guesses per byte.
+When you write \`token == expected\`, Go compares bytes from left to right. It returns \`false\` on the first mismatch. An attacker can measure response times over thousands of requests. The attacker can tell how many leading bytes matched. Guessing a 32-byte key then takes a few hundred guesses per byte. This is not an impossible search.
 
-\`crypto/subtle.ConstantTimeCompare\` always inspects every byte in both slices when their lengths match. It returns \`1\` if they are equal and \`0\` otherwise.
+\`crypto/subtle.ConstantTimeCompare\` always checks every byte in both slices when their lengths match. It returns \`1\` if they are equal. It returns \`0\` if they are not equal.
 
 \`\`\`go
 ok := subtle.ConstantTimeCompare([]byte(given), []byte(expected)) == 1
@@ -32,20 +32,24 @@ if !ok {
 }
 \`\`\`
 
-> **Gotcha:** \`ConstantTimeCompare\` returns \`0\` immediately if the two slices have different lengths. That means it still leaks whether the length matches, so hash variable-length secrets first or enforce fixed-length tokens.
+> **Gotcha:** \`ConstantTimeCompare\` returns \`0\` immediately if the two slices have different lengths. It still leaks whether the length matches. Hash variable-length secrets first, or use fixed-length tokens.
 
 ## Never use math/rand for security
 
-\`math/rand\` and \`math/rand/v2\` are fast, deterministic generators meant for simulations and tests. If you generate a password reset token or session ID with \`math/rand\`, an attacker who observes a few outputs can predict the next one.
+\`math/rand\` and \`math/rand/v2\` are fast, fixed-seed generators. Fixed-seed means the same start value gives the same sequence. Use them for simulations and tests. Do not use them for secrets.
 
-Always reach for \`crypto/rand\` when generating keys, salts, or tokens. It reads directly from the operating system's cryptographic entropy source.
+If you generate a password reset token or session ID with \`math/rand\`, an attacker who sees a few outputs can predict the next one.
+
+Use \`crypto/rand\` for keys, salts, or tokens. A salt is a random value stored with a password hash. \`crypto/rand\` reads directly from the operating system's cryptographic entropy source. Entropy is random data from the operating system.
 
 ## Treat every boundary as untrusted
 
-A boundary is anywhere data enters your service: HTTP headers, JSON bodies, query strings, environment files, and webhook payloads. Check lengths before parsing, reject unknown fields when appropriate, and keep error messages vague for callers while logging details internally.
+A boundary is anywhere data enters your service. Examples are HTTP headers, JSON bodies, query strings, environment files, and webhook payloads. Treat all data at a boundary as untrusted.
 
-The rule is simple: use \`crypto/subtle\` for secret comparisons, \`crypto/rand\` for random values, and validate every byte that crosses a trust boundary.`,
-    exercise: `You are reviewing an internal API gateway that checks static service tokens on incoming requests. Replace standard string comparison with a constant-time check so response timing cannot leak token bytes.
+Check lengths before parsing. Reject unknown fields when appropriate. Give callers vague error messages. Log the details internally.
+
+Use \`crypto/subtle\` for secret comparisons. Use \`crypto/rand\` for random values. Validate every byte that crosses a trust boundary. A trust boundary is a place where less trusted data enters your code.`,
+    exercise: `Compare two tokens in constant time.
 
 1. Import \`crypto/subtle\` and \`fmt\`.
 2. Compare \`[]byte("tok123")\` against \`[]byte("tok123")\` using \`subtle.ConstantTimeCompare\`.
@@ -58,12 +62,12 @@ match=true
 \`\`\`
 `,
     hints: [
-      "Look up constant-time byte slice comparison in the `crypto/subtle` package.",
-      "Call `subtle.ConstantTimeCompare([]byte(a), []byte(b))`, which returns an `int` (`1` for equal, `0` for not equal).",
+      "Use `crypto/subtle` for constant-time byte slice comparison.",
+      "Call `subtle.ConstantTimeCompare([]byte(a), []byte(b))`. It returns an `int`: `1` for equal, `0` for not equal.",
       "Write `ok := subtle.ConstantTimeCompare([]byte(\"tok123\"), []byte(\"tok123\")) == 1` and print `match=%v`.",
     ],
     keyTakeaway:
-      "Use `crypto/subtle.ConstantTimeCompare` for comparing secrets and `crypto/rand` for generating them.",
+      "Use `crypto/subtle.ConstantTimeCompare` to compare secrets and `crypto/rand` to generate secrets.",
     starterCode: `package main
 
 import (
@@ -97,9 +101,11 @@ func main() {
     slug: "sql-injection-prevention",
     explanationMarkdown: `# SQL Injection Prevention
 
-Building a SQL query with \`fmt.Sprintf\` is one of the fastest ways to hand an attacker your entire database. If a user submits \`' OR '1'='1\` as an email address, string formatting turns data into executable SQL.
+SQL injection is an attack where user data changes the SQL query that runs. A bind parameter is a value you send to the database separately from the SQL text.
 
-Go's \`database/sql\` package solves this with bind parameters. You send the query template and the user values separately:
+Do not build a SQL query with \`fmt.Sprintf\` and user data. If a user submits \`' OR '1'='1\` as an email address, string formatting turns data into executable SQL. The attacker can then read your database.
+
+Go's \`database/sql\` package prevents this with bind parameters. You send the query template and the user values separately:
 
 \`\`\`go
 // Safe: query structure and data never mix
@@ -115,20 +121,24 @@ row := db.QueryRowContext(ctx,
 | MySQL | Question mark \`?\` | \`WHERE email = ?\` |
 | SQLite | \`?\` or \`$1\` | \`WHERE email = ?\` |
 
-## Why bind parameters stop injection
+## How bind parameters stop injection
 
-When you pass parameters separately, the database parses and compiles the SQL statement before it ever looks at the parameter values. Even if \`email\` contains quotes, semicolons, or \`DROP TABLE\`, the database treats the entire string as a single literal value.
+The database parses and compiles the SQL statement first. It looks at the parameter values after that.
 
-Never try to sanitize SQL strings by stripping quotes or escaping characters yourself. Different databases and character encodings have subtle rules that manual escaping misses.
+Even if \`email\` contains quotes, semicolons, or \`DROP TABLE\`, the database treats the entire string as a single literal value. Literal means plain data, not SQL code.
 
-> **Gotcha:** Bind parameters only work for values, not for table names, column names, or \`ORDER BY\` directions. If you let users choose a sort column, map their input through a strict allowlist \`switch\` or \`map[string]string\` before building the query.
+Do not clean SQL strings yourself by stripping quotes or escaping characters. Different databases and character encodings have different rules. Manual escaping misses some cases.
 
-## Watch out for LIKE and IN clauses
+> **Gotcha:** Bind parameters only work for values. They do not work for table names, column names, or \`ORDER BY\` directions. If you let users choose a sort column, map their input through a strict allowlist \`switch\` or \`map[string]string\` before building the query. An allowlist is a list of only the values you accept.
 
-With \`LIKE\`, bind parameters still protect against injection, though wildcards like \`%\` and \`_\` inside the parameter still act as wildcards unless you escape them. For \`IN (...)\` clauses, either pass a slice if your driver supports array parameters (like \`ANY($1)\` in Postgres) or generate the exact number of placeholders (\`$1, $2, $3\`) while keeping every value in the args slice.
+## How to use LIKE and IN clauses
 
-The rule is non-negotiable: keep SQL text constant and pass every dynamic value as a bind parameter.`,
-    exercise: `Your user service builds queries before passing them to \`database/sql\`. Write a helper that keeps the SQL template separate from the user-supplied email so no string interpolation occurs.
+With \`LIKE\`, bind parameters still protect against injection. Wildcards like \`%\` and \`_\` inside the parameter still act as wildcards. Escape them if you do not want that.
+
+For \`IN (...)\` clauses, use one of two ways. Pass a slice if your driver supports array parameters, like \`ANY($1)\` in Postgres. Or generate the exact number of placeholders, \`$1, $2, $3\`, and keep every value in the args slice.
+
+Keep SQL text constant. Pass every dynamic value as a bind parameter.`,
+    exercise: `Write a helper that keeps the SQL template separate from user data.
 
 1. Define \`buildQuery(email string) (string, []any)\` returning \`"SELECT id FROM users WHERE email = $1"\` and \`[]any{email}\`.
 2. Call \`buildQuery("ada@go.dev")\` in \`main\`.
@@ -140,12 +150,12 @@ len_args=1 parameterized=true
 \`\`\`
 `,
     hints: [
-      "Return the SQL statement and the slice of arguments as two separate values instead of formatting them together.",
+      "Return the SQL statement and the slice of arguments as two separate values. Do not format them together.",
       "Use `$1` as the placeholder in the query string and wrap `email` in `[]any{email}`.",
       "Print with `fmt.Printf(\"len_args=%d parameterized=%v\\n\", len(args), q != \"\")`.",
     ],
     keyTakeaway:
-      "Always pass user values as bind parameters (`$1` or `?`) to `database/sql`; never format them into SQL strings.",
+      "Pass user values as bind parameters (`$1` or `?`) to `database/sql` and never format them into SQL strings.",
     starterCode: `package main
 
 import "fmt"
@@ -181,13 +191,15 @@ func main() {
     slug: "xss-prevention",
     explanationMarkdown: `# XSS Prevention
 
-If your server renders a user's display name directly into an HTML page without escaping, a name like \`<script>alert(1)</script>\` runs JavaScript in every visitor's browser. That is Cross-Site Scripting (XSS), and attackers use it to steal session cookies and perform actions as the victim.
+Cross-Site Scripting (XSS) is an attack where user data runs as JavaScript in a visitor's browser. Escaping means changing characters like \`<\` so the browser shows them as text, not code.
 
-Go provides two template packages with identical APIs but very different behavior:
+If your server puts a user's display name into an HTML page without escaping, a name like \`<script>alert(1)</script>\` runs JavaScript in every visitor's browser. Attackers use XSS to steal session cookies. They also use it to do actions as the victim.
+
+Go provides two template packages. They have the same API, but different escaping behavior:
 
 | Package | Escaping Behavior | Safe for HTML? |
 | :--- | :--- | :--- |
-| \`html/template\` | Context-aware auto-escaping | Yes |
+| \`html/template\` | Escapes for the exact context | Yes |
 | \`text/template\` | No escaping at all | No |
 
 \`\`\`go
@@ -198,20 +210,22 @@ _ = t.Execute(w, "<script>alert(1)</script>")
 // Output: <p>Hello, &lt;script&gt;alert(1)&lt;/script&gt;</p>
 \`\`\`
 
-## Why html/template is smarter than plain escaping
+## What html/template is
 
-Escaping \`<\` and \`>\` is not enough for every spot in an HTML page. A value inside an \`href\` attribute needs URL escaping, and a value inside an inline \`<script>\` block needs JavaScript escaping.
+\`html/template\` reads your HTML structure. It finds where each \`{{.}}\` sits. It then uses the correct escaping rules for that place.
 
-\`html/template\` parses your HTML structure and figures out where each \`{{.}}\` sits. It then applies the exact escaping rules required for that context: HTML body, attribute value, CSS, JavaScript, or URL.
+Escaping \`<\` and \`>\` is not enough for every spot in a page. A value inside an \`href\` attribute needs URL escaping. A value inside an inline \`<script>\` block needs JavaScript escaping. \`html/template\` handles HTML body, attribute value, CSS, JavaScript, or URL contexts.
 
-> **Gotcha:** Never wrap unverified user input in \`template.HTML(userInput)\`. That type tells \`html/template\` to skip escaping because you promise the string is already safe. Only use \`template.HTML\` for trusted markup or output from a strict HTML sanitizer.
+> **Gotcha:** Never wrap unverified user input in \`template.HTML(userInput)\`. That type tells \`html/template\` to skip escaping. You promise the string is already safe. Only use \`template.HTML\` for trusted markup or output from a strict HTML sanitizer.
 
-## Pair escaping with response headers
+## How to use response headers with escaping
 
-Always set \`Content-Type: text/html; charset=utf-8\` when serving HTML, and avoid reflecting raw user input in JSON error responses that a browser might sniff as HTML. Adding a \`Content-Security-Policy\` header gives you a second wall of defense if an injection ever slips through.
+Always set \`Content-Type: text/html; charset=utf-8\` when you serve HTML. Do not reflect raw user input in JSON error responses that a browser might treat as HTML.
 
-For any HTML output in Go, import \`html/template\` and never \`text/template\`.`,
-    exercise: `A comment preview endpoint renders user-supplied text into an HTML template. Verify that \`html/template\` automatically neutralizes a \`<script>\` tag before it reaches the browser.
+Add a \`Content-Security-Policy\` header. It gives a second layer of defense if an injection slips through.
+
+For any HTML output in Go, import \`html/template\`. Never use \`text/template\` for HTML.`,
+    exercise: `Check that \`html/template\` escapes a \`<script>\` tag.
 
 1. Parse a template \`"{{.}}"\` using \`html/template\`.
 2. Execute the template into a \`bytes.Buffer\` with \`"<script>alert(1)</script>"\`.
@@ -223,12 +237,12 @@ Expected output:
 \`\`\`
 `,
     hints: [
-      "Use `html/template` instead of `text/template` so Go escapes HTML characters automatically.",
+      "Use `html/template`, not `text/template`. Go escapes HTML characters in `html/template`.",
       "Parse with `template.Must(template.New(\"x\").Parse(\"{{.}}\"))` and call `t.Execute(&buf, input)`.",
-      "Print `buf.String()` to see `<script>` converted to `&lt;script&gt;`.",
+      "Print `buf.String()`. `<script>` becomes `&lt;script&gt;`.",
     ],
     keyTakeaway:
-      "Always use `html/template` instead of `text/template` for HTML responses so Go escapes every value for its exact context.",
+      "Use `html/template` instead of `text/template` for HTML so Go escapes every value for its exact context.",
     starterCode: `package main
 
 import (
@@ -268,9 +282,11 @@ func main() {
     slug: "csrf-protection",
     explanationMarkdown: `# CSRF Protection
 
-Browsers attach session cookies automatically to every request aimed at your domain, even when that request starts from a form on another website. If a user visits a malicious page while logged into your app, that page can submit a hidden \`POST /account/delete\` form and your server will treat it as legitimate. That attack is Cross-Site Request Forgery (CSRF).
+Cross-Site Request Forgery (CSRF) is an attack where another website makes a logged-in user's browser send a request to your app. A session cookie is a cookie that proves the user is logged in.
 
-You stop CSRF with two layers working together:
+Browsers attach session cookies automatically to every request to your domain. This happens even when the request starts from a form on another website. A malicious page can submit a hidden \`POST /account/delete\` form. Your server will treat it as legitimate.
+
+Use two layers to stop CSRF:
 
 | Defense Layer | How It Works | Protects Against |
 | :--- | :--- | :--- |
@@ -290,14 +306,18 @@ http.SetCookie(w, &http.Cookie{
 
 ## Why SameSite alone is not always enough
 
-\`SameSite=Lax\` blocks cross-site \`POST\` requests, which covers most attacks. However, if you ever mutate state on a \`GET\` route, \`SameSite=Lax\` still sends the cookie on top-level navigation links. Never change state in a \`GET\` handler.
+\`SameSite=Lax\` blocks cross-site \`POST\` requests. This covers most attacks. But if you change state on a \`GET\` route, \`SameSite=Lax\` still sends the cookie on top-level navigation links. Never change state in a \`GET\` handler.
 
-For \`POST\`, \`PUT\`, \`PATCH\`, and \`DELETE\` routes that rely on cookies, generate a random per-session CSRF token and require the client to echo it in a custom header like \`X-CSRF-Token\` or a form field. Compare the submitted token against the session token in constant time using \`crypto/subtle.ConstantTimeCompare\`.
+## How to use a CSRF token
 
-> **Rule of thumb:** APIs that authenticate strictly with \`Authorization: Bearer\` headers (never cookies) are not vulnerable to CSRF because browsers do not attach custom headers automatically.
+For \`POST\`, \`PUT\`, \`PATCH\`, and \`DELETE\` routes that rely on cookies, generate a random token for each session. Require the client to send it back in a custom header like \`X-CSRF-Token\` or a form field.
 
-Always pair \`SameSite\` cookies with constant-time CSRF token checks on cookie-authenticated state changes.`,
-    exercise: `Your web app sends a session CSRF token to the frontend and expects it back in the \`X-CSRF-Token\` header on form submissions. Validate the incoming token in constant time.
+Compare the submitted token against the session token in constant time. Use \`crypto/subtle.ConstantTimeCompare\`.
+
+> **Rule of thumb:** APIs that use only \`Authorization: Bearer\` headers, and never cookies, are not vulnerable to CSRF. Browsers do not attach custom headers automatically.
+
+Use \`SameSite\` cookies and constant-time CSRF token checks together. Do this on every state-changing route that uses cookies.`,
+    exercise: `Validate a CSRF token in constant time.
 
 1. Hold \`sessionTok\` and \`headerTok\` both set to \`"csrf-xyz"\`.
 2. Compare them with \`subtle.ConstantTimeCompare\`.
@@ -309,12 +329,12 @@ csrf_valid=true
 \`\`\`
 `,
     hints: [
-      "Use `crypto/subtle` to compare the session token and header token without leaking timing information.",
-      "Convert both strings to `[]byte` when passing them to `subtle.ConstantTimeCompare`.",
+      "Use `crypto/subtle` to compare the session token and header token in constant time.",
+      "Convert both strings to `[]byte` for `subtle.ConstantTimeCompare`.",
       "Check `subtle.ConstantTimeCompare([]byte(sessionTok), []byte(headerTok)) == 1` and print `csrf_valid=%v`.",
     ],
     keyTakeaway:
-      "Protect cookie-authenticated state changes with `SameSite` cookies and constant-time CSRF token verification.",
+      "Protect cookie-authenticated state changes with `SameSite` cookies and constant-time CSRF token checks.",
     starterCode: `package main
 
 import (
@@ -350,9 +370,15 @@ func main() {
     slug: "authentication",
     explanationMarkdown: `# Authentication
 
-Authentication answers one question: who is making this request? In Go HTTP services, you handle this once in middleware instead of repeating token parsing in every handler.
+Authentication checks who is making a request. Middleware is code that runs before your handlers. It can check each request once.
 
-A clean authentication middleware extracts credentials, verifies them, and stores the verified user ID on \`r.Context()\`:
+Do the check once in middleware. Do not repeat token parsing in every handler.
+
+Middleware does three things:
+
+1. It takes the credentials from the request.
+2. It verifies the credentials.
+3. It stores the verified user ID on \`r.Context()\`. \`r.Context()\` is the request context. Handlers read the user ID from there.
 
 \`\`\`go
 type ctxKey string
@@ -383,18 +409,24 @@ func AuthMiddleware(next http.Handler) http.Handler {
 | Session cookie | \`Cookie: session=<id>\` | Server-rendered web apps |
 | API key | \`X-API-Key\` or Bearer | Machine clients and webhooks |
 
-## Parsing the Bearer header cleanly
+## How to parse the Bearer header
 
-Use \`strings.CutPrefix(hdr, "Bearer ")\` instead of \`strings.Split\`. It checks the prefix and returns the token in one step without allocating a slice. Make sure you also reject empty tokens after the prefix.
+Use \`strings.CutPrefix(hdr, "Bearer ")\`. Do not use \`strings.Split\`.
 
-> **Gotcha:** Always define a private, unexported key type (like \`type ctxKey struct{}\`) when calling \`context.WithValue\`. Using a plain \`string\` key risks collisions with third-party middleware packages.
+\`strings.CutPrefix\` checks the prefix and returns the token in one step. It does not allocate a slice. Allocate means create a new slice in memory.
 
-## Return 401 without leaking why
+Reject empty tokens after the prefix.
 
-When authentication fails, return \`401 Unauthorized\` with a generic message. Do not tell the caller whether the user does not exist, the signature failed, or the token expired.
+> **Gotcha:** Always define a private, unexported key type, like \`type ctxKey struct{}\`, when you call \`context.WithValue\`. Unexported means other packages cannot use it. A plain \`string\` key can collide with keys from third-party middleware packages.
 
-Authenticate once in middleware, attach a typed identity to \`r.Context()\`, and reject missing or invalid credentials with \`401\`.`,
-    exercise: `You are writing authentication middleware that reads the \`Authorization\` header. Extract the token cleanly using \`strings.CutPrefix\`.
+## What to return on failure
+
+When authentication fails, return \`401 Unauthorized\` with a generic message. Do not tell the caller why it failed.
+
+Do not say whether the user does not exist, the signature failed, or the token expired. A signature is a value that proves a token was not changed.
+
+Authenticate once in middleware. Attach a typed identity to \`r.Context()\`. Reject missing or invalid credentials with \`401\`.`,
+    exercise: `Extract a token from the \`Authorization\` header using \`strings.CutPrefix\`.
 
 1. Call \`strings.CutPrefix("Bearer tok_abc", "Bearer ")\` to get \`tok\` and \`ok\`.
 2. Print \`ok\` and \`tok\` with \`fmt.Println\`.
@@ -405,12 +437,12 @@ true tok_abc
 \`\`\`
 `,
     hints: [
-      "Look for a `strings` function that checks a prefix and returns the remaining substring.",
+      "Use the `strings` function that checks a prefix and returns the remaining substring.",
       "Use `tok, ok := strings.CutPrefix(header, \"Bearer \")`.",
       "Call `fmt.Println(ok, tok)` to print `true tok_abc`.",
     ],
     keyTakeaway:
-      "Authenticate requests once in middleware, reject invalid credentials with `401`, and pass the verified identity via `r.Context()`.",
+      "Authenticate once in middleware, reject invalid credentials with `401`, and pass the verified identity via `r.Context()`.",
     starterCode: `package main
 
 import (
@@ -444,9 +476,11 @@ func main() {
     slug: "authorization",
     explanationMarkdown: `# Authorization
 
-Knowing who the user is (authentication) does not tell you what they are allowed to do (authorization). A logged-in viewer should not be able to delete another user's project just by guessing its ID in the URL.
+Authorization checks what a user is allowed to do. Authentication only checks who the user is.
 
-Every protected action needs an explicit check that defaults to denying access:
+A logged-in viewer must not delete another user's project. The viewer must not do this by guessing its ID in the URL.
+
+Every protected action needs an explicit check. The check must deny access by default.
 
 | Model | Question It Answers | Example Check |
 | :--- | :--- | :--- |
@@ -463,20 +497,24 @@ func canEditOrder(user User, order Order) bool {
 }
 \`\`\`
 
-## Fail closed by default
+## What fail closed means
 
-Write authorization checks so that any unknown role, missing claim, or unexpected state returns \`false\`. When an authorization check fails on an HTTP route, return \`403 Forbidden\` (or \`404 Not Found\` if you do not want to reveal that the resource exists).
+Write checks so unknown roles, missing claims, or unexpected states return \`false\`. This is fail closed. Closed means deny.
 
-Never rely on hiding buttons in the frontend as your access control. Attackers call your API endpoints directly with \`curl\`.
+When a check fails on an HTTP route, return \`403 Forbidden\`. Return \`404 Not Found\` if you do not want to reveal that the resource exists.
 
-> **Why it matters:** Missing object-level checks, known as Insecure Direct Object Reference (IDOR), are one of the most common vulnerabilities in real-world APIs. Checking that the user is logged in is not enough; verify they own the exact record they requested.
+Do not hide buttons in the frontend and call that access control. Attackers call your API endpoints directly with \`curl\`.
 
-## Keep authorization rules testable
+> **Why it matters:** Missing object-level checks are a common vulnerability. The name is Insecure Direct Object Reference (IDOR). Checking that the user is logged in is not enough. Verify the user owns the exact record they requested.
 
-Put permission logic into small, pure functions like \`canDelete(role string) bool\` instead of burying \`if\` statements inside database handlers. Pure functions are easy to unit test across every role and edge case.
+## How to write testable checks
 
-Always fail closed with \`403 Forbidden\` and check both role permissions and record ownership on the server.`,
-    exercise: `Your admin API needs a pure helper function to gate destructive actions. Only users with the \`"admin"\` role should be permitted to delete resources.
+Put permission logic in small, pure functions. Example: \`canDelete(role string) bool\`. A pure function uses only its inputs and returns a result. It does not change other data.
+
+Do not bury \`if\` statements inside database handlers. Pure functions are easy to unit test for every role and edge case.
+
+Fail closed with \`403 Forbidden\`. Check role permissions and record ownership on the server.`,
+    exercise: `Write a helper function that allows only the \`"admin"\` role to delete resources.
 
 1. Define \`canDelete(role string) bool\` so it returns \`true\` only when \`role == "admin"\`.
 2. Call \`canDelete("viewer")\` and \`canDelete("admin")\` and print both results on one line.
@@ -487,12 +525,12 @@ false true
 \`\`\`
 `,
     hints: [
-      "Authorization helpers should fail closed, returning `false` for every role except the allowed one.",
-      "In `canDelete(role string) bool`, return the boolean expression `role == \"admin\"`.",
+      "Return `false` for every role except the allowed one.",
+      "In `canDelete(role string) bool`, return `role == \"admin\"`.",
       "Print both calls with `fmt.Println(canDelete(\"viewer\"), canDelete(\"admin\"))`.",
     ],
     keyTakeaway:
-      "Fail closed (`403 Forbidden`) by default and enforce both role checks and object-level ownership on the server.",
+      "Deny access by default with `403 Forbidden` and check role and ownership on the server.",
     starterCode: `package main
 
 import "fmt"
@@ -522,9 +560,11 @@ func main() {
     slug: "jwt-security",
     explanationMarkdown: `# JWT Security
 
-JSON Web Tokens (JWTs) carry signed claims like \`sub\` (subject), \`exp\` (expiration), and \`iss\` (issuer) in a compact string. Because the payload is only base64-encoded, anyone can read it, and only the signature stops someone from forging it.
+A JSON Web Token (JWT) is a signed string that carries claims. Claims are data such as \`sub\` (subject), \`exp\` (expiration), and \`iss\` (issuer).
 
-Most JWT compromises happen because the verifier trusts the token's own header instead of enforcing server-side rules:
+The payload is only base64-encoded. Base64 encoding changes data to text. Anyone can read it. Only the signature stops a person from forging it. A signature proves the token was not changed.
+
+Most JWT attacks work because the verifier trusts the token's own header. The verifier must enforce server-side rules instead:
 
 | Attack | How It Works | Defense |
 | :--- | :--- | :--- |
@@ -533,7 +573,7 @@ Most JWT compromises happen because the verifier trusts the token's own header i
 | Expired token replay | Stolen token reused forever | Require and check \`exp\` |
 | Cross-service replay | Token from Service A sent to Service B | Validate \`iss\` and \`aud\` |
 
-Under the hood, an HS256 JWT signs its header and payload with HMAC-SHA256:
+An HS256 JWT signs its header and payload with HMAC-SHA256. HMAC is a math function that uses a secret key to create a signature. SHA256 is the hash function it uses.
 
 \`\`\`go
 mac := hmac.New(sha256.New, key)
@@ -544,18 +584,22 @@ sig := mac.Sum(nil)
 valid := hmac.Equal(sig, receivedSig)
 \`\`\`
 
-## Pin the algorithm on every parse
+## How to pin the algorithm
 
-When using a library like \`github.com/golang-jwt/jwt/v5\`, pass \`jwt.WithValidMethods([]string{"HS256"})\` (or \`RS256\` / \`EdDSA\`). Never let the incoming token's \`alg\` header decide which verification path your server runs.
+With a library like \`github.com/golang-jwt/jwt/v5\`, pass \`jwt.WithValidMethods([]string{"HS256"})\`. You can also pass \`RS256\` or \`EdDSA\`.
 
-> **Gotcha:** Comparing two HMAC signatures with \`bytes.Equal\` leaks timing information. Always use \`hmac.Equal\`, which compares in constant time.
+Never let the incoming token's \`alg\` header decide which verification path your server runs. Pin means you set the allowed list on the server.
 
-## Keep lifetimes short and secrets out of claims
+> **Gotcha:** Do not compare two HMAC signatures with \`bytes.Equal\`. That leaks timing information. Always use \`hmac.Equal\`. It compares in constant time.
 
-Because you cannot easily revoke a stateless JWT before it expires, keep access token lifetimes short (5 to 15 minutes). Never store passwords, API keys, or sensitive personal data inside JWT claims because any client or proxy can decode base64url.
+## How long a token should live
 
-Always pin allowed signing algorithms, compare signatures in constant time, and validate \`exp\`, \`iss\`, and \`aud\`.`,
-    exercise: `Before wiring up a full JWT library, verify the core cryptographic primitive behind HS256 tokens: signing a payload with HMAC-SHA256 and checking it in constant time.
+You cannot easily revoke a stateless JWT before it expires. Stateless means the server does not store the token. Keep access token lifetimes short: 5 to 15 minutes.
+
+Never store passwords, API keys, or sensitive personal data inside JWT claims. Any client or proxy can decode base64url and read them.
+
+Pin allowed signing algorithms. Compare signatures in constant time. Validate \`exp\`, \`iss\`, and \`aud\`.`,
+    exercise: `Sign a payload with HMAC-SHA256 and check it in constant time.
 
 1. Create an HMAC-SHA256 tag for \`msg := []byte("sub=42")\` using \`key := []byte("super-secret")\`.
 2. Recompute the MAC on a second \`hmac.New(sha256.New, key)\` instance.
@@ -567,12 +611,12 @@ verified=true
 \`\`\`
 `,
     hints: [
-      "Use `crypto/hmac` together with `crypto/sha256` to compute the message authentication code.",
+      "Use `crypto/hmac` with `crypto/sha256` to compute the MAC.",
       "Call `mac := hmac.New(sha256.New, key)`, write `msg`, and call `mac.Sum(nil)` to get the signature.",
       "Compare the two byte slices with `hmac.Equal(sig, mac2.Sum(nil))` and print `verified=%v`.",
     ],
     keyTakeaway:
-      "Pin allowed JWT algorithms on verification, validate `exp`/`iss`/`aud` claims, and compare signatures with `hmac.Equal`.",
+      "Pin allowed JWT algorithms, validate `exp`, `iss`, and `aud`, and compare signatures with `hmac.Equal`.",
     starterCode: `package main
 
 import (
@@ -622,9 +666,13 @@ func main() {
     slug: "password-hashing",
     explanationMarkdown: `# Password Hashing
 
-If your database leaks, plain SHA-256 or MD5 password hashes can be cracked at billions of guesses per second on a single GPU. Fast hashes are built for speed, which is the exact opposite of what you want for passwords.
+Password hashing stores a hash of a password, not the password itself. A hash is a fixed-size value made from the input. A salt is a random value stored with the hash.
 
-A safe password storage scheme needs two properties:
+Do not use plain SHA-256 or MD5 for passwords. If your database leaks, an attacker can crack them at billions of guesses per second on a single GPU. GPU means graphics processing unit, hardware that can try many guesses fast.
+
+Fast hashes are built for speed. You need the opposite for passwords.
+
+Safe password storage needs two properties:
 
 | Property | Why You Need It | How Go Provides It |
 | :--- | :--- | :--- |
@@ -640,18 +688,20 @@ if _, err := rand.Read(salt); err != nil {
 
 ## Why every user needs a unique salt
 
-Without a salt, two users with the same password produce the exact same hash. An attacker can precompute hashes for millions of common passwords once and look them up instantly.
+Without a salt, two users with the same password produce the exact same hash. An attacker can precompute hashes for millions of common passwords once. The attacker can then look them up instantly. A rainbow table is a precomputed list of such hashes.
 
-Generating a fresh 16-byte random salt from \`crypto/rand\` for every user forces attackers to crack each password one at a time. Store the salt alongside the hash in your database; salts are not secret.
+Generate a fresh 16-byte random salt from \`crypto/rand\` for every user. The attacker must crack each password one at a time. Store the salt with the hash in your database. Salts are not secret.
 
-> **Gotcha:** Never reuse a global "pepper" as a replacement for per-user salts, and never derive a salt from a predictable field like the user's email or ID. Always use \`crypto/rand\`.
+> **Gotcha:** Never reuse a global "pepper" in place of per-user salts. Never derive a salt from a predictable field like the user's email or ID. Always use \`crypto/rand\`.
 
-## Never log or truncate raw passwords
+## What not to do with raw passwords
 
-Do not log request bodies on login or registration routes, and do not silently truncate long passwords before hashing. If you enforce a maximum length (such as 128 bytes to prevent denial-of-service from giant payloads), reject oversized inputs with a validation error.
+Do not log request bodies on login or registration routes. Do not silently truncate long passwords before hashing. Truncate means cut off the end.
 
-Always pair a slow, memory-hard password hash with a unique 16-byte \`crypto/rand\` salt per user.`,
-    exercise: `Every new user account needs a cryptographically random 16-byte salt before its password is passed to Argon2id. Generate the salt using \`crypto/rand\` and confirm its length.
+If you enforce a maximum length, such as 128 bytes, reject oversized inputs with a validation error. A maximum length helps prevent denial-of-service from giant payloads.
+
+Use a slow, memory-hard password hash with a unique 16-byte \`crypto/rand\` salt per user. Memory-hard means the hash needs a lot of memory to compute. KDF means key derivation function, a slow hash made for passwords.`,
+    exercise: `Generate a random 16-byte salt and print its length.
 
 1. Allocate a 16-byte slice: \`salt := make([]byte, 16)\`.
 2. Fill it with random bytes using \`rand.Read(salt)\`.
@@ -663,12 +713,12 @@ salt_bytes=16
 \`\`\`
 `,
     hints: [
-      "Use `crypto/rand` (not `math/rand`) to generate cryptographic salts.",
+      "Use `crypto/rand`, not `math/rand`, to generate the salt.",
       "Allocate `make([]byte, 16)` and pass it to `rand.Read(salt)`.",
       "Print the length with `fmt.Printf(\"salt_bytes=%d\\n\", len(salt))`.",
     ],
     keyTakeaway:
-      "Never hash passwords with fast hashes like SHA-256; always use a slow KDF with a unique `crypto/rand` salt per user.",
+      "Use a slow password hash with a unique `crypto/rand` salt per user, never a fast hash like SHA-256.",
     starterCode: `package main
 
 import (
@@ -704,7 +754,9 @@ func main() {
     slug: "bcrypt-argon2",
     explanationMarkdown: `# Bcrypt and Argon2
 
-Go's extended crypto module (\`golang.org/x/crypto\`) gives you the two industry-standard password hashing algorithms: **Argon2id** and **bcrypt**. Choosing the right one and tuning its parameters decides how well your hashes resist modern cracking hardware.
+Bcrypt and Argon2id are slow password hashing algorithms. Go's extended crypto module is \`golang.org/x/crypto\`. It provides both algorithms.
+
+Parameters control how slow and memory-heavy the hash is. Your choices decide how well the hashes resist cracking hardware.
 
 | Algorithm | Package | Key Strength | Watch Out For |
 | :--- | :--- | :--- | :--- |
@@ -716,20 +768,28 @@ Go's extended crypto module (\`golang.org/x/crypto\`) gives you the two industry
 hash := argon2.IDKey([]byte(password), salt, 1, 64*1024, 4, 32)
 \`\`\`
 
-## Why Argon2id is the first choice for new apps
+## When to use Argon2id
 
-GPUs have thousands of cores that can run arithmetic in parallel, which makes CPU-only hashes cheaper to crack. Argon2id requires a large block of RAM (such as 64 MiB) per hash attempt. That memory requirement bottlenecks GPU and ASIC attacks.
+Use Argon2id first for new apps.
 
-When you store an Argon2id hash, encode the algorithm, parameters, salt, and digest together (the standard PHC string format) so you can upgrade parameters later without breaking existing logins.
+GPUs have thousands of cores. They can run math in parallel. This makes CPU-only hashes cheaper to crack. ASICs are special chips built for one kind of math.
 
-> **Gotcha:** \`bcrypt.GenerateFromPassword\` silently ignores any bytes past byte 72. If you use bcrypt, reject passwords over 72 bytes during validation so users are not surprised that two different long passwords match.
+Argon2id needs a large block of RAM per hash attempt, such as 64 MiB. RAM is memory the computer uses while running. This memory need slows GPU and ASIC attacks.
 
-## Benchmark on your real hardware
+When you store an Argon2id hash, encode the algorithm, parameters, salt, and digest together. Use the standard PHC string format. You can then upgrade parameters later without breaking existing logins.
 
-Password hashing should take roughly 100 to 300 milliseconds on your production server: slow enough to punish attackers, fast enough that users do not notice during login. For bcrypt, start at cost \`12\` and measure. For Argon2id, start at \`time=1, memory=64MiB, threads=4\`.
+> **Gotcha:** \`bcrypt.GenerateFromPassword\` silently ignores any bytes past byte 72. If you use bcrypt, reject passwords over 72 bytes during validation. Two different long passwords must not match by accident.
 
-Use Argon2id for new systems (or bcrypt with cost >= 12 for legacy compatibility), and store the parameters with each hash.`,
-    exercise: `Your team is standardizing on Argon2id for a new authentication service and needs a quick startup check documenting the baseline parameters.
+## How to choose parameters
+
+Password hashing should take roughly 100 to 300 milliseconds on your production server. It must be slow enough to stop attackers. It must be fast enough that users do not notice during login.
+
+Benchmark means measure the time on your real hardware.
+
+For bcrypt, start at cost \`12\` and measure. For Argon2id, start at \`time=1, memory=64MiB, threads=4\`.
+
+Use Argon2id for new systems. Use bcrypt with cost >= 12 for legacy compatibility. Store the parameters with each hash.`,
+    exercise: `Print the baseline Argon2id parameters.
 
 1. Print the baseline Argon2id parameter string: \`argon2id: time=1 memory=64MiB threads=4\`.
 
@@ -739,12 +799,12 @@ argon2id: time=1 memory=64MiB threads=4
 \`\`\`
 `,
     hints: [
-      "This exercise records the standard OWASP baseline parameters for Argon2id.",
+      "Use the standard OWASP baseline parameters for Argon2id.",
       "Use `fmt.Println` to output the parameter line.",
       "Print `\"argon2id: time=1 memory=64MiB threads=4\"`.",
     ],
     keyTakeaway:
-      "Prefer Argon2id (`time=1, memory=64MiB, threads=4`) for new systems, or bcrypt with cost >= 12 while guarding the 72-byte limit.",
+      "Use Argon2id (`time=1, memory=64MiB, threads=4`) for new systems, or bcrypt with cost >= 12 and reject passwords over 72 bytes.",
     starterCode: `package main
 
 import "fmt"
@@ -770,9 +830,11 @@ func main() {
     slug: "tls-certificates",
     explanationMarkdown: `# TLS Certificates
 
-TLS encrypts traffic in transit, but encryption without certificate verification is wide open to man-in-the-middle attacks. If your client does not verify who signed the certificate and which hostname it belongs to, an attacker on the network can present their own certificate and read everything.
+TLS is a protocol that encrypts traffic between a client and a server. A certificate is a document that proves a server's identity. A CA is a certificate authority that signs certificates.
 
-Go's \`crypto/tls\` and \`crypto/x509\` packages enforce strong defaults out of the box:
+Encryption without certificate verification allows man-in-the-middle attacks. In this attack, an attacker sits between you and the server. If your client does not verify who signed the certificate and which hostname it belongs to, the attacker can present their own certificate and read everything.
+
+Go's \`crypto/tls\` and \`crypto/x509\` packages enforce strong defaults:
 
 | Setting | Recommended Value | Why |
 | :--- | :--- | :--- |
@@ -792,16 +854,20 @@ client := &http.Client{
 
 ## What Go checks during a TLS handshake
 
-When your Go client connects to \`https://api.example.com\`, \`crypto/x509\` verifies three things: the certificate chain traces back to a trusted root CA, the current time falls within the certificate's validity window, and \`api.example.com\` matches a Subject Alternative Name (SAN) on the certificate.
+A handshake is the first exchange between client and server. They agree on encryption during the handshake.
 
-> **Gotcha:** Never set \`InsecureSkipVerify: true\` in production code to work around a self-signed certificate. Instead, load the internal CA certificate into an \`x509.CertPool\` and assign it to \`RootCAs\`.
+When your Go client connects to \`https://api.example.com\`, \`crypto/x509\` verifies three things. The certificate chain traces back to a trusted root CA. The current time is inside the certificate's validity window. \`api.example.com\` matches a Subject Alternative Name (SAN) on the certificate. A SAN is a list of hostnames the certificate is valid for.
 
-## TLS 1.3 cipher suites in Go
+> **Gotcha:** Never set \`InsecureSkipVerify: true\` in production code to work around a self-signed certificate. Instead, load the internal CA certificate into an \`x509.CertPool\` and assign it to \`RootCAs\`. A self-signed certificate is signed by the server itself, not by a trusted CA.
 
-In TLS 1.3, Go automatically negotiates modern authenticated encryption suites like \`TLS_AES_128_GCM_SHA256\` and \`TLS_CHACHA20_POLY1305_SHA256\`. You do not even need to configure \`CipherSuites\` for TLS 1.3; Go ignores that field for 1.3 connections so you cannot accidentally pick a weak cipher.
+## How TLS 1.3 cipher suites work in Go
 
-Leave \`InsecureSkipVerify\` false, set \`MinVersion\` to at least TLS 1.2, and use \`RootCAs\` for private CAs.`,
-    exercise: `You are writing a diagnostics command that prints the human-readable name of a TLS 1.3 cipher suite supported by Go's \`crypto/tls\` package.
+In TLS 1.3, Go automatically negotiates modern authenticated encryption suites. Examples are \`TLS_AES_128_GCM_SHA256\` and \`TLS_CHACHA20_POLY1305_SHA256\`.
+
+You do not need to configure \`CipherSuites\` for TLS 1.3. Go ignores that field for 1.3 connections. You cannot accidentally pick a weak cipher.
+
+Leave \`InsecureSkipVerify\` false. Set \`MinVersion\` to at least TLS 1.2. Use \`RootCAs\` for private CAs.`,
+    exercise: `Print the name of a TLS 1.3 cipher suite from \`crypto/tls\`.
 
 1. Import \`crypto/tls\` and \`fmt\`.
 2. Call \`tls.CipherSuiteName(tls.TLS_AES_128_GCM_SHA256)\`.
@@ -813,12 +879,12 @@ TLS_AES_128_GCM_SHA256
 \`\`\`
 `,
     hints: [
-      "Look up cipher suite helpers in the `crypto/tls` package.",
+      "Use the cipher suite helper in the `crypto/tls` package.",
       "Pass the constant `tls.TLS_AES_128_GCM_SHA256` to `tls.CipherSuiteName(...)`.",
       "Call `fmt.Println(tls.CipherSuiteName(tls.TLS_AES_128_GCM_SHA256))`.",
     ],
     keyTakeaway:
-      "Never set `InsecureSkipVerify: true` in production; load private CAs into `x509.CertPool` and enforce `MinVersion: tls.VersionTLS12` or higher.",
+      "Keep `InsecureSkipVerify` false, load private CAs into `x509.CertPool`, and set `MinVersion` to `tls.VersionTLS12` or higher.",
     starterCode: `package main
 
 import (
@@ -850,9 +916,11 @@ func main() {
     slug: "secrets-management",
     explanationMarkdown: `# Secrets Management
 
-Hardcoding an API key in Go source code or committing a \`.env\` file means anyone with repository access has your production credentials. Even after you delete the key in a later commit, it stays in Git history forever.
+A secret is a value that must stay private, like an API key or password. Secrets management means keeping secrets out of code and logs.
 
-Even when you load secrets safely from environment variables or a secret manager, they often leak in another place: debug logs and panic stack traces.
+Do not hardcode an API key in Go source code. Do not commit a \`.env\` file. Anyone with repository access then has your production credentials. Even after you delete the key in a later commit, it stays in Git history forever.
+
+Secrets also leak in debug logs and panic stack traces. This happens even when you load secrets safely from environment variables or a secret manager.
 
 | Leak Vector | How It Happens | How to Stop It |
 | :--- | :--- | :--- |
@@ -867,20 +935,22 @@ func (Secret) String() string { return "[REDACTED]" }
 func (Secret) LogValue() slog.Value { return slog.StringValue("[REDACTED]") }
 \`\`\`
 
-## Wrapping secrets in a dedicated type
+## How to wrap secrets in a dedicated type
 
-If your API key is a plain \`string\`, one accidental \`fmt.Printf("config: %+v", cfg)\` writes the raw secret to stdout and ships it to your log aggregator.
+If your API key is a plain \`string\`, one accidental \`fmt.Printf("config: %+v", cfg)\` writes the raw secret to stdout. It then goes to your log aggregator.
 
-When you wrap the key in a custom \`Secret\` type that implements \`fmt.Stringer\` and \`slog.LogValuer\`, Go prints \`[REDACTED]\` automatically whenever the struct is formatted or logged. Your code still reads the underlying value when needed with \`string(cfg.APIKey)\`.
+Wrap the key in a custom \`Secret\` type. Make it implement \`fmt.Stringer\` and \`slog.LogValuer\`. Go then prints \`[REDACTED]\` when the struct is formatted or logged. Your code still reads the underlying value with \`string(cfg.APIKey)\` when needed.
 
-> **Gotcha:** \`fmt.Printf("%#v", s)\` (Go-syntax representation) bypasses \`String()\` and prints the raw underlying value. Implement \`GoString() string\` returning \`"[REDACTED]"\` too if your codebase uses \`%#v\`.
+> **Gotcha:** \`fmt.Printf("%#v", s)\` bypasses \`String()\` and prints the raw underlying value. \`%#v\` prints Go-syntax representation. Implement \`GoString() string\` returning \`"[REDACTED]"\` too if your codebase uses \`%#v\`.
 
-## Fail fast when a required secret is missing
+## What to do when a required secret is missing
 
-Load secrets once at startup, verify they are non-empty, and exit with a clear error if one is missing. Never fall back to a hardcoded default secret in production code.
+Load secrets once at startup. Verify they are not empty. Exit with a clear error if one is missing. Fail fast means stop at startup, not later.
 
-Keep secrets out of source control, load them at startup, and wrap them in a \`Secret\` type that redacts itself in logs.`,
-    exercise: `Your service logs configuration values at startup, and you want to guarantee an API key can never appear in stdout or log files even if someone prints it directly.
+Never fall back to a hardcoded default secret in production code.
+
+Keep secrets out of source control. Load them at startup. Wrap them in a \`Secret\` type that hides itself in logs.`,
+    exercise: `Wrap a secret in a type that hides its value when printed.
 
 1. Define \`type Secret string\`.
 2. Implement \`func (Secret) String() string\` returning \`"[REDACTED]"\`.
@@ -892,12 +962,12 @@ key: [REDACTED]
 \`\`\`
 `,
     hints: [
-      "Go's `fmt` package calls the `String() string` method (`fmt.Stringer`) whenever it formats a value.",
+      "Go's `fmt` package calls the `String() string` method (`fmt.Stringer`) when it formats a value.",
       "Define `type Secret string` and attach `func (Secret) String() string { return \"[REDACTED]\" }`.",
       "Call `fmt.Println(\"key:\", apiKey)` with `apiKey := Secret(\"sk_live_12345\")`.",
     ],
     keyTakeaway:
-      "Never hardcode secrets; inject them at runtime and wrap them in a custom type implementing `fmt.Stringer` and `slog.LogValuer` to redact logs.",
+      "Do not hardcode secrets; load them at runtime and wrap them in a type with `fmt.Stringer` and `slog.LogValuer` to hide them in logs.",
     starterCode: `package main
 
 import "fmt"
@@ -933,9 +1003,13 @@ func main() {
     slug: "input-validation",
     explanationMarkdown: `# Input Validation
 
-Every byte arriving over the network is controlled by someone else. If you decode an unbounded JSON body, \`json.NewDecoder\` will happily read gigabytes until your process runs out of memory and crashes. If you accept arbitrary filenames, \`../../etc/passwd\` escapes your upload folder.
+Input validation checks user data before your code uses it. It checks size, shape, and allowed values.
 
-Good input validation checks size, shape, and allowed values at the boundary before your business logic ever runs:
+Every byte arriving over the network is controlled by someone else. If you decode an unbounded JSON body, \`json.NewDecoder\` will read gigabytes until your process runs out of memory and crashes. Unbounded means no size limit.
+
+If you accept arbitrary filenames, \`../../etc/passwd\` escapes your upload folder. This is path traversal. The path goes outside the folder you intended.
+
+Check input at the boundary. Do this before your business logic runs. Business logic is the main rules of your app.
 
 | Check | What It Stops | Go Tool |
 | :--- | :--- | :--- |
@@ -950,20 +1024,22 @@ dec := json.NewDecoder(r.Body)
 dec.DisallowUnknownFields()
 \`\`\`
 
-## Prefer allowlists over blocklists
+## When to use allowlists instead of blocklists
 
-A blocklist tries to guess every bad input (for example, stripping \`"../"\` from a path). Attackers bypass blocklists with encodings or nested sequences like \`"....//"\`.
+A blocklist lists bad inputs to reject. It tries to guess every bad input. Example: stripping \`"../"\` from a path. Attackers bypass blocklists with encodings or nested sequences like \`"....//"\`.
 
-An allowlist defines the exact set of valid characters, lengths, or enum values and rejects everything else. It is shorter to write and much harder to bypass.
+An allowlist defines the exact set of valid characters, lengths, or enum values. It rejects everything else. It is shorter to write and much harder to bypass.
 
-> **Gotcha:** \`len(s)\` in Go counts **bytes**, not Unicode characters (runes). For ASCII-only identifiers like usernames, \`len(s)\` is exact. For international display names, use \`utf8.RuneCountInString(s)\`.
+> **Gotcha:** \`len(s)\` in Go counts **bytes**, not Unicode characters (runes). A rune is one Unicode character. For ASCII-only identifiers like usernames, \`len(s)\` is exact. For international display names, use \`utf8.RuneCountInString(s)\`.
 
-## Reject early with 400 Bad Request
+## How to reject bad input
 
-Validate inputs as soon as you parse them and return \`400 Bad Request\` with a clear field error. Do not silently trim or coerce invalid data into something else, because callers need to know their request was malformed.
+Validate inputs as soon as you parse them. Return \`400 Bad Request\` with a clear field error.
 
-Cap body sizes with \`http.MaxBytesReader\` and enforce strict allowlist and length rules at every entry point.`,
-    exercise: `You are building a signup handler that must reject usernames that are too short or too long before touching the database.
+Do not silently trim or coerce invalid data into something else. Coerce means change data to a different type or value. Callers need to know their request was malformed.
+
+Cap body sizes with \`http.MaxBytesReader\`. Enforce strict allowlist and length rules at every entry point.`,
+    exercise: `Write a check that accepts only usernames with length 3 to 20.
 
 1. Write \`validUsername(u string) bool\` returning \`true\` only when \`len(u)\` is between \`3\` and \`20\` inclusive.
 2. Test it with \`"gopher"\` and print \`valid=true\`.
@@ -974,12 +1050,12 @@ valid=true
 \`\`\`
 `,
     hints: [
-      "Check both the lower bound (`>= 3`) and upper bound (`<= 20`) in one boolean expression.",
+      "Check the lower bound (`>= 3`) and the upper bound (`<= 20`) in one boolean expression.",
       "Use `len(u) >= 3 && len(u) <= 20` inside `validUsername`.",
       "Print the result with `fmt.Printf(\"valid=%v\\n\", validUsername(\"gopher\"))`.",
     ],
     keyTakeaway:
-      "Cap request sizes with `http.MaxBytesReader` and validate inputs against strict allowlists and bounds at every boundary.",
+      "Cap request sizes with `http.MaxBytesReader` and check inputs against strict allowlists and length bounds.",
     starterCode: `package main
 
 import "fmt"
@@ -1009,9 +1085,11 @@ func main() {
     slug: "api-security",
     explanationMarkdown: `# API Security
 
-Even when your Go API only returns JSON, browsers and proxies still make guesses about how to handle your responses. Without defensive HTTP headers, a browser might sniff a JSON or text payload as HTML, or embed your app inside a hidden iframe for clickjacking.
+API security protects your API from attacks through HTTP responses. A security header is an HTTP header that tells the browser how to handle your response safely.
 
-Adding a small security headers middleware protects every route in one place:
+Even when your Go API only returns JSON, browsers and proxies guess how to handle your responses. Without protective headers, a browser might treat a JSON or text payload as HTML. This is MIME-type sniffing. A browser might also embed your app inside a hidden iframe. This is clickjacking.
+
+Add a security headers middleware. Middleware runs before your handlers. It protects every route in one place:
 
 | Header | Recommended Value | What It Prevents |
 | :--- | :--- | :--- |
@@ -1030,18 +1108,22 @@ func SecurityHeaders(next http.Handler) http.Handler {
 }
 \`\`\`
 
-## Keep internal errors out of API responses
+## How to handle internal errors
 
-Never return \`err.Error()\` from a database driver or internal library directly to an HTTP client. Those messages can expose SQL table names, internal IP addresses, or file paths. Log the full error on the server with a request ID, and return a generic JSON error like \`{"error":"internal error"}\` to the caller.
+Never return \`err.Error()\` from a database driver or internal library directly to an HTTP client. Those messages can expose SQL table names, internal IP addresses, or file paths.
 
-> **Gotcha:** Set headers before calling \`w.WriteHeader(...)\` or \`w.Write(...)\`. Once the response status and body start streaming, Go ignores any header changes you make afterward.
+Log the full error on the server with a request ID. Return a generic JSON error to the caller, like \`{"error":"internal error"}\`.
 
-## Configure CORS explicitly
+> **Gotcha:** Set headers before you call \`w.WriteHeader(...)\` or \`w.Write(...)\`. Once the response status and body start sending, Go ignores any header changes you make afterward.
 
-If browsers call your API from another origin, list allowed origins explicitly instead of setting \`Access-Control-Allow-Origin: *\` on authenticated routes. Never combine a wildcard origin with \`Access-Control-Allow-Credentials: true\`.
+## How to configure CORS
 
-Set defensive headers in middleware, keep internal error details in server logs, and restrict CORS to known origins.`,
-    exercise: `You are unit-testing a security middleware header using \`net/http/httptest\` to confirm \`X-Content-Type-Options\` is set to \`nosniff\`.
+CORS means Cross-Origin Resource Sharing. It controls which other origins can call your API from a browser. An origin is a scheme, host, and port, like \`https://example.com\`.
+
+If browsers call your API from another origin, list allowed origins explicitly. Do not set \`Access-Control-Allow-Origin: *\` on authenticated routes. Never combine a wildcard origin with \`Access-Control-Allow-Credentials: true\`. Wildcard means \`*\`, which allows any origin.
+
+Set headers in middleware. Keep internal error details in server logs. Restrict CORS to known origins.`,
+    exercise: `Set and read back the \`X-Content-Type-Options\` header using \`net/http/httptest\`.
 
 1. Create a recorder with \`rec := httptest.NewRecorder()\`.
 2. Set the header \`X-Content-Type-Options\` to \`"nosniff"\` on \`rec.Header()\`.
@@ -1053,12 +1135,12 @@ nosniff
 \`\`\`
 `,
     hints: [
-      "`httptest.NewRecorder()` gives you a `ResponseRecorder` whose `Header()` works just like `http.ResponseWriter`.",
+      "Use `httptest.NewRecorder()` to get a `ResponseRecorder`. Its `Header()` works like `http.ResponseWriter`.",
       "Call `rec.Header().Set(\"X-Content-Type-Options\", \"nosniff\")`.",
       "Print `rec.Header().Get(\"X-Content-Type-Options\")` with `fmt.Println`.",
     ],
     keyTakeaway:
-      "Set defensive headers like `X-Content-Type-Options: nosniff` in middleware and never leak internal errors to API callers.",
+      "Set headers like `X-Content-Type-Options: nosniff` in middleware and never send internal errors to API callers.",
     starterCode: `package main
 
 import (
@@ -1094,9 +1176,11 @@ func main() {
     slug: "security-rate-limiting",
     explanationMarkdown: `# Rate Limiting
 
-Without rate limits, an attacker can fire thousands of password guesses per second at \`/login\`, flood \`/forgot-password\` with emails, or exhaust your database pool with expensive queries.
+Rate limiting limits how many requests a client can make in a time window. A brute-force attack guesses passwords many times.
 
-Not every endpoint needs the same limit. Authentication routes need much tighter controls than public read endpoints:
+Without rate limits, an attacker can send thousands of password guesses per second to \`/login\`. The attacker can flood \`/forgot-password\` with emails. The attacker can also exhaust your database pool with expensive queries. A database pool is a set of reusable database connections.
+
+Not every endpoint needs the same limit. Authentication routes need tighter limits than public read endpoints:
 
 | Endpoint | Suggested Strategy | Why |
 | :--- | :--- | :--- |
@@ -1113,18 +1197,22 @@ if attempts[ip] >= 3 {
 }
 \`\`\`
 
-## Return 429 Too Many Requests
+## When to return 429 Too Many Requests
 
-When a client crosses the limit, reject the request immediately before running expensive work like Argon2id password verification. Return \`429 Too Many Requests\` and include a \`Retry-After\` header telling well-behaved clients when to try again.
+When a client crosses the limit, reject the request at once. Do this before expensive work like Argon2id password verification.
 
-> **Gotcha:** A plain Go \`map[string]int\` is not safe for concurrent access across HTTP handler goroutines. In a real server, guard your counter map with a \`sync.Mutex\`, use \`golang.org/x/time/rate\`, or store counters in Redis when running multiple instances.
+Return \`429 Too Many Requests\`. Include a \`Retry-After\` header. It tells well-behaved clients when to try again.
 
-## Trust X-Forwarded-For carefully
+> **Gotcha:** A plain Go \`map[string]int\` is not safe for concurrent access across HTTP handler goroutines. Concurrent means at the same time. A goroutine is a lightweight Go function that runs at the same time as others. In a real server, guard your counter map with a \`sync.Mutex\`. Or use \`golang.org/x/time/rate\`. Or store counters in Redis when you run multiple instances.
 
-If your Go server sits behind a load balancer, \`r.RemoteAddr\` is the proxy's IP, not the user's. Only read \`X-Forwarded-For\` if your server is strictly behind a trusted proxy that overwrites or appends to that header; otherwise any client can spoof it to bypass your rate limit.
+## How to trust X-Forwarded-For
 
-Protect login and OTP routes with strict per-IP and per-account limits, and return \`429\` before doing heavy work.`,
-    exercise: `You are prototyping a brute-force guard for a login endpoint that locks out an IP address after \`3\` failed login attempts.
+If your Go server sits behind a load balancer, \`r.RemoteAddr\` is the proxy's IP, not the user's. A load balancer is a server in front of your app that passes requests through. A proxy does the same kind of forwarding.
+
+Only read \`X-Forwarded-For\` if your server is behind a trusted proxy that overwrites or appends to that header. Otherwise any client can spoof it. Spoof means fake the value to bypass your rate limit.
+
+Protect login and OTP routes with strict per-IP and per-account limits. Return \`429\` before expensive work.`,
+    exercise: `Count failed login attempts for one IP and check if it is blocked.
 
 1. Create a map \`attempts := map[string]int{}\` and set \`ip := "1.2.3.4"\`.
 2. Loop \`3\` times, incrementing \`attempts[ip]++\` on each failed attempt.
@@ -1136,12 +1224,12 @@ blocked=true
 \`\`\`
 `,
     hints: [
-      "Use a `map[string]int` to count failed attempts keyed by the client IP string.",
+      "Use a `map[string]int` to count failed attempts by client IP string.",
       "Run a `for i := 0; i < 3; i++` loop that executes `attempts[ip]++`.",
       "Print `fmt.Printf(\"blocked=%v\\n\", attempts[ip] >= 3)`.",
     ],
     keyTakeaway:
-      "Apply strict rate limits to login and OTP endpoints, return `429 Too Many Requests`, and guard concurrent counters with a mutex or Redis.",
+      "Apply strict rate limits to login and OTP endpoints, return `429 Too Many Requests`, and protect concurrent counters with a mutex or Redis.",
     starterCode: `package main
 
 import "fmt"
@@ -1177,9 +1265,13 @@ func main() {
     slug: "dependency-vulnerability-scanning",
     explanationMarkdown: `# Dependency Vulnerability Scanning
 
-Modern Go services pull in dozens of transitive packages through \`go.mod\`. When a vulnerability is published in one of those packages, you need to know two things fast: is it in my build, and does my code actually call the vulnerable function?
+Dependency vulnerability scanning finds known security flaws in the packages your code uses. A vulnerability is a flaw that attackers can use. A dependency is a package your code imports.
 
-Most generic scanners only check \`go.mod\` version numbers and flood you with false alarms. Go's official \`govulncheck\` tool goes further by analyzing your program's call graph:
+Modern Go services pull in dozens of transitive packages through \`go.mod\`. Transitive means packages inside other packages. When a vulnerability is published in one of those packages, you need to know two things fast. Is it in your build? Does your code actually call the vulnerable function?
+
+Most generic scanners only check \`go.mod\` version numbers. They flood you with false alarms. A false alarm is a report for code you do not use.
+
+Go's official \`govulncheck\` tool also analyzes your program's call graph. A call graph shows which functions call which other functions:
 
 | Scanner | What It Checks | False Positives |
 | :--- | :--- | :--- |
@@ -1194,16 +1286,22 @@ govulncheck ./...
 
 ## Why call-graph analysis matters
 
-Suppose a third-party library has a security flaw in its XML parser, but your service only calls its JSON helper. A manifest scanner tells you to drop everything and upgrade. \`govulncheck\` traces your compiled packages, sees that your code never reaches the vulnerable XML symbol, and separates informational findings from real, reachable risks.
+Suppose a third-party library has a security flaw in its XML parser. Your service only calls its JSON helper. A manifest scanner tells you to upgrade now.
 
-> **Why it matters:** \`govulncheck\` also checks vulnerabilities in the Go standard library itself, reminding you when it is time to bump your Go toolchain patch version.
+\`govulncheck\` traces your compiled packages. It sees that your code never reaches the vulnerable XML symbol. It separates informational findings from real, reachable risks. Reachable means your code can call the vulnerable function.
 
-## Put it in CI and keep go.sum intact
+> **Why it matters:** \`govulncheck\` also checks vulnerabilities in the Go standard library itself. It reminds you when to update your Go toolchain patch version.
 
-Run \`govulncheck ./...\` on every pull request and on a nightly schedule, because new vulnerabilities are disclosed even when your code does not change. Always commit \`go.sum\` so Go verifies cryptographic checksums for every downloaded module.
+## How to use govulncheck in CI
 
-Make \`govulncheck ./...\` a standard CI check so you catch reachable CVEs in both dependencies and the Go toolchain.`,
-    exercise: `Your CI pipeline script needs to print and run the official Go vulnerability scanning command across all packages in the module.
+CI means continuous integration. It runs checks automatically when code changes.
+
+Run \`govulncheck ./...\` on every pull request. Run it on a nightly schedule too. New vulnerabilities are disclosed even when your code does not change.
+
+Always commit \`go.sum\`. Go verifies cryptographic checksums for every downloaded module. A checksum is a value that proves a file did not change.
+
+Make \`govulncheck ./...\` a standard CI check. You then catch reachable CVEs in both dependencies and the Go toolchain. CVE means a published vulnerability ID.`,
+    exercise: `Print the Go vulnerability scanning command for all packages in the module.
 
 1. Print the exact command \`"govulncheck ./..."\` using \`fmt.Println\`.
 
@@ -1213,12 +1311,12 @@ govulncheck ./...
 \`\`\`
 `,
     hints: [
-      "Go's official vulnerability scanner is `govulncheck`, and `./...` targets all packages in the current module.",
+      "Go's official vulnerability scanner is `govulncheck`. `./...` means all packages in the current module.",
       "Use `fmt.Println` to print the command string.",
       "Write `fmt.Println(\"govulncheck ./...\")`.",
     ],
     keyTakeaway:
-      "Run `govulncheck ./...` in CI to find reachable vulnerabilities in your dependencies and Go standard library without noise.",
+      "Run `govulncheck ./...` in CI to find reachable vulnerabilities in your dependencies and the Go standard library.",
     starterCode: `package main
 
 import "fmt"
@@ -1244,7 +1342,9 @@ func main() {
     slug: "owasp-top-10",
     explanationMarkdown: `# OWASP Top 10
 
-The OWASP Top 10 lists the most common web security failures across the industry. Most of them map directly to concrete Go standard library tools you have seen in this module.
+The OWASP Top 10 lists the most common web security failures. OWASP is an open project that publishes security guidance.
+
+Each failure maps to a concrete Go standard library tool. You have seen these tools in this module:
 
 | OWASP Category | Common Mistake | Go Defense |
 | :--- | :--- | :--- |
@@ -1253,11 +1353,13 @@ The OWASP Top 10 lists the most common web security failures across the industry
 | Injection | Formatting user input into SQL or HTML | Bind parameters, \`html/template\` |
 | SSRF | Fetching arbitrary user-supplied URLs | Block private IPs with \`net/netip\` |
 
-## Stopping Server-Side Request Forgery (SSRF)
+## What SSRF is and how to stop it
 
-If your service lets users submit a webhook URL or image URL that your server fetches with \`http.Get\`, an attacker can pass \`http://169.254.169.254/latest/meta-data/\` or \`http://10.0.0.1/admin\`. Your server then reaches inside your private cloud network and hands back internal secrets.
+Server-Side Request Forgery (SSRF) is an attack where your server fetches a URL that an attacker controls. The server then returns internal data to the attacker.
 
-Use Go's \`net/netip\` package inside a custom \`net.Dialer.Control\` function to inspect the resolved IP address right before connecting, and reject private, loopback, and link-local ranges:
+If your service lets users submit a webhook URL or image URL that your server fetches with \`http.Get\`, an attacker can pass \`http://169.254.169.254/latest/meta-data/\` or \`http://10.0.0.1/admin\`. Your server then reaches inside your private cloud network. It hands back internal secrets.
+
+Use Go's \`net/netip\` package inside a custom \`net.Dialer.Control\` function. Inspect the resolved IP address right before connecting. Reject private, loopback, and link-local ranges. Loopback means the local machine, like \`127.0.0.1\`. Link-local means addresses for the local network link.
 
 \`\`\`go
 addr := netip.MustParseAddr("10.0.0.1")
@@ -1266,10 +1368,10 @@ if addr.IsPrivate() || addr.IsLoopback() || addr.IsLinkLocalUnicast() {
 }
 \`\`\`
 
-> **Gotcha:** Checking the hostname string before calling \`http.Get\` is not enough. An attacker can register a public domain that resolves to \`10.0.0.1\` or use HTTP redirects. Validate the resolved IP at dial time and disable or re-check redirects.
+> **Gotcha:** Checking the hostname string before calling \`http.Get\` is not enough. An attacker can register a public domain that resolves to \`10.0.0.1\`. The attacker can also use HTTP redirects. Validate the resolved IP at dial time. Disable redirects or check them again.
 
-Security in Go is not a single package you turn on at the end. It is choosing the safe primitive at every boundary: SQL bind parameters, \`html/template\`, constant-time compares, Argon2id, and \`netip\` checks for outbound requests.`,
-    exercise: `Your webhook delivery service must block outbound requests to internal network addresses to prevent SSRF attacks. Use \`net/netip\` to check whether \`10.0.0.1\` is a private IP address.
+Security in Go is not one package you turn on at the end. Choose the safe tool at every boundary: SQL bind parameters, \`html/template\`, constant-time compares, Argon2id, and \`netip\` checks for outbound requests.`,
+    exercise: `Check whether \`10.0.0.1\` is a private IP address using \`net/netip\`.
 
 1. Import \`fmt\` and \`net/netip\`.
 2. Parse \`"10.0.0.1"\` with \`netip.MustParseAddr\`.
@@ -1281,12 +1383,12 @@ blocked_private=true
 \`\`\`
 `,
     hints: [
-      "The `net/netip` package provides allocation-free IP address types and range checks.",
+      "Use the `net/netip` package for IP address types and range checks.",
       "Parse the IP string with `addr := netip.MustParseAddr(\"10.0.0.1\")`.",
       "Print `fmt.Printf(\"blocked_private=%v\\n\", addr.IsPrivate())`.",
     ],
     keyTakeaway:
-      "Map OWASP defenses directly to Go primitives, and use `netip.Addr.IsPrivate()` and `IsLoopback()` at dial time to block SSRF.",
+      "Use `netip.Addr.IsPrivate()` and `IsLoopback()` at dial time to block SSRF and match OWASP defenses to Go tools.",
     starterCode: `package main
 
 import (

@@ -8,7 +8,7 @@ export const MODULE_03_LESSONS: Lesson[] = [
     slug: "if",
     explanationMarkdown: `# If Statements
 
-A program that runs every line in order cannot make a decision. Real code has to choose: is the cart empty, did the request fail, is the account locked. \`if\` is how Go asks a question and runs a block only when the answer is yes.
+\`if\` runs a block only when a condition is true. A condition is a test that gives true or false. You write the test yourself.
 
 \`\`\`go
 if temperature > 30 {
@@ -16,17 +16,17 @@ if temperature > 30 {
 }
 \`\`\`
 
-## The condition must already be a bool
+## What the condition is
 
-Go has no truthiness. \`if 1\` and \`if name\` do not compile. You write the comparison yourself: \`if count > 0\`, \`if ready\`, \`if err != nil\`.
+Go has no truthiness. Truthiness means a value counts as true or false without a test. Go does not do that. \`if 1\` and \`if name\` do not compile. You write a test: \`if count > 0\`, \`if ready\`, \`if err != nil\`.
 
-This is a feature, not a restriction. In C or JavaScript you have to remember which values count as false: zero, empty string, null, undefined, NaN. Go removes that list from your head. The condition in the source is exactly the condition the machine checks.
+In C or JavaScript you must remember which values count as false: zero, empty string, null, undefined, NaN. Go does not use that list. The test you write is the test Go checks.
 
-Parentheses around the condition are allowed but not needed. \`gofmt\` removes them. Braces are required, even for one line. \`if x > 0 return\` is a syntax error.
+You may put parentheses around the condition. You do not need them. \`gofmt\` removes them. Braces are required, even for one line. \`if x > 0 return\` is a syntax error. A syntax error means the code does not follow the rules of the language.
 
-## The init statement keeps a value close
+## How to use the init statement
 
-You can run one short statement before the condition, separated by a semicolon:
+An init statement is one short statement you run before the condition. You separate it from the condition with a semicolon.
 
 \`\`\`go
 if n := len(items); n > 0 {
@@ -34,7 +34,7 @@ if n := len(items); n > 0 {
 }
 \`\`\`
 
-\`n\` exists only inside this \`if\` and its \`else\` branches. After the block it is gone. That is useful because the value you just computed usually only matters to this one check. Scoping it stops it leaking down the function, where a later line can read a stale copy by accident.
+\`n\` exists only inside this \`if\` and its \`else\` branches. After the block, \`n\` is gone. This helps when a value matters only for this one test. Later lines cannot read an old value by mistake.
 
 The same shape handles errors:
 
@@ -44,18 +44,18 @@ if err := save(user); err != nil {
 }
 \`\`\`
 
-> **Why it matters:** a leaked \`err\` from an earlier call is one of the most common Go bugs. The init statement makes the variable die at the end of the branch, so nobody can reuse the wrong one.
+> **Why it matters:** an old \`err\` from an earlier call is a common Go bug. The init statement ends the variable at the end of the branch. Later code cannot reuse the wrong \`err\`.
 
-## The else line is part of the syntax
+## How to write else
 
-\`else\` must sit on the same line as the closing brace: \`} else {\`. Go inserts a semicolon at the end of a line that ends in \`}\`, so a newline before \`else\` produces a syntax error. This trips up almost everyone coming from another language once, and then never again.
+\`else\` must be on the same line as the closing brace: \`} else {\`. Go adds a semicolon at the end of a line that ends in \`}\`. A newline before \`else\` is a syntax error.
 
-## Write the question you can answer
+## When to name a condition
 
-Keep conditions small and positive. \`if !disabled && !expired\` takes a second read. \`if active && valid\` reads in one pass. If a condition needs three \`&&\` terms, name it in a bool first.
+Keep conditions short. \`if active && valid\` is clear. \`if !disabled && !expired\` is harder to read. If a condition has three \`&&\` terms, put the result in a bool variable first. A bool is a value that is true or false.
 
-The next lesson adds \`else\` and \`else if\` for the cases where one answer is not enough.`,
-    exercise: `The admin panel prints how many languages are in a collection, but only when the collection is worth showing. An empty or nearly empty list should stay quiet.
+The next lesson covers \`else\` and \`else if\`.`,
+    exercise: `Write code inside \`main\` to print the number of items only when the count is above 2.
 
 Inside \`main\`:
 
@@ -70,12 +70,12 @@ Collection has 3 items
 
 The count comes from the slice, not from a hardcoded 3.`,
     hints: [
-      "`if` can run one statement before the condition, separated by a semicolon.",
+      "Use an `if` init statement. It runs one statement before the condition.",
       "Declare the value there: `if count := len(items); count > 2 {`.",
       "Print with `fmt.Printf(\"Collection has %d items\\n\", count)`.",
     ],
     keyTakeaway:
-      "An `if` init statement scopes a value to the branch that uses it, so temporary `err` and `count` values cannot leak into the rest of the function.",
+      "Put a temporary value in an `if` init statement so the value ends when the branch ends and later lines cannot use an old `err` or `count`.",
     starterCode: `package main
 
 import "fmt"
@@ -114,7 +114,7 @@ func main() {
     slug: "if-else",
     explanationMarkdown: `# If, Else, Else If
 
-One \`if\` answers one question. Real rules tend to have three or four answers. A status code can be fine, the client's fault, or the server's fault. You test the conditions in order and run the first one that matches.
+\`if\`, \`else if\`, and \`else\` test conditions in order. Go runs the first branch with a true condition. It skips the rest.
 
 \`\`\`go
 if code >= 500 {
@@ -126,11 +126,11 @@ if code >= 500 {
 }
 \`\`\`
 
-## Only the first match runs
+## What runs first
 
-Branches are checked top to bottom. Once one runs, the rest of the chain is skipped, even if a later condition is also true. That makes order part of the logic, not formatting.
+Go checks branches from top to bottom. Once one branch runs, Go skips the rest. This is true even if a later condition is also true. Order is part of the logic.
 
-Here is the same idea written in the wrong order:
+This order is wrong:
 
 \`\`\`go
 if code >= 400 {
@@ -140,11 +140,11 @@ if code >= 400 {
 }
 \`\`\`
 
-Every 5xx code is also at or above 400, so the server branch never runs. The compiler accepts it. Only a test with a 503 catches it. Put the narrow condition first and the broad one after it.
+Every 5xx code is also at or above 400. So the server branch never runs. The compiler accepts this code. Only a test with a 503 shows the bug. Put the narrow condition first. Put the broad condition after it. A narrow condition matches fewer values. A broad condition matches more values.
 
-## Early return removes the else
+## How to use early return
 
-When a branch returns, you do not need \`else\` at all:
+When a branch returns, you do not need \`else\`:
 
 \`\`\`go
 func classify(code int) string {
@@ -158,20 +158,22 @@ func classify(code int) string {
 }
 \`\`\`
 
-Each check is flat. The last line is the default. A branch that returns cannot fall through, so \`else\` adds a keyword and an indent level for nothing. This is the shape Go readers expect: the common path at the top, the failures handled and gone.
+Each check is at the same level. The last line is the default. A branch that returns cannot fall through to the next line. So \`else\` adds a keyword and one more indent level for no reason. Indent means the blank space at the start of a line.
 
-> **Why it matters:** deep nesting pushes the real work to the right side of the screen. A reader has to hold every outer condition in their head while reading the inner one. Early returns let each condition be true once and then leave.
+> **Why it matters:** deep nesting moves the real work to the right side of the screen. The reader must remember every outer condition while reading the inner one. With early returns, each condition runs once, then the code returns.
 
-## What the else actually covers
+## What else covers
 
-\`else\` catches every value you did not name. That includes zero, negative numbers, and codes above 599. If those should be an error rather than a normal outcome, say so with a comment or a real check. A silent catch-all hides bad input for months.
+\`else\` runs for every value you did not name. That includes zero, negative numbers, and codes above 599. If those values should be an error, write that rule in a comment or a real check. Without a check, bad input passes as a normal result.
 
-The other trap is a missing final \`return\`. If the function returns a string, every path must return one. The compiler checks this for you, which is a good reason to keep the default case at the bottom as a plain \`return\`.
+## Common mistake: a missing final return
 
-## Keep one condition per branch
+If a function returns a string, every path must return a string. The compiler checks this for you. Keep the default case at the bottom as a plain \`return\`.
 
-A branch that tests two unrelated facts is hard to name. Split it, or move the second fact into a nested check with its own comment. The branch that runs should be obvious from its condition alone.`,
-    exercise: `A gateway log prints a label for each HTTP status code. Write the classifier that turns the code into a label.
+## How many conditions per branch
+
+Use one condition per branch when you can. A branch that tests two unrelated facts is hard to name. Split it into two branches. Or put the second fact in a nested check with its own comment. The reader should know why the branch runs from its condition alone.`,
+    exercise: `Write the \`classifyStatus\` function to return a label for an HTTP status code.
 
 Inside \`classifyStatus\`:
 
@@ -187,12 +189,12 @@ Expected output:
 404 -> Client Error
 \`\`\``,
     hints: [
-      "`else if` is checked only when every branch above it was false.",
+      "Use `if` and `else if`. Go checks `else if` only when every branch above it was false.",
       "Put `else` on the closing brace line: `} else if code >= 400 && code < 500 {`.",
-      "Return `\"Other\"` in the final `else`, so codes outside both ranges still get a value.",
+      "Return `\"Other\"` in the final `else`: `return \"Other\"`.",
     ],
     keyTakeaway:
-      "A branch chain runs the first true case and skips the rest, so put narrow checks above broad ones and let early returns replace `else`.",
+      "Go runs the first true branch and skips the rest, so put narrow checks first and use early returns instead of `else` when a branch returns.",
     starterCode: `package main
 
 import "fmt"
@@ -248,7 +250,7 @@ func main() {
     slug: "nested-if",
     explanationMarkdown: `# Nested If
 
-Access often depends on more than one fact. The account must be active, and the role must be admin. You can put one \`if\` inside another and it works. The real question is whether it still reads well when the function grows.
+A nested \`if\` is an \`if\` inside another \`if\`. The inner \`if\` runs only when the outer \`if\` is true. Use it when one test depends on another test.
 
 \`\`\`go
 if active {
@@ -260,19 +262,19 @@ if active {
 return "denied"
 \`\`\`
 
-## The inner check only runs when the outer passes
+## How the inner check runs
 
-When \`active\` is false, the inner block is never reached. Not evaluated and skipped: never reached at all. That means the inner test can safely assume the outer fact is true. It does not need to repeat \`active &&\` in its condition.
+When \`active\` is false, Go never reaches the inner block. It does not test the inner condition at all. So the inner test can assume the outer test was true. It does not need \`active &&\` in its condition.
 
-This is the useful part of nesting. It encodes a dependency: this question only makes sense after that one. Keep the dependency visible by keeping the levels few.
+This shows a dependency. A dependency means one test needs another test first. Keep the number of levels small so the tests stay clear.
 
-## Every level adds a condition to hold
+## Common mistake: too many levels
 
-A reader at the inner line has to remember the conditions from every line above it. Two levels is fine. Four levels and the actual work is pressed against the right margin while the conditions are scattered up and to the left. People scroll up to reconstruct what must be true, and that is where mistakes come from.
+At the inner line, the reader must remember the conditions from every line above it. Two levels is fine. Four levels makes the work hard to read. The reader must scroll up to check what must be true. That is where mistakes happen.
 
-Count the indent levels before you add another one. If the answer is three or more, the function is asking for a rewrite.
+Count the indent levels before you add one more. If you already have three levels, rewrite the code with guard clauses. A guard clause is a test at the top that returns early when the test fails.
 
-## Flatten with guard clauses
+## How to use guard clauses
 
 Here is the same function with no nesting:
 
@@ -286,18 +288,20 @@ if role != "admin" {
 return "full-access"
 \`\`\`
 
-All three outcomes are unchanged. Each condition is tested once, at the top. The reader never carries state between lines, and the success case is the last line instead of the deepest one.
+All three outcomes are the same. Each condition is tested once, at the top. The reader does not need to remember outer conditions while reading later lines. The success case is the last line, not the deepest line.
 
-The inverted conditions take a moment to get used to. \`if !active\` reads as "if the account is not active, get out". Once you are used to it, a stack of guards is faster to scan than a tree of nests.
+\`if !active\` means: if the account is not active, return now. A list of guards takes less time to read than nested \`if\` statements.
 
-> **Why it matters:** a guard clause is a fact you can forget immediately. A nest is a fact you have to remember until the block closes. Fewer things to remember means fewer bugs.
+> **Why it matters:** with a guard clause, you can forget the condition after the test. With nesting, you must remember the condition until the block ends. Fewer things to remember means fewer bugs.
 
-## When nesting is honest
+## When to use nesting
 
-Sometimes the second check really does belong inside the first, and splitting it would duplicate work or hide the relationship. Checking that a slice is non-empty before reading its first element is a fair example. Even then, consider an early return for the empty case. It usually reads better and costs nothing.
+Sometimes the second test belongs inside the first test. Splitting it would repeat work or hide the link between the tests. Checking that a slice is non-empty before you read its first element is one case. A slice is a list of values. Non-empty means it has at least one value.
 
-The rule is not "never nest". It is "nest once, and know why".`,
-    exercise: `An internal tool decides what a signed-in user can do. Active accounts get access, inactive accounts get nothing, and only admins get write access.
+Even then, you can use an early return for the empty case. It usually reads better.
+
+Do not avoid all nesting. Nest once, and know why.`,
+    exercise: `Write the \`checkAccess\` function. It returns what an account can do.
 
 Implement \`checkAccess\`:
 
@@ -314,12 +318,12 @@ read-only
 denied
 \`\`\``,
     hints: [
-      "Test `active` first; an inactive account is denied whatever the role.",
-      "Inside that branch, compare `role == \"admin\"`.",
-      "Return `\"denied\"` after the outer block, so inactive accounts fall through to it.",
+      "Test `active` first: `if active {`. An inactive account is denied for every role.",
+      "Inside that branch, compare `role`: `if role == \"admin\" {`.",
+      "Return `\"read-only\"` inside the outer block, and `\"denied\"` after it: `return \"denied\"`.",
     ],
     keyTakeaway:
-      "Nesting works, but one guard clause per condition keeps every check at the same level and removes the outer state a reader would have to remember.",
+      "A nested `if` works, but one guard clause per condition keeps each test at the same level so the reader does not need to remember outer conditions.",
     starterCode: `package main
 
 import "fmt"
@@ -377,7 +381,7 @@ func main() {
     slug: "switch",
     explanationMarkdown: `# Switch Statements
 
-Comparing one variable against a list of fixed values with \`else if\` is noisy. Every line repeats the variable name. \`switch\` says "pick one of these" in one place, and Go's version is safer than the C one you may remember.
+A \`switch\` tests one value against a list of fixed values. It is shorter than a chain of \`else if\` statements because you write the value once. Go \`switch\` cases stop on their own. You do not need \`break\`.
 
 | Form | Looks like | Use when |
 | :--- | :--- | :--- |
@@ -395,28 +399,28 @@ default:
 }
 \`\`\`
 
-## Cases end on their own
+## How cases end
 
-In C you write \`break\` after every case, or execution falls into the next one. Go reverses that rule: each case ends automatically. You never write \`break\` at the end of a Go case, and the accidental fallthrough bug cannot happen.
+In C you write \`break\` after every case. Without it, execution falls into the next case. In Go, each case ends on its own. You never write \`break\` at the end of a Go case. So the bug where execution falls into the next case cannot happen.
 
-\`fallthrough\` still exists as a keyword. It is rare, it must be the last statement in a case, and it is unconditional: it runs the next case body without testing that case's value. If you see it in a review, ask what it is for. Most of the time the answer is "nothing good".
+\`fallthrough\` is a keyword in Go. It is rare. It must be the last statement in a case. It runs the next case body without testing that case value. Do not use it unless you have a clear reason.
 
-## One case can hold several values
+## How to list several values in one case
 
-\`case "sat", "sun":\` matches either value and runs the body once. This is the clean way to group values that share behaviour. It beats a chain of \`||\` comparisons because each value stays a separate literal, so a missing quote is a compile error instead of a logic bug.
+\`case "sat", "sun":\` matches either value. It runs the body once. Use one case like this when several values need the same code.
 
-The compiler also rejects duplicate cases. Copy-paste mistakes that would be invisible in an if chain are caught before the program runs.
+This is better than \`||\` comparisons because each value stays separate. A missing quote is a compile error. The compiler also rejects duplicate cases. It catches copy and paste mistakes before the program runs.
 
-## Default handles the rest
+## What default does
 
-\`default\` runs when no case matches. It is optional. Without it, a non-matching value does nothing at all, and nothing tells you. If the value comes from a request, a file, or a user, add a default that logs or returns an error. Silent no-ops are the hardest bugs to find because the program looks fine.
+\`default\` runs when no case matches. It is optional. Without it, a value that matches nothing does nothing, and nothing tells you. If the value comes from a request, a file, or a user, add a \`default\` that logs or returns an error. A silent no-op is code that does nothing and shows no error. It is hard to find because the program looks fine.
 
-> **Gotcha:** \`break\` inside a \`switch\` that sits inside a \`for\` breaks the switch, not the loop. The loop keeps going. Use a label on the loop, or move the switch into its own function and \`return\`.
+> **Gotcha:** \`break\` inside a \`switch\` inside a \`for\` loop ends the switch, not the loop. The loop keeps going. Use a label on the loop, or move the switch into its own function and \`return\`.
 
-## Switch on the value you actually have
+## Common mistake: wrong case type
 
-The cases must match the type of the switched value. \`switch code {\` with an \`int\` and \`case "200":\` is a compile error, which is good. Convert first, then switch, and the compiler will keep the cases honest.`,
-    exercise: `A scheduling tool needs to label each day for a weekly report. Weekends get different handling from workdays.
+The cases must have the same type as the switched value. \`switch code {\` with an \`int\` and \`case "200":\` is a compile error. Convert the value first, then use \`switch\`.`,
+    exercise: `Write the \`dayType\` function. It returns \`"weekend"\` or \`"weekday"\` for a day.
 
 Implement \`dayType\`:
 
@@ -432,12 +436,12 @@ mon: weekday
 sat: weekend
 \`\`\``,
     hints: [
-      "`switch day {` compares `day` against each case value.",
+      "Use `switch day {`. It compares `day` against each case value.",
       "Group values with a comma: `case \"sat\", \"sun\":`.",
-      "Return `\"weekend\"` there, and `\"weekday\"` from `default`.",
+      "Return `\"weekend\"` there, and `\"weekday\"` from `default`: `return \"weekday\"`.",
     ],
     keyTakeaway:
-      "Go switch cases stop on their own, so you never add `break`, and one case can list several comma-separated values.",
+      "Go `switch` cases stop on their own, so you do not add `break`, and one case can list several values separated by commas.",
     starterCode: `package main
 
 import "fmt"
@@ -486,7 +490,7 @@ func main() {
     slug: "expression-switch",
     explanationMarkdown: `# Expression Switch
 
-Not every decision is about one value. A request count becomes a tier, a score becomes a grade, an age becomes a bracket. Those are range checks. Writing them as \`else if\` works until there are four, and then the column of repeated \`else\` starts to hide the actual conditions.
+An expression switch tests conditions, not one fixed value. Use it for range checks. A range check tests if a number is above or below a limit. For example, a request count can decide a customer tier.
 
 \`\`\`go
 switch {
@@ -499,13 +503,13 @@ default:
 }
 \`\`\`
 
-## It is switch true
+## What switch with no value means
 
-\`switch {\` is shorthand for \`switch true {\`. Each case is a full boolean expression. The first true one runs and the rest are skipped. \`default\` catches the case where nothing was true.
+\`switch {\` is short for \`switch true {\`. Each case is a full bool test. The first true case runs. Go skips the rest. \`default\` runs when no case is true.
 
-Compared with an if chain, you drop the repeated \`else\` and the conditions line up in one column. That column is the whole reason to use this form. A reader can scan the thresholds without hunting for the keyword between them.
+Compared with an \`if\` chain, you do not repeat \`else\`. The conditions line up in one column. The reader can see all the limits at once.
 
-## Order decides what is reachable
+## Why case order matters
 
 Because the first true case wins, a broad case above a narrow one makes the narrow one dead:
 
@@ -516,15 +520,15 @@ case requests >= 10000:  // never runs
     return "Enterprise"
 \`\`\`
 
-There is no compiler error. The small and mid customers get the right answer, and only the biggest account is wrong. That is the kind of bug that survives a demo and fails in production.
+The compiler gives no error. Small and mid customers get the right answer. Only the biggest account is wrong. This bug can pass a short test and fail with real users.
 
-Sort range cases from the highest threshold down, or write the most specific condition first. Then read the list again and check that no later case is already covered by an earlier one.
+Put range cases from the highest limit down. Or put the most specific condition first. Then read the list again. Check that no earlier case already covers a later case.
 
-> **Why it matters:** in an expression switch, order is the logic. Reordering the cases changes behaviour, so treat the case order as part of the rule, not as style.
+> **Why it matters:** in an expression switch, order is the logic. If you reorder the cases, the result changes. Case order is part of the rule, not style.
 
-## Cases can be unrelated
+## How cases can test different values
 
-Nothing forces the cases to test the same variable:
+The cases do not need to test the same variable:
 
 \`\`\`go
 switch {
@@ -537,14 +541,14 @@ default:
 }
 \`\`\`
 
-A comma here means OR: the case runs if any expression is true. That makes an expression switch a compact permission table. It stays readable as long as each case is short. Long boolean expressions belong in a named bool before the switch.
+A comma means OR. The case runs if any test is true. Keep each case short. If a test is long, put its result in a named bool before the \`switch\`.
 
-## When an if chain is still right
+## When to use an if chain
 
-If there are only two branches, an \`if\` is shorter and clearer. Reach for the expression switch at three or more branches, or when the cases form a list a reader should compare in one glance.`,
-    exercise: `A billing dashboard groups customers by monthly request count. Build the tier label.
+If there are only two branches, an \`if\` is shorter and clearer. Use an expression switch for three or more branches. Use it when the reader should compare all cases at once.`,
+    exercise: `Write the \`tier\` function. It returns a tier label for a monthly request count.
 
-Implement \`tier\` with a conditionless \`switch\`:
+Implement \`tier\` with a \`switch\` that has no value after it:
 
 1. \`10000\` requests or more is \`"Enterprise"\`.
 2. \`1000\` requests or more is \`"Pro"\`.
@@ -559,12 +563,12 @@ Expected output:
 50000 -> Enterprise
 \`\`\``,
     hints: [
-      "`switch {` with nothing after it switches on `true`.",
-      "Write each case as a comparison: `case requests >= 1000:`.",
-      "Put `case requests >= 10000:` above `case requests >= 1000:`.",
+      "Use `switch {` with nothing after it. It tests each case against `true`.",
+      "Write each case as a test: `case requests >= 1000:`.",
+      "Put the high limit first: `case requests >= 10000:`.",
     ],
     keyTakeaway:
-      "A switch with no expression is an if chain with better alignment, and the first true case wins, so order cases from specific to general.",
+      "A `switch` with no value works like an `if` chain, and the first true case wins, so order cases from specific to general.",
     starterCode: `package main
 
 import "fmt"
@@ -623,7 +627,7 @@ func main() {
     slug: "type-switch",
     explanationMarkdown: `# Type Switch
 
-A JSON body, a logger argument, an error value. All three arrive typed as \`any\`, which tells you nothing about what is inside. Before you can format or use the value, you need to know its real type. A type switch asks that question safely, with no panic if you guess wrong.
+A type switch finds the real type of a value stored as \`any\`. \`any\` means any type. It does not tell you the type inside. A type switch checks the type safely. It does not panic if you guess wrong. To panic means the program stops with an error.
 
 \`\`\`go
 switch v := payload.(type) {
@@ -636,23 +640,23 @@ default:
 }
 \`\`\`
 
-## .(type) only works inside a switch
+## Where .(type) works
 
-The syntax \`x.(type)\` is legal only in a type switch. Anywhere else the compiler rejects it. That is deliberate. Outside a switch you use a type assertion, which has its own two-value form.
+The syntax \`x.(type)\` works only in a type switch. The compiler rejects it anywhere else. Outside a switch, use a type assertion. A type assertion checks and reads a value of a known type.
 
-The thing being switched on must be an interface value. \`any\` is an alias for \`interface{}\`, so a variable declared as \`any\` carries a dynamic type at runtime. The switch reads that dynamic type, not the static one.
+The value you switch on must be an interface value. An interface is a type that can hold values of different concrete types. \`any\` is another name for \`interface{}\`. A variable of type \`any\` holds a real type at runtime. That real type is the dynamic type. The switch reads the dynamic type, not the type written in your code.
 
-## Each case binds a typed variable
+## How each case types the variable
 
-\`switch v := x.(type)\` declares a new \`v\` per case, with that case's type. In \`case int\`, \`v\` is an \`int\`, so arithmetic and \`%d\` work. In \`case string\`, \`v\` is a \`string\`, so \`%q\` works.
+\`switch v := x.(type)\` gives you a new \`v\` in each case. \`v\` has that case type. In \`case int\`, \`v\` is an \`int\`, so math and \`%d\` work. In \`case string\`, \`v\` is a \`string\`, so \`%q\` works.
 
-This is not a conversion. It is a checked unpack: the runtime confirms the type before the body runs, and the compiler treats \`v\` as that type inside the body. That is why the format verb can change from case to case without a cast.
+This is not a conversion. A conversion changes one type to another. Here, the runtime checks the type before the body runs. The compiler then treats \`v\` as that type inside the body. So the format verb can change from case to case with no cast. A cast is code that forces a value to another type.
 
-If a case lists several types, \`case int, int64:\`, the variable keeps the interface type. You get \`any\`, not \`int\`, and using it as a number fails to compile. Split the cases when you need the concrete value.
+If a case lists several types, \`case int, int64:\`, \`v\` stays type \`any\`. You do not get \`int\`. Using \`v\` as a number fails to compile. Split the cases when you need the real value.
 
-> **Gotcha:** a multi-type case quietly gives you back an \`any\`. The code compiles up to the point where you do math on it, and then the error message points at the wrong line.
+> **Gotcha:** a case with several types gives you \`v\` as \`any\`. You can do math on it only after you split the case. The compile error points to the math line, not to the case line.
 
-## The two-value assertion is the single-check cousin
+## When to use a type assertion instead
 
 For one type and no branches, a type assertion is shorter:
 
@@ -663,12 +667,12 @@ if !ok {
 }
 \`\`\`
 
-The two-value form never panics. The one-value form, \`value.(string)\`, panics when the type is wrong. Use the one-value form only when a wrong type means the program is broken and should stop loudly.
+The two-value form never panics. The one-value form, \`value.(string)\`, panics when the type is wrong. Use the one-value form only when a wrong type means the program is broken and must stop.
 
-## Put the most likely case first
+## When to put a case first
 
-Cases are checked in order, so the common type should be at the top. The order does not change correctness, but it changes how quickly the common path runs and how quickly a reader finds it.`,
-    exercise: `A debug logger accepts values of any type and prints a short tag for each one. Build the formatter.
+Go checks cases in order. Put the most common type first. The order does not change correctness. It changes how fast the common case runs and how fast a reader finds it.`,
+    exercise: `Write the \`describe\` function. It returns a short tag for a value of any type.
 
 Implement \`describe\` with a type switch:
 
@@ -685,12 +689,12 @@ string("gopher")
 bool(true)
 \`\`\``,
     hints: [
-      "`switch val := v.(type)` gives `val` the concrete type inside each case.",
-      "Format inside the case with `fmt.Sprintf`, using `%d` for int and `%q` for a quoted string.",
+      "Use `switch val := v.(type)`. It gives `val` the real type inside each case.",
+      "Format inside the case with `fmt.Sprintf`. Use `%d` for int and `%q` for a quoted string.",
       "Return `fmt.Sprintf(\"string(%q)\", val)` in the string case.",
     ],
     keyTakeaway:
-      "A type switch binds a differently typed variable in each case, and `.(type)` is legal nowhere else.",
+      "A type switch gives each case a variable with that case type, and `.(type)` works only inside a type switch.",
     starterCode: `package main
 
 import "fmt"
@@ -745,7 +749,7 @@ func main() {
     slug: "for-loop",
     explanationMarkdown: `# For Loops
 
-Other languages give you \`for\`, \`while\`, \`do while\`, and \`foreach\`. Go gives you \`for\`. One keyword, four shapes, and no decision about which word to type. The three-part form is the one you will write most, so learn it first and the rest follow.
+Go has one loop keyword: \`for\`. A loop repeats code. The \`for\` keyword has four shapes. You will use the three-part shape most often.
 
 | Shape | Syntax | Replaces |
 | :--- | :--- | :--- |
@@ -762,30 +766,30 @@ for i := 1; i <= 5; i++ {
 fmt.Println(sum) // 15
 \`\`\`
 
-## The three parts have fixed jobs
+## What the three parts do
 
-Init runs once before the first pass. The condition is checked before every pass, including the first. The post statement runs after the body, before the next condition check. Any of the three can be left out, but the two semicolons stay: \`for ; i < n; i++\`.
+The init statement runs once before the first pass. A pass is one run of the loop body. The condition is checked before every pass, including the first. The post statement runs after the body, before the next condition check. You can leave out any of the three parts. The two semicolons stay: \`for ; i < n; i++\`.
 
-The condition must be a bool, same rule as \`if\`. No parentheses needed. The loop stops the moment the condition is false, so a condition that never changes gives you an infinite loop.
+The condition must be a bool. This is the same rule as \`if\`. You do not need parentheses. The loop stops when the condition is false. A condition that never changes gives you an infinite loop. An infinite loop never stops.
 
-## Off by one is the classic bug
+## Common mistake: off by one
 
-\`i < 5\` gives 1, 2, 3, 4. \`i <= 5\` gives 1, 2, 3, 4, 5. Both compile. Both look reasonable. One is wrong for your sum, and the difference is a single character that is easy to miss in review.
+\`i < 5\` gives 1, 2, 3, 4. \`i <= 5\` gives 1, 2, 3, 4, 5. Both compile. One is wrong for your sum. The difference is one character.
 
-Decide the boundary before you write the loop, then test it with the smallest input that still proves the rule. For a sum from 1 to 5, the answer 15 tells you whether you stopped at 4 or at 5.
+Decide the boundary before you write the loop. Test it with the smallest input that proves the rule. For a sum from 1 to 5, the answer 15 shows whether you stopped at 4 or at 5.
 
-## Range is the loop for collections
+## How to use range
 
-\`for i, v := range items\` gives the index and a copy of the value. Use \`_\` for the part you do not need: \`for _, v := range items\`. If you only want the index, write \`for i := range items\`.
+A collection is a group of values, such as a slice, a map, or a string. \`for i, v := range items\` gives you the index and a copy of the value. Use \`_\` for a part you do not need: \`for _, v := range items\`. If you only want the index, write \`for i := range items\`.
 
-Range over a map has no defined order. If the output has to be stable, sort the keys first. Range over a string gives byte offsets, not rune counts, which matters once non-ASCII text shows up.
+Range over a map has no set order. If the output must be stable, sort the keys first. Range over a string gives byte offsets, not rune counts. A rune is one character. This matters with non-ASCII text.
 
-> **Why it matters:** the three-part loop is the only place where \`i++\` feels natural in Go. Keep the counter in the post statement and the loop stays easy to read and easy to stop.
+> **Why it matters:** keep the counter in the post statement. The loop stays easy to read and easy to stop.
 
-## A condition-only loop is still a for loop
+## What a condition-only loop is
 
-\`for n < 100 { n *= 2 }\` is the \`while\` you were looking for. There is no separate keyword. Change the condition and you change the loop, which is one less concept to remember.`,
-    exercise: `A report needs the total of the numbers from 1 through 5. Use a three-part loop, not a formula, so the counting logic is visible.
+\`for n < 100 { n *= 2 }\` is the loop other languages call \`while\`. Go has no separate keyword for it. You write the condition, and the loop runs while the condition is true.`,
+    exercise: `Write code to add the numbers from 1 through 5. Use a three-part loop, not a formula.
 
 Inside \`main\`:
 
@@ -800,12 +804,12 @@ Sum 1..5: 15
 
 Check your boundary: stopping at 4 gives 10, which is the usual mistake.`,
     hints: [
-      "Start `sum` at 0 and add each number as the loop produces it.",
-      "`for i := 1; i <= 5; i++ {` visits 1 through 5.",
+      "Start `sum` at 0: `sum := 0`. Add each number in the loop.",
+      "Use a three-part loop: `for i := 1; i <= 5; i++ {`.",
       "Add with `sum += i`, then print `fmt.Println(\"Sum 1..5:\", sum)`.",
     ],
     keyTakeaway:
-      "Go has one loop keyword. The three-part form is `for init; condition; post`, and the condition is checked before every pass.",
+      "Go has one loop keyword, `for`. The three-part form is `for init; condition; post`, and Go checks the condition before every pass.",
     starterCode: `package main
 
 import "fmt"
@@ -846,7 +850,7 @@ func main() {
     slug: "nested-loops",
     explanationMarkdown: `# Nested Loops
 
-A table has rows and columns. A calendar has weeks and days. A board game has coordinates. Any of them needs a loop inside a loop: the outer one picks a row, the inner one walks across it.
+Nested loops are a loop inside a loop. The outer loop picks a row. The inner loop walks across that row. Use nested loops for data in rows and columns, such as a table.
 
 \`\`\`go
 for r := 1; r <= 3; r++ {
@@ -857,13 +861,13 @@ for r := 1; r <= 3; r++ {
 }
 \`\`\`
 
-## The inner loop restarts every time
+## How the inner loop restarts
 
-This is the mental model that makes nested loops easy. The outer loop runs three times. On each pass, the inner loop starts from its init value and runs to completion. The body runs nine times, not six.
+The outer loop runs three times. On each pass, the inner loop starts from its init value. It runs to the end. The inner body runs nine times, not six.
 
-If the inner loop uses a value from the outer loop, each row differs. If it does not, every row prints the same thing, which is usually a bug. The multiplication table works because \`r\` changes between rows.
+If the inner loop uses a value from the outer loop, each row is different. If it does not, every row prints the same thing. That is usually a bug. The multiplication table works because \`r\` changes between rows.
 
-## Break leaves one level only
+## How break works in nested loops
 
 \`break\` inside the inner loop ends the inner loop. The outer loop then continues with its next row. To leave both at once, label the outer loop:
 
@@ -878,18 +882,18 @@ for r := 1; r <= 3; r++ {
 }
 \`\`\`
 
-The label sits directly above the \`for\` it names, at column zero. \`continue outer\` also works and jumps to the next outer pass. A label that is never referenced is a compile error, so you cannot leave one behind by accident.
+The label sits directly above the \`for\` it names, at column zero. \`continue outer\` also works. It jumps to the next outer pass. A label that you never use is a compile error. So you cannot leave an old label in the code by accident.
 
-> **Gotcha:** a bare \`break\` in a nested loop looks like it stops everything. It only stops the inner loop, and the outer one keeps going. This is the most common nested-loop bug.
+> **Gotcha:** a plain \`break\` in a nested loop stops only the inner loop. The outer loop keeps going. This is the most common nested-loop bug.
 
-## Cost multiplies
+## How cost grows
 
-Two loops of 1000 is a million iterations. Three loops of 1000 is a billion. The code looks the same size on screen, so the runtime cost is easy to miss. If you need three levels, look for a map or a precomputed index instead.
+Two loops of 1000 give a million iterations. Three loops of 1000 give a billion. The code looks the same size on screen. So the runtime cost is easy to miss. Runtime means the time the program takes to run. If you need three levels, look for a map or a precomputed index instead.
 
-## Keep the row work after the inner loop
+## Where row work goes
 
-Anything that should happen once per row goes after the inner loop, inside the outer body. Starting a new line is the classic example. Put it inside the inner loop by mistake and every cell lands on its own line.`,
-    exercise: `Print a 3 by 3 multiplication grid for a times-table handout.
+Code that runs once per row goes after the inner loop, inside the outer body. Starting a new line is one case. If you put that code inside the inner loop, every cell gets its own line.`,
+    exercise: `Write code to print a 3 by 3 multiplication grid.
 
 1. Use an outer loop for the rows, 1 to 3.
 2. Use an inner loop for the columns, 1 to 3.
@@ -904,12 +908,12 @@ Expected output:
 
 Each row is printed by one pass of the outer loop.`,
     hints: [
-      "The outer loop picks the row, and the inner loop prints each cell in it.",
+      "Use two loops. The outer loop picks the row. The inner loop prints each cell in it.",
       "Print a cell with `fmt.Printf(\"%d \", r*c)` so the values stay on one line.",
       "Call `fmt.Println()` after the inner loop, once per row.",
     ],
     keyTakeaway:
-      "The inner loop restarts on every outer pass, and `break` only leaves one level, so use a label when you need to leave both.",
+      "The inner loop restarts on every outer pass, and `break` leaves only one level, so use a label when you need to leave both loops.",
     starterCode: `package main
 
 import "fmt"
@@ -950,7 +954,7 @@ func main() {
     slug: "infinite-loops",
     explanationMarkdown: `# Infinite Loops
 
-A server accepts connections until the process is stopped. A worker polls a queue forever. A game loop runs until the window closes. These loops have no natural end, so Go lets you write one with no condition at all.
+An infinite loop has no condition. It runs until code inside it stops it. Use it when the loop must run until an event happens, not until a count ends. For example, a server accepts connections until the process stops.
 
 \`\`\`go
 for {
@@ -962,15 +966,15 @@ for {
 }
 \`\`\`
 
-## for with no condition means forever
+## What for with no condition means
 
-\`for { }\` is the same as \`for true { }\`. Nothing ends it on its own. Only \`break\`, \`return\`, \`goto\`, or a panic gets out. There is no \`while true\` in Go, and \`for {\` is shorter anyway.
+\`for { }\` is the same as \`for true { }\`. Nothing ends it on its own. Only \`break\`, \`return\`, \`goto\`, or a panic gets out. Go has no \`while true\`.
 
-This is not a special case in the grammar. The three-part loop already allows you to omit the condition, and omitting all three parts leaves \`for {\`. One form, one rule.
+This is not a special case. The three-part loop lets you omit the condition. Omit all three parts and you get \`for {\`.
 
-## Every path out should be visible
+## Where the exit goes
 
-Because the condition is gone, the exit lives in the body. Put it near the top when you can:
+Because there is no condition, the exit code is inside the body. Put it near the top when you can:
 
 \`\`\`go
 attempts := 0
@@ -983,13 +987,13 @@ for {
 }
 \`\`\`
 
-The reader can see how the loop ends without scrolling. If the exit is buried under sixty lines, the loop is doing too much and should be split.
+The reader can see how the loop ends without scrolling. If the exit is under sixty lines of code, the loop does too much. Split it into smaller parts.
 
-> **Gotcha:** an infinite loop with no reachable exit hangs the program and any test that runs it. The compiler will not warn you. If a test times out, check the loop exits first.
+> **Gotcha:** an infinite loop with no reachable exit hangs the program. It also hangs any test that runs it. The compiler will not warn you. If a test times out, check the loop exits first.
 
-## The shape shows up in real Go
+## Where for { } is used
 
-Server accept loops, worker pools, and \`select\` event loops all use \`for {\`. This is the shape you will meet in production code:
+Server accept loops, worker pools, and \`select\` event loops use \`for {\`:
 
 \`\`\`go
 for {
@@ -1002,12 +1006,12 @@ for {
 }
 \`\`\`
 
-Without the cancellation case, the loop keeps running after the caller has gone away. That leak is the classic bug in event loops, and it is easy to spot once you know the shape.
+Without the cancellation case, the loop keeps running after the caller has gone. Fix: add a case that returns when the context is done.
 
-## Prefer a condition when you have one
+## When to use a condition instead
 
-If the loop ends when a value changes, write that value into the condition: \`for attempts < 3\`. It is shorter and the exit is visible at the top. Use \`for {\` when the exit depends on something computed inside the body, such as a value received from a channel.`,
-    exercise: `A client retries a connection until it succeeds on the third attempt, then reports the result.
+If the loop ends when a value changes, write that value in the condition: \`for attempts < 3\`. It is shorter. The exit is visible at the top. Use \`for {\` when the exit depends on something computed inside the body, such as a value received from a channel.`,
+    exercise: `Write code to count connection attempts. Stop on the third attempt and print the result.
 
 Inside \`main\`:
 
@@ -1023,9 +1027,9 @@ Connected on attempt 3
 
 The loop must stop by itself. A run that never ends is the failure mode here.`,
     hints: [
-      "`for {` opens a loop with no condition; you must leave it from inside.",
-      "Increment `attempts` at the top of the body, then test it with `if`.",
-      "When `attempts == 3`, print the message and call `break`.",
+      "Use `for {`. It opens a loop with no condition. You must leave it from inside the body.",
+      "Increment `attempts` at the top of the body: `attempts++`. Then test it with `if attempts == 3 {`.",
+      "When `attempts == 3`, print the message and call `break`: `fmt.Println(\"Connected on attempt\", attempts)`.",
     ],
     keyTakeaway:
       "`for { }` runs until something inside it breaks or returns, so every such loop needs a reachable exit.",
@@ -1073,7 +1077,7 @@ func main() {
     slug: "break",
     explanationMarkdown: `# Break
 
-You scan a list for the first match. Once you find it, the remaining items cannot change the answer, so walking them is wasted work. \`break\` stops the loop at that point and moves on to the next statement after it.
+\`break\` stops a loop or a \`switch\` at once. Code then runs the next statement after the loop or switch. Use \`break\` when you have the answer and do not need to test the rest.
 
 \`\`\`go
 nums := []int{4, 9, 15, 22, 30}
@@ -1085,19 +1089,19 @@ for _, n := range nums {
 }
 \`\`\`
 
-## Break exits one statement
+## How break works
 
-\`break\` works inside \`for\`, \`switch\`, and \`select\`. It leaves the nearest enclosing one. That is why a \`break\` inside a \`switch\` inside a loop ends the switch, not the loop. If you wanted the loop, use a label or restructure the code.
+\`break\` works inside \`for\`, \`switch\`, and \`select\`. It leaves the nearest one. So a \`break\` inside a \`switch\` inside a loop ends the switch, not the loop. If you need to end the loop, use a label or change the code structure.
 
-The keyword takes no argument and needs no parentheses. It is a statement, so it goes on its own line. \`x := break\` is a syntax error.
+\`break\` takes no argument. It needs no parentheses. It is a statement, so it goes on its own line. \`x := break\` is a syntax error.
 
-## break or return?
+## When to use break or return
 
-Both stop the loop. \`return\` also leaves the function and hands back a value. \`break\` only leaves the loop, so the code after the loop still runs.
+Both stop the loop. \`return\` also leaves the function and gives back a value. \`break\` leaves only the loop. Code after the loop still runs.
 
-If the loop is the last thing in the function, \`return\` is usually simpler: one step instead of two. Use \`break\` when there is work left afterwards, such as logging the result or writing the value you found.
+If the loop is the last thing in the function, \`return\` is usually simpler. Use \`break\` when code after the loop must run, such as logging the result.
 
-## The found value must live outside
+## Common mistake: value declared inside the loop
 
 Variables declared in the \`for\` init disappear when the loop ends. The range variable too. If you need the value after the loop, declare it before:
 
@@ -1112,14 +1116,14 @@ for _, n := range nums {
 fmt.Println(found)
 \`\`\`
 
-Trying to print \`n\` after the loop is a compile error, which is the good version of this bug. The compiler stops you before the program runs.
+If you try to print \`n\` after the loop, the compiler gives an error. It stops you before the program runs.
 
-> **Why it matters:** \`break\` skips work you do not need. On a large list, stopping at the first match can be millions of operations cheaper. It also states the intent: the first match is the answer.
+> **Why it matters:** \`break\` skips work you do not need. On a large list, stopping at the first match can save millions of operations.
 
-## Break is not an error handler
+## Common mistake: no record of why the loop stopped
 
-If a loop breaks because something went wrong, the code after it has to know that. A bool flag or an error variable declared outside the loop keeps that information visible. A bare break with no flag leaves the next line guessing why the loop stopped.`,
-    exercise: `A monitoring job needs the first value above a threshold, then it can stop reading.
+If a loop breaks because something went wrong, code after it must know that. Declare a bool flag or an error variable outside the loop. Set it before you break. Without a flag, the next line cannot tell why the loop stopped.`,
+    exercise: `Write code to find the first value above 10. Print it, then stop the loop.
 
 Inside \`main\`:
 
@@ -1134,12 +1138,12 @@ First > 10: 15
 
 The values 22 and 30 must never be printed.`,
     hints: [
-      "Walk the numbers with `range` and stop at the first one above 10.",
-      "`if n > 10 { ... }` holds both the print and the `break`.",
-      "Print before breaking: `fmt.Println(\"First > 10:\", n)`.",
+      "Use `range` to walk the numbers. Stop at the first one above 10.",
+      "Put the print and the `break` inside `if n > 10 {`.",
+      "Print before you break: `fmt.Println(\"First > 10:\", n)`.",
     ],
     keyTakeaway:
-      "`break` leaves the nearest loop or switch, so put the exit check where it reads clearly and declare anything you need afterwards outside the loop.",
+      "`break` leaves the nearest loop or switch, so declare values you need after the loop outside the loop.",
     starterCode: `package main
 
 import "fmt"
@@ -1183,7 +1187,7 @@ func main() {
     slug: "continue",
     explanationMarkdown: `# Continue
 
-Not every item needs the same work. A log line without a level can be skipped. A user without an email can be skipped. You want to ignore that one item and keep the loop running. \`continue\` does exactly that.
+\`continue\` skips the rest of the current pass and starts the next pass. Use it to skip one item and keep the loop running.
 
 \`\`\`go
 for i := 1; i <= 6; i++ {
@@ -1194,15 +1198,15 @@ for i := 1; i <= 6; i++ {
 }
 \`\`\`
 
-## It ends the pass, not the loop
+## How continue works
 
-\`continue\` jumps to the post statement, then the condition is checked again. The loop keeps going. Only the rest of the current body is skipped. Compare with \`break\`, which leaves the loop entirely.
+\`continue\` jumps to the post statement. Then Go checks the condition again. The loop keeps going. Only the rest of the current body is skipped. \`break\` is different. \`break\` leaves the loop.
 
-That difference is the whole feature. One keyword skips an item, the other stops the list. Swapping them by accident produces output that looks plausible for small data and wrong for real data.
+Do not swap them. \`continue\` skips one item. \`break\` stops the loop. Swapping them by mistake gives wrong output.
 
-A \`switch\` does not consume \`continue\`. So \`continue\` inside a \`switch\` inside a \`for\` moves to the next loop pass, while \`break\` in the same spot leaves the switch. Those two keywords doing different things in the same body is a reliable way to confuse a reviewer. Add a comment if you must mix them.
+A \`switch\` does not stop \`continue\`. So \`continue\` inside a \`switch\` inside a \`for\` starts the next loop pass. \`break\` in the same spot leaves the switch. Add a comment if you use both in one body.
 
-## Put the skip first
+## How to place the skip test
 
 A guard at the top of the body is easier to read than a big \`if\` around everything else:
 
@@ -1215,18 +1219,18 @@ for _, user := range users {
 }
 \`\`\`
 
-The main work stays at one indent level. The filter rule is visible before the work. This is the same idea as an early return, applied once per iteration, and it composes well when there are two or three skip rules in a row.
+The main work stays at one indent level. The skip rule is visible before the work. This is the same idea as an early return, but for one pass. It works well with two or three skip rules in a row.
 
-> **Why it matters:** a guard clause at the top says "this item is not our problem" in one line. Wrapping the body in a condition makes the reader hold that condition for every line below it.
+> **Why it matters:** a guard at the top says this item must be skipped in one line. If you wrap the body in a condition, the reader must remember that condition for every line below it.
 
-## Keep the counter in the post statement
+## Common mistake: counter in the body
 
-\`continue\` runs the post statement, so a three-part loop keeps counting correctly. If the counter is incremented inside the body instead, \`continue\` skips the increment and the loop never ends. That is a hang, not a wrong number, so it is loud if you test it. Keep the counter where it belongs and the problem cannot happen.
+\`continue\` runs the post statement. So a three-part loop keeps counting correctly. If you increment the counter inside the body, \`continue\` skips the increment. The loop never ends. Keep the counter in the post statement.
 
-## Sometimes the condition is enough
+## When the loop condition is enough
 
-If the only thing in the body is an \`if\`, the condition can often go into the loop header. \`for i := 1; i <= 6; i += 2\` prints the odds with no \`continue\` at all. Fewer branches is usually better.`,
-    exercise: `A report prints only odd numbers from 1 to 6. Even numbers are skipped, not turned into zero.
+If the body holds only an \`if\`, you can often put the test in the loop condition. \`for i := 1; i <= 6; i += 2\` prints the odd numbers with no \`continue\`. Fewer branches is usually better.`,
+    exercise: `Write code to print only the odd numbers from 1 to 6. Skip the even numbers.
 
 Inside \`main\`:
 
@@ -1241,12 +1245,12 @@ Expected output:
 
 The trailing space after 5 is fine. The values must stay on one line.`,
     hints: [
-      "An even number leaves no remainder when divided by 2: `i%2 == 0`.",
+      "Test for an even number: `if i%2 == 0 {`. An even number leaves no remainder when divided by 2.",
       "Skip it with `continue` before the print line.",
       "Print with `fmt.Print(i, \" \")` and add `fmt.Println()` after the loop.",
     ],
     keyTakeaway:
-      "`continue` skips the rest of one pass and keeps the loop alive, which makes it the right tool for filtering items out of a loop body.",
+      "`continue` skips the rest of one pass and keeps the loop running, so use it to filter out items you do not need.",
     starterCode: `package main
 
 import "fmt"
@@ -1289,7 +1293,7 @@ func main() {
     slug: "goto",
     explanationMarkdown: `# Goto
 
-Go kept \`goto\`, which surprises people coming from languages that removed it. It is not for daily control flow. It survives for the narrow case where a jump says something a loop cannot, and where the alternative is duplicated code.
+\`goto\` jumps to a named line in the same function. Use it rarely. A loop is almost always clearer. Use \`goto\` only when it removes repeated code that a loop cannot remove.
 
 \`\`\`go
 step := 1
@@ -1302,13 +1306,13 @@ if step < 2 {
 fmt.Println("Done")
 \`\`\`
 
-## A label is a name and a colon
+## What a label is
 
-\`retry:\` marks a line. \`goto retry\` jumps to it, backwards or forwards, as long as both are in the same function. Labels sit at column zero; \`gofmt\` does not indent them, and neither should you.
+A label is a name and a colon. \`retry:\` marks a line. \`goto retry\` jumps to that line. You can jump backwards or forwards. Both lines must be in the same function. Labels sit at column zero. \`gofmt\` does not indent them, and you should not indent them.
 
-The jump happens after the increment, so this prints 1, jumps back, prints 2, then falls through to Done. The label is not a loop and has no special scoping. It is a named position in the function.
+The jump happens after the increment. So this prints 1, jumps back, prints 2, then prints Done. A label is not a loop. It is a named position in the function.
 
-## The compiler blocks the dangerous jumps
+## What the compiler blocks
 
 In C, a goto can jump over a declaration and leave a variable uninitialized. Go makes that a compile error:
 
@@ -1319,13 +1323,13 @@ skip:
 fmt.Println(x) // compile error: jump over declaration
 \`\`\`
 
-You also cannot jump into another function, or into a block from outside it. Go keeps enough of goto to be useful and removes the parts that produce undefined behaviour.
+You also cannot jump into another function. You cannot jump into a block from outside it. Go keeps the useful part of \`goto\` and blocks the parts that cause undefined behaviour. Undefined behaviour means the program can do anything, with no clear result.
 
-Unused labels are a compile error too. You cannot park one for later.
+An unused label is a compile error too. You cannot leave one in the code for later.
 
-> **Rule of thumb:** if you can name the loop, use the loop. \`for\` gives you a condition, a scope, and a shape a reader already knows.
+> **Rule of thumb:** if you can use a loop, use the loop. \`for\` gives you a condition and a clear scope. A scope is the part of the code where a value exists.
 
-## Prefer the loop
+## When to use a loop instead
 
 The retry above is clearer as a \`for\`:
 
@@ -1336,12 +1340,12 @@ for step := 1; step <= 2; step++ {
 fmt.Println("Done")
 \`\`\`
 
-Same output, no label, nothing to jump over. Use \`goto\` when it replaces repeated cleanup at the end of a long function, and even then check whether \`defer\` does the job better. In most reviews, the answer is yes.
+The output is the same. There is no label and nothing to jump over. Use \`goto\` when it replaces repeated cleanup at the end of a long function. Even then, check if \`defer\` does the job better. Usually it does.
 
-## Where it still earns a place
+## When goto is still used
 
-Generated code and hand-written state machines sometimes use \`goto\` to move between named states without a dispatch table. That code is rare in application work. If you are writing it, you probably know why. If you are not, reach for a loop.`,
-    exercise: `A state machine demo runs two steps and then finishes. Use a label and \`goto\` to repeat the step line once.
+Generated code and hand-written state machines sometimes use \`goto\` to move between named states. A state machine is code that moves between a set of named states. This code is rare in normal application work. If you are not writing that kind of code, use a loop.`,
+    exercise: `Write code to print two steps, then print Done. Use a label and \`goto\` to repeat the step line once.
 
 Inside \`main\`:
 
@@ -1359,9 +1363,9 @@ Done
 
 The second pass is what the jump adds. Without it you see only \`Step: 1\`.`,
     hints: [
-      "A label is a name plus a colon on its own line, directly above the target.",
+      "Put a label on its own line above the print: `retry:`.",
       "Jump back with `goto retry` inside the `if`.",
-      "Increment `step` before the jump, and only jump while `step < 2`.",
+      "Increment `step` before the jump, and jump only while `step < 2`: `step++`.",
     ],
     keyTakeaway:
       "`goto` can jump backwards to a label but never over a declaration or into a block, and a loop is almost always clearer.",
@@ -1409,7 +1413,7 @@ retry:
     slug: "defer",
     explanationMarkdown: `# Defer
 
-You open a file, then an error halfway down the function makes you return early. The \`Close\` call is at the bottom, and it never runs. \`defer\` moves the cleanup next to the open, so every return path runs it, including a panic.
+\`defer\` schedules a call to run when the function returns. Put \`defer\` right after you open a resource. Then every return path runs the cleanup call, even when the function panics. A resource is something the program must close, such as a file.
 
 \`\`\`go
 f, err := os.Open("data.txt")
@@ -1421,15 +1425,15 @@ defer f.Close()
 // work with f, any number of returns
 \`\`\`
 
-## It runs when the function returns
+## When a deferred call runs
 
-\`defer\` schedules a call. It does not run at the end of the block, and it does not run where it is written. It runs when the surrounding function returns, after the return value is set and before the caller continues.
+\`defer\` schedules a call. It does not run at the end of the block. It does not run where you write it. It runs when the function returns. It runs after the return value is set and before the caller continues.
 
-That distinction matters inside loops and inside \`if\` blocks. A defer written inside an \`if\` is still tied to the function, not the branch.
+This matters in loops and in \`if\` blocks. A \`defer\` inside an \`if\` is tied to the function, not to the branch.
 
-The usual shape is: acquire, check the error, defer the release, then use the value. Doing the defer before the error check is a nil panic waiting to happen. Check first, then schedule.
+Use this order: open the resource, check the error, defer the close, then use the value. If you write \`defer\` before the error check, you can defer a nil value. A nil panic then stops the program. Check the error first, then schedule the defer.
 
-## Arguments are fixed at the defer line
+## How arguments work with defer
 
 \`\`\`go
 n := 1
@@ -1437,11 +1441,11 @@ defer fmt.Println(n) // n is 1 here
 n = 2
 \`\`\`
 
-This prints 1, not 2. The arguments are evaluated immediately. Only the call is delayed. That is usually what you want, because the values you passed described the state at scheduling time.
+This prints 1, not 2. Go reads the arguments at once. Only the call is delayed. That is usually what you want. The values show the state when you wrote the \`defer\`.
 
-If you need the value at return time, defer a closure that reads the variable. That is a different tool with a different cost, so use it on purpose.
+If you need the value at return time, defer a closure. A closure is a function written in place that reads variables from the code around it. Use a closure on purpose. It costs more than a plain deferred call.
 
-## Last in, first out
+## What order deferred calls run in
 
 Defers run in reverse order. The last one scheduled runs first, so they unwind like a stack:
 
@@ -1450,16 +1454,16 @@ defer fmt.Println("close resource")
 defer fmt.Println("flush buffer")
 \`\`\`
 
-This prints \`flush buffer\`, then \`close resource\`. Each cleanup runs in the opposite order of setup, which is exactly what you want when one resource depends on another.
+This prints \`flush buffer\`, then \`close resource\`. Each cleanup runs in the opposite order of setup. That is what you want when one resource depends on another.
 
-> **Why it matters:** cleanup written next to the open is hard to forget. Every early return, every panic, every branch gets the same treatment without a single duplicated line.
+> **Why it matters:** cleanup written next to the open is hard to forget. Every early return, every panic, and every branch runs the same cleanup. You write the cleanup once.
 
-## The loop trap
+## Common mistake: defer inside a loop
 
-A \`defer\` inside a loop does not run per iteration. It piles up until the function returns, holding every file handle or lock along the way. If you see \`defer\` inside a loop body, either move the body into its own function or close the resource explicitly at the end of the iteration.
+A \`defer\` inside a loop does not run per pass. A pass is one run of the loop body. Deferred calls build up until the function returns. Each one holds a file handle or a lock. If you see \`defer\` inside a loop body, move the body into its own function. Or close the resource at the end of the pass.
 
 The compiler will not warn you. A long-running loop with a defer inside eventually runs out of handles, and the error points at the open call, not the defer.`,
-    exercise: `A small pipeline logs when it opens, does its work, then cleans up in reverse order.
+    exercise: `Write code that opens a resource, prints the work, then cleans up in reverse order with \`defer\`.
 
 Inside \`main\`:
 
@@ -1478,12 +1482,12 @@ close resource
 
 The two deferred lines come out in reverse order. That is the point of the exercise.`,
     hints: [
-      "`defer` delays the call until the function returns, not until the end of the block.",
-      "Defers run in reverse order, so the last one scheduled runs first.",
-      "Schedule `close resource` first and `flush buffer` second.",
+      "Use `defer`. It delays the call until the function returns, not until the end of the block.",
+      "Deferred calls run in reverse order. The last one scheduled runs first.",
+      "Schedule `close resource` first and `flush buffer` second: `defer fmt.Println(\"close resource\")`.",
     ],
     keyTakeaway:
-      "`defer` runs on every return path and unwinds last in, first out, which is why cleanup belongs right after the resource is opened.",
+      "`defer` runs on every return path, last in first out, so put cleanup right after you open the resource.",
     starterCode: `package main
 
 import "fmt"

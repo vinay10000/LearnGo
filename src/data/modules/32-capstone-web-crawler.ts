@@ -8,24 +8,24 @@ export const MODULE_32_LESSONS: Lesson[] = [
     slug: "design-the-system-first",
     explanationMarkdown: `# Design the System Before the Code
 
-A crawler sounds like one loop. Fetch a page, find the links, fetch those. Then you add workers, a seen set, retries, and a place to keep what you found, and the loop turns into a knot of shared state. The way out is the same one you would use for any service: decide the parts and the contracts between them first, then write the loop.
+A web crawler fetches a page, finds the links on that page, and fetches those pages next. A full crawler also has workers, a seen set, retries, and a store for the results. This lesson defines the main types first. You write the crawl loop after you define the types.
 
-## Four jobs, four reasons to change
+## What the four parts are
 
-Every crawler does four things, and each one changes for its own reason:
+A crawler has four parts. Each part changes for a different reason:
 
 | Part | Job | Changes when |
 | :--- | :--- | :--- |
-| \`fetch\` | Turn a URL into a page body | The network policy changes |
-| \`frontier\` | Decide which URL is next and never repeat one | The crawl order changes |
+| \`fetch\` | Get the page body for one URL | The network rules change |
+| \`frontier\` | Choose the next URL and never repeat a URL | The crawl order changes |
 | \`parse\` | Turn a page body into links and records | The target site changes |
 | \`store\` | Keep the records and answer questions about them | Storage moves to a database |
 
-If all four live in one function, a change to the target site forces you to read network code, and a change to storage forces you to read the parser. Split them and each part stays small enough to hold in your head.
+Keep the four parts in four separate types or functions. Then a change to the target site does not force you to read network code. A change to storage does not force you to read the parser. Each part stays small.
 
-## The contracts are three types
+## What the three types are
 
-The whole design fits in a handful of lines. These are the seams the rest of the capstone is built on:
+The design uses three types. The rest of this capstone builds on these three types:
 
 \`\`\`go
 type Product struct {
@@ -45,20 +45,20 @@ type Store interface {
 }
 \`\`\`
 
-\`Fetcher\` is the important one. Once the crawler asks for a \`Fetcher\` instead of calling \`http.Get\` directly, you can hand it a map of fake pages and test the whole crawl in milliseconds with no network.
+\`Fetcher\` is the most important type here. The crawler asks a \`Fetcher\` for a page. It does not call \`http.Get\` directly. You can pass a fake \`Fetcher\` that returns pages from a map. Then you can test the whole crawl in milliseconds with no network. A fake value used in tests is called a test double.
 
-> **Rule of thumb:** define an interface when a second implementation exists or you need a test double. One implementation and no fake means you wanted a concrete type.
+> **Rule of thumb:** Use an interface when you have a second implementation or you need a test double. If you have one implementation and no fake, use a concrete type.
 
-## Price is an int, not a float
+## How to store a price
 
-Money in \`float64\` loses cents the moment you add enough of them. Store cents as an \`int\` and format for display. The same rule applies to any counter you care about: keep the exact value, format at the edge.
+Money in \`float64\` loses cents when you add enough values. Store cents as an \`int\`. Format the price for display only when you print it. Do the same for any count where the exact value matters. Keep the exact value in code. Format it only when you print it.
 
-## main only wires
+## What main does
 
-In the finished project \`cmd/crawler/main.go\` reads config, builds a fetcher, builds a store, and calls \`crawl.Run\`. No parsing, no HTTP details, no business rules. If you can read \`main\` and understand what the program does, the design is right.
+In the finished project, \`cmd/crawler/main.go\` does four things. It reads the config. It builds a fetcher. It builds a store. It calls \`crawl.Run\`. It does not parse pages. It does not contain HTTP details or business rules. You should be able to read \`main\` and understand what the program does.
 
-The exercise below builds the model and the store seam, including the duplicate rule. Dedupe has to live behind \`Save\` from day one, because the same product will appear on a listing page and on its own detail page.`,
-    exercise: `You are starting the crawler project and the team wants the domain model and the storage seam in place before any network code.
+The exercise defines the model and the \`Store\` interface. It also defines the duplicate rule. Put the duplicate check inside \`Save\` from the start. The same product can appear on a listing page and on its own detail page.`,
+    exercise: `Write the domain model and the \`Store\` interface before you write any network code.
 
 1. Define a \`Product\` struct with \`ID string\`, \`Name string\`, and \`Price int\` (cents).
 2. Define a \`Store\` interface with \`Save(Product) error\` and \`All() []Product\`.
@@ -75,12 +75,12 @@ saved 3
 3 Monitor Stand 4500
 \`\`\``,
     hints: [
-      "A map from ID to true is enough to answer \"have I seen this?\" before appending.",
-      "Have `Save` return `fmt.Errorf(\"duplicate %s\", p.ID)` and check `if err != nil` in the loop.",
-      "Count only the successful saves in a separate variable, then print it after the loop.",
+      "Use a `map[string]bool` from product ID to true. Check the map before you append a product.",
+      "Return `fmt.Errorf(\"duplicate %s\", p.ID)` from `Save`. In the loop, check `if err != nil`.",
+      "Count only successful saves in a separate variable. Print that count after the loop.",
     ],
     keyTakeaway:
-      "Decide the types and interfaces first. A crawler is four small parts joined by three types, and the storage seam is where duplicate products get handled.",
+      "Define the types and interfaces first. The crawler has four parts that use three types. The store handles duplicate products inside `Save`.",
     starterCode: `package main
 
 import "fmt"
@@ -212,18 +212,18 @@ saved 3
     slug: "the-frontier-normalize-and-dedupe",
     explanationMarkdown: `# The Frontier: Normalize and Dedupe
 
-The first version of a crawler visits the same page again and again. Not because your seen set is broken, but because the same page has many names. \`https://Gadget.Shop/products/\` and \`https://gadget.shop:443/products\` and \`https://gadget.shop/products#top\` all load the same HTML. Your map sees three different strings and lets all three through.
+The frontier is the part of the crawler that decides which URLs to visit next. It must visit each page only once. This lesson shows how to normalize a URL before you compare it. Normalizing means changing a URL to one standard form. Without normalization, the same page is added several times under different names. For example, \`https://Gadget.Shop/products/\`, \`https://gadget.shop:443/products\`, and \`https://gadget.shop/products#top\` all load the same HTML. A map sees three different strings and lets all three through.
 
-## Normalize before you compare
+## How to normalize a URL
 
-The frontier is the part of the crawler that owns this rule. Every URL passes through one function before it is allowed in the queue:
+The frontier owns this rule. Every URL passes through one normalization function before it enters the queue:
 
-1. Lowercase the scheme and the host. Paths and query values stay as they are, because \`/Products\` and \`/products\` can be different pages on some servers.
-2. Drop the fragment. \`#reviews\` is a position in the page, not a different page, so the server never sees it.
-3. Drop the default port. \`:443\` on https and \`:80\` on http are what the client already assumes.
-4. Remove a trailing slash, except on the root path. \`/products/\` and \`/products\` should be one entry.
+1. Lowercase the scheme and the host. Keep the path and the query values as they are. \`/Products\` and \`/products\` can be different pages on some servers.
+2. Drop the fragment. The fragment is the part after \`#\`. \`#reviews\` names a position in the page. It does not name a different page. The server never sees the fragment.
+3. Drop the default port. For https, the default port is \`:443\`. For http, the default port is \`:80\`. The client already assumes these ports.
+4. Remove a trailing slash. Do this for every path except the root path \`/\`. Then \`/products/\` and \`/products\` are one entry.
 
-\`net/url\` does the parsing and the rebuilding for you. Do not glue strings together with \`+\`, because \`u.String()\` handles escaping and query encoding correctly.
+Use \`net/url\` to parse the URL. Use \`u.String()\` to build the normalized URL again. Do not build a URL by joining strings with \`+\`. \`u.String()\` escapes the URL and encodes the query correctly.
 
 \`\`\`go
 u, _ := url.Parse(raw)
@@ -232,9 +232,9 @@ u.Host = strings.ToLower(u.Host)
 u.Fragment = ""
 \`\`\`
 
-## One map behind one mutex
+## How the frontier stores seen URLs
 
-The frontier holds a \`map[string]bool\` of seen URLs and a slice for the queue. Workers run in parallel, so the check and the insert have to happen together:
+A mutex is a lock. Only one goroutine can hold it at a time. The frontier holds a \`map[string]bool\` of seen URLs and a slice for the queue. Workers run at the same time. So the check and the insert must happen in one locked step:
 
 \`\`\`go
 func (f *Frontier) Push(raw string) (string, bool) {
@@ -244,16 +244,16 @@ func (f *Frontier) Push(raw string) (string, bool) {
 }
 \`\`\`
 
-If you release the lock between the check and the insert, two workers can both see "not present" and both push the same URL. That is a race, and the race detector will find it.
+If you unlock between the check and the insert, two workers can both find that the URL is not in the map. Both workers then add the same URL. That is a race condition. Go's race detector can find it.
 
-> **Gotcha:** \`u.Host\` includes the port. Compare and print \`u.Host\`, not \`u.Hostname()\`, or you will lose the port when you rebuild the URL.
+> **Gotcha:** \`u.Host\` includes the port. Use \`u.Host\` when you compare or print the host. Do not use \`u.Hostname()\` there, or the port is lost when you rebuild the URL.
 
-## Rejected is not the same as invalid
+## Duplicate and invalid are different
 
-A URL that fails to parse is a different case from a URL you already have. Keep them apart in the code and in the log. A parse error means the page linked to something broken. A duplicate means the crawler is working correctly.
+A URL that does not parse is not the same as a URL you already have. Keep the two cases apart in code and in the log. A parse error means a page linked to a broken URL. A duplicate means the crawler found a page it already has. That is correct behavior.
 
-The exercise prints both outcomes so you can see the normalization doing its job.`,
-    exercise: `The frontier keeps letting the same page in three times. You are adding normalization so each page is queued once.
+The exercise prints both outcomes. You can see the normalization result for each URL.`,
+    exercise: `Add normalization to the frontier. Each page must be queued only once.
 
 1. Write \`normalize(raw string) (string, error)\` that lowercases scheme and host, drops the fragment, drops \`:443\` and \`:80\`, and removes a trailing slash unless the path is \`/\`.
 2. Write a \`Frontier\` with \`Push(raw string) (string, bool)\`, where the bool reports whether the URL was new.
@@ -282,12 +282,12 @@ skip https://gadget.shop/about
 4 accepted, 3 skipped
 \`\`\``,
     hints: [
-      "`url.Parse` then `u.String()` round-trips the URL for you, so you only mutate the fields you care about.",
-      "Use `strings.TrimSuffix(u.Host, \":443\")` and the same for `:80`, and `strings.TrimSuffix(u.Path, \"/\")` when the path is not `/`.",
-      "Return the normalized string even when the URL is a duplicate, so the caller can print it on the `skip` line.",
+      "Use `url.Parse` to parse the URL. Use `u.String()` to build the normalized URL again. Change only the fields you need to change.",
+      "Remove the default ports with `strings.TrimSuffix(u.Host, \":443\")` and `strings.TrimSuffix(u.Host, \":80\")`. Remove the trailing slash with `strings.TrimSuffix(u.Path, \"/\")` when the path is not `/`.",
+      "Return the normalized string even if the URL is a duplicate: `return norm, false`. The caller prints that string on the `skip` line.",
     ],
     keyTakeaway:
-      "Normalize a URL before you compare it. Lowercase the host, drop the fragment and default port, trim the trailing slash, then check and insert under one lock.",
+      "Normalize the URL before you compare it. Lowercase the scheme and host, drop the fragment and the default port, and remove the trailing slash. Then check and insert under one lock.",
     starterCode: `package main
 
 import (
@@ -433,17 +433,17 @@ skip https://gadget.shop/about
     slug: "fetch-with-timeouts-and-retries",
     explanationMarkdown: `# Fetch with Limits: Timeouts and Retries
 
-The first time your crawler runs against a real shop, one page hangs and the whole crawl stops. The default \`http.Get\` has no timeout at all, so it waits as long as the server keeps the connection open. That is how a crawler that looks fine in testing freezes in production.
+A fetcher gets the page body for one URL. This lesson shows how to set a timeout and how to retry a failed request. A timeout is a time limit. The default \`http.Get\` has no timeout. It waits as long as the server keeps the connection open. One slow page can stop the whole crawl.
 
-## Every request needs a deadline
+## How to set a timeout
 
-Set a timeout on the client, not on each call:
+Set the timeout on the client once. Do not set it on each call:
 
 \`\`\`go
 client := &http.Client{Timeout: 10 * time.Second}
 \`\`\`
 
-That covers the whole request, including reading the body. A context deadline is better when you want the caller to control it, because it propagates down:
+This timeout covers the whole request, including reading the body. A context deadline is better when the caller must control the limit. The caller passes the context down, so the deadline applies to the request:
 
 \`\`\`go
 ctx, cancel := context.WithTimeout(parent, 10*time.Second)
@@ -451,40 +451,40 @@ defer cancel()
 req, _ := http.NewRequestWithContext(ctx, "GET", url, nil)
 \`\`\`
 
-> **Gotcha:** \`client.Timeout\` does not cover reading the body after \`Do\` returns. If you stream a huge page, wrap the read in a limit too, or use the context deadline, which does cover it.
+> **Gotcha:** \`client.Timeout\` does not cover reading the body after \`Do\` returns. If you read a huge page in parts, set a limit on the read too. Or use a context deadline. A context deadline does cover the read.
 
-## Retry only what can work twice
+## When to retry a request
 
-A retry is safe only when the same request can succeed later. That means connection errors, timeouts, and \`5xx\` responses. A \`404\` or a \`400\` will return the same answer forever, so retrying it just wastes the target's capacity and yours.
+Retry a request only if the same request can succeed later. Retry connection errors, timeouts, and \`5xx\` responses. Do not retry a \`404\` or a \`400\`. Those answers stay the same. A retry wastes time on the target server and on yours.
 
-Classify the error at the fetcher, not at the retry loop. One sentinel is enough:
+A sentinel error is a named error value that code compares against. Mark the error in the fetcher, not in the retry loop. One sentinel error is enough:
 
 \`\`\`go
 var ErrTemporary = errors.New("temporary")
 \`\`\`
 
-Then \`errors.Is(err, ErrTemporary)\` decides whether the loop continues. Keep the sentinel in the same package as the fetcher, so every caller agrees on what temporary means.
+\`errors.Is(err, ErrTemporary)\` tells the retry loop whether to try again. Put the sentinel in the same package as the fetcher. Then all callers use the same meaning of temporary.
 
-## Back off, and cap it
+## How long to wait before a retry
 
-Retrying immediately turns one slow server into a hammer. Wait longer each time:
+Do not retry at once. Wait longer before each new try:
 
 \`\`\`go
 time.Sleep(backoff * time.Duration(1<<(i-1)))
 \`\`\`
 
-Three attempts with \`100ms\` backoff gives waits of 100ms and 200ms, then stops. Always cap the attempt count. A retry loop with no cap is an infinite loop that looks polite.
+The wait before a retry is called backoff. Three attempts with \`100ms\` backoff wait 100ms, then 200ms, then stop. Always set a maximum number of attempts. A retry loop with no maximum never stops.
 
-## Make the wait injectable
+## How to let tests skip the wait
 
-Tests should not sleep. Take the sleep function as a field or a package variable so a test can replace it with one that records the duration and returns:
+Tests must not wait in real time. Put the sleep function in a field or a package variable. A test can replace it with a function that records the duration and returns at once:
 
 \`\`\`go
 sleep func(time.Duration)
 \`\`\`
 
-The exercise does exactly that, and prints each wait so you can see the backoff grow.`,
-    exercise: `A page on the shop returns \`503\` twice and then succeeds. You are adding a retry wrapper that does not hang and does not hammer the server.
+The exercise uses an injected sleep function. It prints each wait, so you can see the backoff get longer.`,
+    exercise: `Write a retry wrapper around a fetcher. Retry only temporary errors. Wait longer between tries.
 
 1. Define \`Fetcher\` with \`Fetch(ctx context.Context, url string) (string, error)\`.
 2. Define sentinel errors \`ErrTemporary\` and \`ErrNotFound\`.
@@ -503,12 +503,12 @@ attempt 1: not found: 404
 giving up: not found: 404
 \`\`\``,
     hints: [
-      "Wrap the sentinel with `fmt.Errorf(\"%w: %v\", ErrTemporary, err)` so `errors.Is` still matches.",
-      "After a failure, break when `!errors.Is(err, ErrTemporary)`, and sleep only when `i < r.Attempts`.",
-      "Backoff for attempt `i` is `r.Backoff * time.Duration(1<<(i-1))`, which gives 100ms then 200ms.",
+      "Use a sentinel error. Wrap the error from the inner fetcher with `fmt.Errorf(\"%w: %v\", ErrTemporary, err)`.",
+      "Check the error with `errors.Is(err, ErrTemporary)`. Stop the loop if the check fails. Sleep only if attempts remain.",
+      "Calculate the wait for attempt `i` with `r.Backoff * time.Duration(1<<(i-1))`. With 100ms backoff, the waits are 100ms and 200ms.",
     ],
     keyTakeaway:
-      "Retry only errors that can succeed on a second try, cap the attempts, and grow the wait each time. Make the sleep injectable so tests never actually wait.",
+      "Retry only errors that can succeed on a second try. Set a maximum number of attempts. Wait longer before each retry. Inject the sleep function so tests do not wait.",
     starterCode: `package main
 
 import (
@@ -636,33 +636,33 @@ giving up: not found: 404`,
     slug: "parse-a-product-page",
     explanationMarkdown: `# Parse a Product Page
 
-The page is now in memory as a string. You need two things out of it: the product records, and the links that tell the crawler where to go next. This is where most first crawlers get fragile, because \`strings.Split\` on \`"<h2>"\` breaks the moment the shop adds a class or reorders an attribute.
+Parsing means reading a page body and pulling out data. From a product page, you need two things: the product records and the links to the next pages. This lesson shows three ways to parse HTML and when to use each one. \`strings.Split\` on \`"<h2>"\` breaks when the shop adds a class to the tag or changes the order of the attributes.
 
-## Know your three options
+## What the three ways to parse are
 
 | Approach | Good at | Weak at |
 | :--- | :--- | :--- |
-| \`strings\` search | One fixed, known format | Anything that moves |
-| \`regexp\` | Predictable markup, quick extraction | Nested tags, attribute order |
-| \`golang.org/x/net/html\` | Any real HTML, token by token | One more dependency to learn |
+| \`strings\` search | One fixed format that you know | Format changes |
+| \`regexp\` | Markup with a fixed shape; fast extraction | Nested tags; attribute order changes |
+| \`golang.org/x/net/html\` | Any real HTML, read token by token | One more package to learn |
 
-For a capstone against one shop with a known template, a regular expression is a fair trade. It is short, it is testable, and it fails loudly when the markup changes. Against arbitrary sites you want the tokenizer from \`x/net/html\`, because real HTML is not regular.
+For this capstone, the target is one shop with a known template. A regular expression is a fair choice. A regular expression is a pattern that matches text. The pattern is short. You can test it easily. It fails clearly when the markup changes. For unknown sites, use the tokenizer from \`golang.org/x/net/html\`. A tokenizer reads the HTML one piece at a time. Real HTML does not follow one fixed pattern.
 
 > **Gotcha:** in Go, write regexps as raw strings with backticks. \`"\\\\d+"\` is a string with an escape to process. A raw string keeps the backslash exactly as you typed it.
 
-## Match the smallest block that holds one record
+## How to match one product record
 
-Anchor the pattern on the attributes that identify a product, then capture the fields:
+Use the attributes that identify a product as the start of the pattern. Then capture the fields. A capture group is the part of the pattern in parentheses. Go saves the text each group matches:
 
 \`\`\`go
 var productRe = regexp.MustCompile(\`data-id="(\\d+)" data-price="(\\d+)"[^>]*>\\s*<h2>([^<]+)</h2>\`)
 \`\`\`
 
-\`FindAllStringSubmatch\` returns one slice per match, where index 0 is the whole match and 1, 2, 3 are the capture groups. \`strconv.Atoi\` turns the price into an int.
+\`FindAllStringSubmatch\` returns one slice for each match. Index 0 is the whole match. Indexes 1, 2, and 3 are the capture groups. \`strconv.Atoi\` converts the price text to an \`int\`.
 
-## Links need resolving, not copying
+## How to resolve a link
 
-A page links to \`/products/1\`, which is not a URL you can fetch. Resolve it against the page you found it on:
+A page can link to \`/products/1\`. That text alone is not a full URL you can fetch. Resolve it against the page where you found it:
 
 \`\`\`go
 base, _ := url.Parse("https://gadget.shop/catalog")
@@ -670,14 +670,14 @@ ref, _ := url.Parse("/products/1")
 next := base.ResolveReference(ref).String()
 \`\`\`
 
-\`ResolveReference\` also handles \`../\`, absolute URLs, and query strings correctly. String concatenation does not.
+\`ResolveReference\` also handles \`../\`, absolute URLs, and query strings correctly. Joining strings with \`+\` does not handle them correctly.
 
-## Parsing is a pure function
+## Keep parsing separate from fetching
 
-Both helpers take a string and return a slice. No network, no globals, no time. That makes them trivial to test with a page saved to a file, and it means a markup change shows up as one failing test instead of a mystery crawl.
+Both helpers take a string and return a slice. They do not use the network, global values, or the time. A function with no outside effects like this is called a pure function. You can test these helpers with a page saved in a file. If the markup changes, one test fails. You do not get a crawl that fails for no clear reason.
 
-The exercise parses a small page with two products and three links.`,
-    exercise: `The shop's category page has a stable template and you need the product rows and the outbound links from it.
+The exercise parses one small page. The page has two products and three links.`,
+    exercise: `Parse one category page. Get the product records and the links from the page.
 
 1. Write \`parseProducts(body string) []Product\` that finds every \`<div class="product" data-id="..." data-price="...">\` followed by \`<h2>Name</h2>\`.
 2. Write \`extractLinks(base, body string) []string\` that finds every \`href\` and resolves it against \`base\`.
@@ -694,12 +694,12 @@ link https://gadget.shop/products/2
 link https://gadget.shop/about
 \`\`\``,
     hints: [
-      "`regexp.MustCompile` at package level so the pattern is compiled once, then `FindAllStringSubmatch(body, -1)`.",
-      "Capture the price digits and convert with `strconv.Atoi(m[2])`; the whole match is `m[0]`.",
-      "For links, `url.Parse(base)` once, then `baseURL.ResolveReference(ref).String()` for each match.",
+      "Use `regexp.MustCompile` at package level. Compile the pattern once. Then call `productRe.FindAllStringSubmatch(body, -1)`.",
+      "The price digits are in capture group 2. Convert them with `strconv.Atoi(m[2])`. The whole match is `m[0]`.",
+      "For links, call `url.Parse(base)` once. For each match, call `baseURL.ResolveReference(ref).String()`.",
     ],
     keyTakeaway:
-      "Parse with a pattern tied to the page template, convert numbers with strconv, and always resolve links against the page they came from. Keep parsing a pure function.",
+      "Match product records with a pattern for the page template. Convert the price with `strconv.Atoi`. Resolve each link against the page it came from. Keep parsing separate from fetching so you can test it alone.",
     starterCode: `package main
 
 import (
@@ -823,11 +823,11 @@ link https://gadget.shop/about`,
     slug: "a-bounded-worker-pool",
     explanationMarkdown: `# A Bounded Worker Pool
 
-A naive crawler starts one goroutine per link. That is fine for six pages and fatal for six thousand: you open thousands of connections at once, the target throttles you, and your own process runs out of file descriptors. Concurrency is not free, and the limit is not the CPU. It is the target, the network, and your memory.
+A worker pool runs a fixed number of workers at the same time. Each worker is a goroutine. A goroutine is a function that runs at the same time as other functions. This lesson shows how to limit how many pages are fetched at the same time. If you start one goroutine for every link, six pages are fine and six thousand pages are not. You open thousands of connections at once. The target server slows you down. Your process can run out of file descriptors. A file descriptor is a handle the operating system gives a program for an open file or connection. The limit is not only the CPU. The target server, the network, and your memory also set limits.
 
-## A fixed number of workers, one channel
+## How a worker pool works
 
-The shape is small. Start \`n\` goroutines. They all read from the same channel. The main goroutine feeds jobs in and closes the channel when there is nothing left.
+Start \`n\` goroutines. All of them read from the same channel. A channel is a pipe that goroutines use to send and receive values. The main goroutine sends jobs into the channel. It closes the channel when there are no jobs left.
 
 \`\`\`go
 jobs := make(chan string)
@@ -840,30 +840,30 @@ for i := 0; i < workers; i++ {
 }
 \`\`\`
 
-Now the number of requests in flight is at most \`n\`, no matter how many links you find. The channel is the throttle.
+At most \`n\` requests run at the same time, no matter how many links you find. The channel limits the number of workers that can take a job.
 
-> **Rule of thumb:** bound concurrency at the channel, not with a counter. A buffered channel of size \`n\` used as a semaphore also works, but the worker pool is easier to reason about and easier to cancel.
+> **Rule of thumb:** Limit the work at the channel. Do not use a counter for the limit. A buffered channel of size \`n\` can also work as a semaphore. A semaphore is a counter that limits how many goroutines can do something at once. The worker pool is easier to understand and easier to stop with a context.
 
-## Collect results, then sort
+## Why you sort the results
 
-Workers finish in whatever order the scheduler chooses. That means the order results arrive is not the order you sent them, and it can differ between two runs of the same program. If a test compares output line by line, it will fail at random.
+Workers finish in any order. The order results arrive is not the order you sent the jobs. The order can also change between two runs of the same program. A test that compares output line by line can fail at random.
 
-The fix is not to make the workers deterministic. The fix is to sort before you compare. Every crawler report should be sorted by a stable key, usually the product ID or the URL.
+Do not try to force the workers to finish in order. Sort the results before you compare them. Sort every crawler report by a key that does not change. Use the product ID or the URL.
 
-## The WaitGroup has two jobs
+## What a WaitGroup does
 
-Use one \`WaitGroup\` for the workers, so you know when they have all exited. Use a second counter for outstanding URLs if workers add new work, because closing the jobs channel while a worker still wants to send to it panics.
+A \`sync.WaitGroup\` is a counter. \`Add\` increases the counter. \`Done\` decreases it. \`Wait\` blocks until the counter is zero. Use one \`WaitGroup\` for the workers. It tells you when all workers have exited. Use a second counter for URLs that are still outstanding if workers add new work. If you close the jobs channel while a worker still sends to it, the program panics.
 
 \`\`\`go
 running.Wait() // all workers exited
 \`\`\`
 
-A send on a closed channel panics, so the closing goroutine must be the last one to touch the channel. The pattern that keeps this safe: add to the counter before you send, and only close when the counter reaches zero.
+Sending on a closed channel causes a panic. So only the last goroutine that sends to the channel may close it. Use this order. Increase the counter before you send. Close the channel only when the counter reaches zero. Decrease the counter after the work is done.
 
-## Cancellation is part of the design
+## How to stop the crawl
 
-Pass a \`context.Context\` into the fetch call, and cancel it when the crawl should stop. On the first fatal error, cancel. The workers see the error from \`Fetch\` and return, the feeder stops, and the program shuts down instead of finishing a pointless crawl.`,
-    exercise: `The crawler now finds dozens of links per page and you need to cap how many run at once.
+Pass a \`context.Context\` to the fetch call. Cancel the context when the crawl must stop. On the first fatal error, cancel the context. The workers get the error from \`Fetch\` and return. The goroutine that sends jobs stops. The program stops. It does not finish a crawl that has no point.`,
+    exercise: `Limit how many jobs run at the same time. Use a fixed number of workers.
 
 1. Define \`Job{ID string, N int}\` and \`Result{ID string, Out int}\`.
 2. Write \`pool(jobs []Job, workers int) []Result\` that starts exactly \`workers\` goroutines reading from one jobs channel.
@@ -882,12 +882,12 @@ job-5 25
 job-6 36
 \`\`\``,
     hints: [
-      "Start the workers before the feeder, otherwise the first send blocks forever with no receiver.",
-      "Use `sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })` before returning.",
-      "Close the results channel in a goroutine that calls `wg.Wait()` first, so the range loop ends cleanly.",
+      "Start the workers first. Then send the jobs. If you send first, the send blocks because no worker is reading yet.",
+      "Sort the results before you return them: `sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })`.",
+      "Start a goroutine that calls `wg.Wait()` and then `close(resCh)`. The loop that reads results ends when you close the channel.",
     ],
     keyTakeaway:
-      "Bound concurrency with a fixed number of workers reading one channel. Workers finish in any order, so sort results before you compare or report them.",
+      "Use a fixed number of workers that read from one channel to limit work that runs at the same time. Workers finish in any order, so sort the results before you compare or print them.",
     starterCode: `package main
 
 import (
@@ -1036,11 +1036,11 @@ job-6 36`,
     slug: "the-store-and-report",
     explanationMarkdown: `# The Store: Dedupe and a Stable Report
 
-The same product shows up on the category page, on the search page, and on its own detail page. A crawler that appends every sighting gives you a report where one hub is listed three times with the same price. The store is where that stops.
+A store keeps the products the crawler found. This lesson shows how the store removes duplicate products and returns a sorted report. Dedupe means remove duplicates. Remove a product only if the same product ID is already in the store. The same product can appear on a category page, a search page, and its own detail page. If the store saves every sighting, the report lists one hub three times with the same price.
 
-## The key is the product ID, not the URL
+## Dedupe by product ID
 
-Dedupe by the shop's product ID, because the same item can live at several URLs. The URL is where you found it, not what it is. Save the first sighting and ignore the rest, or merge fields if a later page has more detail. Pick one rule and write it down, because "sometimes first, sometimes last" produces reports nobody trusts.
+Use the shop's product ID as the key. The same product can have several URLs. The URL tells you where you found the product. It does not tell you what the product is. Save the first sighting. Ignore the rest. Or merge the fields if a later page has more detail. Choose one rule and write it down. If you sometimes keep the first and sometimes keep the last, the report does not stay consistent.
 
 \`\`\`go
 if s.index[p.ID] {
@@ -1048,30 +1048,30 @@ if s.index[p.ID] {
 }
 \`\`\`
 
-Returning \`nil\` for a duplicate is a decision, not an oversight. The crawl succeeded, it just found nothing new. Reserve errors for real failures.
+Return \`nil\` for a duplicate. That is a choice, not a mistake. The crawl worked. It found nothing new. Use errors only for real failures.
 
-## Return copies, not your internals
+## Why All returns a copy
 
-\`All()\` should hand back a copy. If it returns the internal slice, a caller can \`append\` to it, reorder it, or overwrite an element and corrupt the store's state. The cost is one allocation per call, and the benefit is that the store's invariant cannot be broken from outside.
+\`All()\` must return a copy of the products. If \`All()\` returns the store's own slice, a caller can append to it, sort it, or change an element. That corrupts the data inside the store. A copy costs one new slice for each call. That cost protects the store. No caller can break the store's rules from outside.
 
 \`\`\`go
 out := append([]Product(nil), s.items...)
 \`\`\`
 
-> **Gotcha:** \`copy(out, s.items)\` only works if \`out\` is already the right length. \`append([]Product(nil), ...)\` is the safe one-liner.
+> **Gotcha:** \`copy(out, s.items)\` works only if \`out\` already has the right length. \`append([]Product(nil), ...)\` is the safe one-line way to make a copy.
 
-## Sort in the store, not in the printer
+## Where to sort the products
 
-Workers save products in whatever order they finish, and the map behind the index has no order at all. Sorting inside \`All()\` means every caller gets a stable list without remembering to sort, and every test compares the same two runs.
+Workers save products in the order they finish. That order changes from run to run. A map also has no order. If you sort inside \`All()\`, every caller gets the same sorted list. No caller needs to remember to sort. Every test compares the same list each run.
 
-Sort by ID, which is stable and unique. Sorting by name is nicer to read but breaks ties unpredictably when two products share a name.
+Sort by ID. An ID is stable and unique. Sorting by name reads better, but two products can share a name. The sort then puts those two in an order you cannot predict.
 
-## A mutex around the whole store
+## Lock the store methods
 
-The crawler calls \`Save\` from several goroutines. The index check, the append, and the index update must happen as one step, or two workers can both decide a product is new and save it twice. One \`sync.Mutex\` at the top of each method is enough, and it is the right default until a profile says otherwise.
+Several goroutines call \`Save\` at the same time. The check for a duplicate, the append, and the update of the index must happen as one step. If not, two workers can both decide that a product is new and save it twice. Put one \`sync.Mutex\` lock at the top of each method. That is the right default. Change it only if a profile shows a problem. A profile is a report that shows where the program spends its time.
 
-The exercise builds that store and a report with a total.`,
-    exercise: `The crawl report lists the same product twice and the totals are wrong. You are fixing the store.
+The exercise builds this store. It also prints a report with a total price.`,
+    exercise: `Fix the store so the report has no duplicate products and the total is correct.
 
 1. Define \`Product\` with \`ID\`, \`Name\`, and \`Price int\` in cents.
 2. Define \`Store\` with \`Save(Product) error\` and \`All() []Product\`.
@@ -1092,12 +1092,12 @@ products: 3
 total: 16350
 \`\`\``,
     hints: [
-      "A `map[string]bool` of seen IDs answers the duplicate question in one lookup.",
-      "Return `fmt.Errorf(\"duplicate %s\", p.ID)` from `Save` so the caller can print the reason.",
-      "Copy with `append([]Product(nil), s.items...)`, then sort the copy by `ID`.",
+      "Use a `map[string]bool` for the seen IDs. One lookup tells you if an ID is a duplicate.",
+      "Return `fmt.Errorf(\"duplicate %s\", p.ID)` from `Save` when the ID is already in the map. The caller prints `skipped` and the error.",
+      "Copy the items with `append([]Product(nil), s.items...)`. Then sort the copy by `ID` and return the copy.",
     ],
     keyTakeaway:
-      "Dedupe by the domain key, not the URL, and sort inside the store so every report is stable. Return copies so callers cannot corrupt what you saved.",
+      "Dedupe by product ID, not by URL. Sort inside the store so every report is in the same order. Return a copy from `All()` so callers cannot change the saved products.",
     starterCode: `package main
 
 import (
@@ -1243,11 +1243,11 @@ total: 16350`,
     slug: "wire-it-together",
     explanationMarkdown: `# Wire It Together: the Crawler
 
-Every part exists now: the model, the frontier, the fetcher, the parser, the pool, and the store. None of them knows about the others. This lesson connects them, and the connection code is the part people get wrong, because it is where ownership of the jobs channel and the wait counter meet.
+This lesson connects the parts from the earlier lessons. The parts are the model, the frontier, the fetcher, the parser, the pool, and the store. None of the parts knows about the others. The crawl function connects them. The order of the connect steps matters.
 
-## The crawl loop
+## How the crawl starts
 
-Start with one URL. Push it into the frontier so it is marked seen. Add one to the outstanding counter and send it to the jobs channel. Then start the workers and let them do the rest.
+Start with one URL. Push the URL into the frontier. The frontier marks the URL as seen. Increase the outstanding counter by one. The outstanding counter counts URLs that are queued but not finished. Send the URL to the jobs channel. Then start the workers:
 
 \`\`\`go
 work.Add(1)
@@ -1259,33 +1259,33 @@ go func() {
 }()
 \`\`\`
 
-The counter counts URLs that have been queued but not finished. \`Add\` happens before the send, \`Done\` happens after the page is fully handled. That ordering is what makes the close safe.
+Call \`Add\` before you send. Call \`Done\` after the page is fully handled. That order makes the close safe.
 
-## A worker does five things
+## What each worker does
 
-For each URL it receives:
+For each URL it receives, a worker does five things:
 
 1. Fetch the page, with the context.
 2. Count it as a page.
 3. Parse products and save them.
 4. Extract links and resolve them.
-5. Push each link through the frontier, and for every new one, \`Add\` and send.
+5. Push each link through the frontier. For every new link, call \`Add\` and send it.
 
-Step 5 is the only place that adds work. It runs inside a worker, which is why the counter has to be safe for concurrent use. \`WaitGroup\` is.
+Step 5 is the only step that adds work. It runs inside a worker. So the counter must be safe for use by many goroutines at the same time. \`sync.WaitGroup\` is safe for that use.
 
-> **Gotcha:** if you \`Add\` after sending, or \`Done\` before pushing the links, the counter can reach zero while a worker is still about to send. The close then wins the race and the send panics on a closed channel.
+> **Gotcha:** If you call \`Add\` after you send, or \`Done\` before you push the links, the counter can reach zero while a worker is still about to send. Closing the channel then causes a panic when the worker sends on the closed channel.
 
-## Counters need a lock
+## How to update a shared counter safely
 
-\`pages++\` from three goroutines is a data race. One mutex around the increment is enough, and it is cheaper than an atomic until you measure otherwise. The store has its own lock for the same reason.
+\`pages++\` from three goroutines is a data race. A data race means two goroutines change the same value at the same time with no lock. Use one mutex around the increment. A mutex is cheaper than an atomic operation until you measure a different result. An atomic operation updates a value in one step without a lock. The store has its own lock for the same reason.
 
-## What to print
+## What the report shows
 
-A crawler report is three numbers and a list: pages fetched, products found, workers used, then the products sorted by ID. Pages is the number of successful fetches, not the number of links found, and not the number of unique URLs in the frontier, because some links may fail.
+A crawler report has three numbers and a list. The numbers are pages fetched, products found, and workers used. The list is the products sorted by ID. Pages fetched means successful fetches. It does not mean links found. It does not mean unique URLs in the frontier. Some links can fail to fetch.
 
-## The real project layout
+## Where the code lives in the project
 
-In the repository, this code lives in packages:
+In the repository, the code is split into packages:
 
 \`\`\`
 cmd/crawler/main.go      wiring and flags
@@ -1296,10 +1296,10 @@ internal/parse           parseProducts, extractLinks
 internal/store           Store, MemoryStore
 \`\`\`
 
-\`main\` builds the pieces and calls \`crawl\`. The single file below is the same design with the packages flattened so it runs here.
+\`main\` builds the parts and calls \`crawl\`. The code below uses one file. It puts all packages in one file so the code runs here. The design is the same.
 
-The exercise runs the whole thing against a fake shop with six pages and three products.`,
-    exercise: `The pieces are written and tested on their own. Now connect them and crawl a fake shop end to end.
+The exercise runs the whole crawl on a fake shop with six pages and three products.`,
+    exercise: `Connect the parts and crawl a fake shop from start to finish.
 
 1. Define \`Product\`, \`Fetcher\`, and a \`MapFetcher\` that serves pages from a \`map[string]string\` and returns an error for an unknown URL.
 2. Define \`Frontier\` with \`Push(url) bool\`, and \`MemoryStore\` with a mutex, a seen index, and a sorted \`All()\`.
@@ -1315,12 +1315,12 @@ pages=6 products=3 workers=3
 3 Monitor Stand 4500
 \`\`\``,
     hints: [
-      "Add to the counter before `jobs <- link`, and call `Done` after you have pushed that page's links.",
-      "The closer goroutine is `go func() { work.Wait(); close(jobs) }()`, started after the first `Add` and send.",
-      "Use a second `WaitGroup` for the workers, or a done channel, so `main` waits before it prints the report.",
+      "Call `work.Add(1)` before `jobs <- link`. Call `work.Done()` after you push all the links from that page.",
+      "Start the closer goroutine after the first `Add` and send. Use: `go func() { work.Wait(); close(jobs) }()`.",
+      "Use a second `WaitGroup` for the workers. Call `Wait` on it in `main` before you print the report. Or use a done channel for the same job.",
     ],
     keyTakeaway:
-      "Wiring is ordering. Add before send, Done after the page is fully handled, close only when the counter is zero, and wait for the workers before you print.",
+      "Call `Add` before you send a URL. Call `Done` after the page is handled. Close the jobs channel only when the counter is zero. Wait for all workers before you print the report.",
     starterCode: `package main
 
 import (

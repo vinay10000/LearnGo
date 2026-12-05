@@ -8,7 +8,7 @@ export const MODULE_04_LESSONS: Lesson[] = [
     slug: "function-declaration",
     explanationMarkdown: `# Function Declaration
 
-You have typed the same three lines in two places, and a third copy is coming. That is when a function earns its name. In Go, \`func\` is the only way to package a block of work, and the signature tells the reader what goes in and what comes back.
+A function is a named block of code that runs when you call it. You write it with \`func\`. The signature shows what values go in and what value comes back.
 
 \`\`\`go
 func square(n int) int {
@@ -18,11 +18,11 @@ func square(n int) int {
 fmt.Println(square(6)) // 36
 \`\`\`
 
-Read it left to right: \`func\`, the name, the parameters, the return type, then the body.
+Read the code left to right. You write \`func\`, then the name, then the parameters, then the return type, then the body.
 
-## The signature reads like a sentence
+## How to read the signature
 
-\`n int\` means "n is an int". The name comes first because Go reads every declaration as name-then-type, the same as \`var count int\`. Once that clicks, the standard library signatures stop looking like noise.
+\`n int\` means n is an int. The name comes first. Go writes declarations as name-then-type. \`var count int\` uses the same order.
 
 \`\`\`go
 func greet(name string) string {
@@ -30,50 +30,50 @@ func greet(name string) string {
 }
 \`\`\`
 
-A function with no result simply stops after the parameter list: \`func log(msg string)\`.
+A function with no result ends after the parameter list. Example: \`func log(msg string)\`.
 
-## One name, one function
+## One name means one function
 
-Go has no overloading. You cannot declare two \`square\` functions and let the compiler pick one by argument type.
+Go has no overloading. Overloading means two functions with the same name but different parameter types. Go does not allow this. You cannot declare two \`square\` functions and let the compiler choose by argument type.
 
 \`\`\`go
 func square(n int) int         { return n * n }
 func square(n float64) float64 { return n * n } // compile error
 \`\`\`
 
-The error is \`square redeclared in this block\`. This is a deliberate trade. With overloading, a call like \`square(x)\` can hide a conversion, and you have to read three signatures to know which one runs. Go makes you pick a different name. If you truly need both, write \`squareInt\` and \`squareFloat\`.
+The error is \`square redeclared in this block\`. You must use a different name for each function. If you need both, write \`squareInt\` and \`squareFloat\`.
 
-## main is a function too
+## What main is
 
-\`main\` takes no parameters and returns nothing. The runtime calls it. Nothing else in your package runs unless something calls it.
+\`main\` is a function with no parameters and no return value. The Go runtime calls \`main\` to start the program. Nothing else in your package runs unless something calls it.
 
-Go does not care about order within a package. \`main\` can sit at the top of the file and call helpers declared below it. Put the code a reader wants first at the top of the file.
+Go does not care about order in a package. \`main\` can be at the top of the file and call functions declared below it. Put the code a reader needs first at the top.
 
-> **Gotcha:** a named function can only be declared at package level. You cannot nest one inside another function. When you need a helper that uses local variables, you need a function literal, which comes later in this module.
+> **Gotcha:** you can declare a named function only at package level. You cannot put one function inside another function. When you need a helper that uses local variables, you need a function literal. Function literals come later in this module.
 
-## A function should do one thing
+## What a function should do
 
-If the body needs three levels of indentation, the reader is already lost. Split it. A function that needs a comment to explain what it returns should probably be two functions.
+A function should do one thing. If the body needs three levels of indentation, split it into smaller functions. If a function needs a long comment to explain what it returns, it probably should be two functions.
 
-**The practical rule:** name the function with a verb, keep the parameter list short, and return early instead of nesting. The signature is the contract, so make it readable on its own.`,
-    exercise: `A teammate wrote a small helper that squares a number. Before it goes into the shared package, you need to prove it runs and that you can write it yourself.
+Use a verb in the function name. Keep the parameter list short. Return early instead of nesting code deeply. Make the signature clear on its own, so a reader knows what goes in and what comes back without reading the body.`,
+    exercise: `Write and run the \`square\` function. Do these steps:
 
 1. Run the file. It prints \`36\`.
 2. Delete the body of \`square\` and retype it as one line: \`return n * n\`.
 3. Change the call in \`main\` to \`square(7)\` and run it. The output becomes \`49\`.
-4. Change the call back to \`square(6)\` so the file ends in a passing state.
+4. Change the call back to \`square(6)\` so the file passes.
 
 \`\`\`
 Expected output:
 36
 \`\`\``,
     hints: [
-      "The name goes first and the type goes after it, so the parameter is `n int`, not `int n`.",
-      "The return type sits between the closing parenthesis and the opening brace.",
-      "`main` calls it with `fmt.Println(square(6))`, and `square` returns `n * n`.",
+      "Use `n int` for the parameter. The name goes first and the type goes after it.",
+      "Put the return type between the closing parenthesis and the opening brace: `func square(n int) int`.",
+      "Write `return n * n` in the body. Call the function with `fmt.Println(square(6))`.",
     ],
     keyTakeaway:
-      "A Go signature puts the name first and the type second, and a package can only hold one function per name. Overloading does not exist.",
+      "A Go signature puts the name first and the type second. A package can hold only one function with each name. Go has no overloading.",
     starterCode: `package main
 
 import "fmt"
@@ -109,7 +109,7 @@ func main() {
     slug: "function-parameters",
     explanationMarkdown: `# Function Parameters
 
-Every call crosses a boundary. The caller has values, the function has names, and Go copies the values across that boundary. Knowing the copy happens explains a whole family of "why did my change disappear" bugs.
+Parameters are the names a function uses for the values it receives. When you call a function, Go copies each value you pass into the matching parameter.
 
 \`\`\`go
 func add(a, b int) int {
@@ -125,7 +125,7 @@ func formatPort(host string, port int, tls bool) string {
 }
 \`\`\`
 
-Two shapes to notice: \`a, b int\` shares one type annotation, and a mixed list names every type.
+Notice two forms. \`a, b int\` gives both parameters the same type with one type written once. A mixed list writes the type for every parameter.
 
 ## Arguments are copies
 
@@ -139,48 +139,48 @@ bump(x)
 fmt.Println(x) // 1
 \`\`\`
 
-\`n\` is a copy. Changing it changes nothing the caller can see. The same holds for structs and arrays. Slices and maps feel different because they hold a pointer to shared data inside, and that is a later module.
+\`n\` is a copy of \`x\`. The function changes \`n\`, but \`x\` in the caller does not change. The same rule holds for structs and arrays. Slices and maps act different because they hold a pointer to shared data inside. Pointers come in a later module.
 
-The copy is why a Go call site has no hidden action. A function cannot quietly rewrite your variable unless you hand it an address.
+A function cannot change your variable in secret. It can change your variable only if you pass its address.
 
-## Shared types are grouped
+## How to group parameters with the same type
 
-\`func add(a, b int)\` is not a special rule. It is the same grammar as \`var a, b int\`. Grouping only works for consecutive parameters of the same type.
+\`func add(a, b int)\` uses the same form as \`var a, b int\`. You can group only parameters that sit next to each other and have the same type.
 
 \`\`\`go
 func f(a int, b string, c int) // two separate int parameters
 \`\`\`
 
-> **Gotcha:** you cannot write \`func f(a, c int, b string)\` to mean "a and c are ints". Once a type appears, that group closes. Non-adjacent parameters each need their own annotation.
+> **Gotcha:** you cannot write \`func f(a, c int, b string)\` to mean a and c are ints. Once a type appears, that group ends. Parameters that are not next to each other each need their own type.
 
-## The parameter list is documentation
+## What the parameter list tells the reader
 
-\`formatPort(host string, port int, tls bool) string\` tells you the order at a glance, and the call \`formatPort("api.internal", 443, true)\` reads like a sentence.
+\`formatPort(host string, port int, tls bool) string\` shows the order of the values. The call \`formatPort("api.internal", 443, true)\` is easy to read.
 
-Go has no default arguments and no named arguments at the call site. That means a long boolean list gets unreadable fast: \`connect(host, 30, true, false, true)\` says nothing to the next reader. When you reach three booleans, group them into a small config struct instead.
+Go has no default arguments. A default argument means a parameter with a value used when the caller does not pass one. Go also has no named arguments. Named arguments mean you write the parameter name at the call site. With neither feature, a long list of booleans is hard to read. Example: \`connect(host, 30, true, false, true)\` does not tell the reader what each boolean means. When you have three booleans, group them into a small config struct. A struct is a type that holds named fields together.
 
-## Fewer parameters is better
+## How many parameters to use
 
-Each parameter is one more thing the caller has to get right. Three is comfortable. Five is a warning. Eight means the function is doing too much and should be split.
+Each parameter is one more thing the caller must get right. Three parameters is a good number. Five is a warning sign. Eight means the function does too much. Split it into smaller functions.
 
-**The practical rule:** pass values, keep the list short, and order the parameters the way a sentence would say them. If a call site needs a comment to explain the third argument, the signature is the problem.`,
-    exercise: `The config printer below builds a URL from a host, a port, and a TLS flag. You are about to copy it into a real service, so you need to be sure you understand the parameter list.
+Pass values. Keep the list short. Order the parameters in a natural order. If a call needs a comment to explain the third argument, change the signature.`,
+    exercise: `Run the code that builds a URL from a host, a port, and a TLS flag. Do these steps:
 
-1. Run the file. Note that the scheme comes from the \`tls\` bool, not from the host string.
+1. Run the file. The scheme comes from the \`tls\` bool, not from the host string.
 2. Change the call to \`formatPort("api.internal", 443, false)\` and run it. The output becomes \`http://api.internal:443\`.
-3. Change the call back to \`true\` so the file ends on the https case.
+3. Change the call back to \`true\` so the file ends with the https case.
 
 \`\`\`
 Expected output:
 https://api.internal:443
 \`\`\``,
     hints: [
-      "`tls` is a bool, so `if tls` is the whole test. No comparison against `true` is needed.",
-      "Build the string with `fmt.Sprintf(\"%s://%s:%d\", scheme, host, port)`.",
-      "Call it with `formatPort(\"api.internal\", 443, true)` to get the https line.",
+      "Use `tls` as the test: `if tls`. It is a bool, so you do not need to compare it to `true`.",
+      "Use `fmt.Sprintf(\"%s://%s:%d\", scheme, host, port)` to build the string. Set `scheme` to `\"https\"` only when `tls` is true.",
+      "Call the function with `formatPort(\"api.internal\", 443, true)`.",
     ],
     keyTakeaway:
-      "Every argument is copied into the function, and consecutive parameters can share one type annotation. The parameter list is the contract the caller reads first.",
+      "Go copies every argument into the function. Parameters next to each other can share one type. The parameter list shows the caller what to pass and in what order.",
     starterCode: `package main
 
 import "fmt"
@@ -229,7 +229,7 @@ func main() {
     slug: "return-values",
     explanationMarkdown: `# Return Values
 
-A function that computes something has to hand the answer back. \`return\` does two jobs at once: it sends the value to the caller, and it ends the function right there.
+\`return\` sends a value back to the caller and ends the function at once.
 
 \`\`\`go
 func clamp(val, min, max int) int {
@@ -243,11 +243,11 @@ func clamp(val, min, max int) int {
 }
 \`\`\`
 
-Three exits, one for each case. Only one of them runs.
+This function has three \`return\` statements. Only one runs for each call.
 
-## Every path needs a return
+## Every path must reach a return
 
-If a function declares a result type, the compiler checks that every path reaches a \`return\`. Miss one and the build fails with \`missing return\`.
+If a function declares a result type, every path through the function must reach a \`return\`. If one path does not, the build fails with \`missing return\`.
 
 \`\`\`go
 func abs(n int) int {
@@ -258,11 +258,11 @@ func abs(n int) int {
 }
 \`\`\`
 
-Go does not quietly return a zero value. That is on purpose. A silent \`0\` from a forgotten branch is much harder to find than a compile error.
+Go does not return a zero value on a forgotten path. A compile error is easier to find than a silent \`0\` from the wrong branch. A branch is one path through an \`if\` statement.
 
-## return ends the function immediately
+## How return ends a function
 
-Nothing after a \`return\` in the same block runs. That is what makes guard clauses work:
+Nothing after a \`return\` in the same block runs. This makes guard clauses work. A guard clause checks a bad case at the top and returns early:
 
 \`\`\`go
 func price(user User, item Item) int {
@@ -276,24 +276,24 @@ func price(user User, item Item) int {
 }
 \`\`\`
 
-The alternative is a nest of \`if\` blocks with the real work pushed four tabs to the right. Guards keep the happy path at the left margin, where the eye can find it.
+Without guards, the main work sits inside nested \`if\` blocks, far to the right. Guards keep the normal case at the left, where the reader can find it.
 
-> **Why it matters:** the final \`return val\` in \`clamp\` is the one people forget. The two \`if\` statements cover the edges, and the fall-through covers everything in between. Delete it and the function stops compiling.
+> **Why it matters:** do not forget the final \`return val\` in \`clamp\`. The two \`if\` statements handle values below the minimum and above the maximum. The final \`return\` handles all values in between. Delete it and the function stops compiling.
 
-## A function with no result returns nothing
+## A function with no result
 
-\`func log(msg string)\` has no result type. You can still write a bare \`return\` inside it to leave early, and that is legal.
+\`func log(msg string)\` has no result type. You can write a bare \`return\` inside it to leave early. A bare \`return\` has no value after it.
 
-A function with no result cannot be used as a value. \`x := log("hi")\` is a compile error, because there is nothing to assign.
+A function with no result cannot be used as a value. \`x := log("hi")\` is a compile error, because there is no value to assign to \`x\`.
 
-## Return one value or several
+## One result or several results
 
-One result needs no parentheses. Two or more need them, and that is the next lesson.
+One result needs no parentheses in the signature. Two or more results need parentheses. The next lesson covers several results.
 
-**The practical rule:** handle the bad cases at the top with guards, and leave the real answer on the last line. A reader should find the result without reading the whole body.`,
-    exercise: `A dashboard gauge must never read past 100 or below 0. \`clamp\` is the guard that keeps it in range, so you need to be sure every branch does its job.
+Handle bad cases at the top with guard clauses. Put the normal result on the last line, so a reader finds it fast.`,
+    exercise: `Run \`clamp\` and check each branch. Do these steps:
 
-1. Trace \`clamp(150, 0, 100)\` by hand. Which \`if\` fires, and which \`return\` runs?
+1. Follow \`clamp(150, 0, 100)\` by hand. Find which \`if\` runs and which \`return\` runs.
 2. Run the file. It prints \`100\`, not \`150\`.
 3. Change the call to \`clamp(50, 0, 100)\` and run it. It prints \`50\`.
 4. Change the call to \`clamp(-5, 0, 100)\` and run it. It prints \`0\`.
@@ -304,12 +304,12 @@ Expected output:
 100
 \`\`\``,
     hints: [
-      "The first branch compares against the minimum, the second against the maximum, and the last line handles everything in between.",
-      "Each branch returns a value on the spot, so no `else` is needed.",
-      "`clamp(150, 0, 100)` hits `if val > max` and returns `max`, which is `100`.",
+      "Use three returns. The first checks `val < min`. The second checks `val > max`. The last line returns `val`.",
+      "Each branch returns at once, so you do not need an `else`.",
+      "Write `if val > max { return max }`. For `clamp(150, 0, 100)`, this returns `100`.",
     ],
     keyTakeaway:
-      "A function with a result type must return on every path. Guard clauses let the edge cases exit early so the normal answer stays on the last line.",
+      "A function with a result type must return on every path. Use guard clauses for bad cases at the top. Put the normal result on the last line.",
     starterCode: `package main
 
 import "fmt"
@@ -357,7 +357,7 @@ func main() {
     slug: "multiple-return-values",
     explanationMarkdown: `# Multiple Return Values
 
-You wrote a function to parse a number, and now the caller needs two things: the number, and whether the text was valid. In many languages you build a small class or pass an out parameter. Go returns both values directly.
+A function can return more than one value. Go writes all the values in the signature and in the \`return\` statement. The caller receives all of them.
 
 \`\`\`go
 func divMod(a, b int) (int, int) {
@@ -368,25 +368,25 @@ q, r := divMod(17, 5)
 fmt.Printf("q=%d r=%d\\n", q, r) // q=3 r=2
 \`\`\`
 
-## The signature lists the results in order
+## How to write several results
 
-\`(int, int)\` means two ints: first the quotient, then the remainder. Parentheses are required as soon as there is more than one result.
+\`(int, int)\` means two int results. The first result is the quotient. The quotient is the result of division with no remainder. The second result is the remainder. You must use parentheses when a function returns more than one value.
 
-The \`return\` statement must supply the same number of values in the same order. \`return a / b\` on its own is a compile error: \`not enough return values\`.
+The \`return\` statement must give the same number of values, in the same order. \`return a / b\` alone is a compile error: \`not enough return values\`.
 
-## The caller decides what to keep
+## How the caller receives the values
 
 \`\`\`go
 q, _ := divMod(17, 5) // keep the quotient, drop the remainder
 \`\`\`
 
-\`_\` is the blank identifier. It says "I know a value is here and I am choosing to drop it". You cannot drop it by writing \`q := divMod(17, 5)\`; that is a compile error: \`assignment mismatch: 1 variable but divMod returns 2 values\`.
+\`_\` is the blank identifier. It means you know a value is there and you choose not to keep it. You cannot write \`q := divMod(17, 5)\` and drop the second value that way. That is a compile error: \`assignment mismatch: 1 variable but divMod returns 2 values\`.
 
-> **Gotcha:** \`fmt.Println(divMod(17, 5))\` works because both results expand into the variadic parameter, and prints \`3 2\`. But \`fmt.Printf("%d %d\\n", divMod(17, 5))\` does not compile, because the first result would have to be the format string. Assign first, then print.
+> **Gotcha:** \`fmt.Println(divMod(17, 5))\` works. Both results go into the variadic parameter, and it prints \`3 2\`. A variadic parameter can take zero or more values. But \`fmt.Printf("%d %d\\n", divMod(17, 5))\` does not compile, because the first result would have to be the format string. Assign the results to variables first, then print them.
 
-## (value, error) is the same feature
+## The (value, error) pattern
 
-This is the pattern you will see in almost every package:
+Many functions return a value and an error. This is the most common use of several return values:
 
 \`\`\`go
 func parseAge(s string) (int, error) {
@@ -398,12 +398,12 @@ func parseAge(s string) (int, error) {
 }
 \`\`\`
 
-The error goes last by convention. The caller checks it first. Nothing in the language forces the check, but every reviewer and linter will.
+Put the error last. Most Go code checks the error first. The language does not force the caller to check it, but reviewers and linters expect the check.
 
-The zero value is part of the pattern too. When parsing fails you return \`0, err\`, not a half-built number. A caller that ignores the error must not be able to use a value that looks valid.
+When parsing fails, return \`0, err\`. Do not return a value that looks valid. A caller that ignores the error must not get a wrong number that looks correct.
 
-**The practical rule:** return the answer and the reason it failed. Put the error last, and never return a bare \`bool\` when the caller will need to know why it failed.`,
-    exercise: `You are splitting a bill and need both the per-person amount and the leftover cents. \`divMod\` gives you both in one call.
+Return the answer and the reason for failure. Put the error last. Do not return only a \`bool\` when the caller needs to know why it failed. A \`bool\` is true or false, with no reason.`,
+    exercise: `Run \`divMod\` and receive both results. Do these steps:
 
 1. Run the file. It prints \`q=3 r=2\`.
 2. Change the second argument to \`4\` and run it. It prints \`q=4 r=1\`. Change it back to \`5\`.
@@ -414,12 +414,12 @@ Expected output:
 q=3 r=2
 \`\`\``,
     hints: [
-      "Two results need parentheses in the signature: `(int, int)`.",
-      "The return statement supplies both values in order: `return a / b, a % b`.",
-      "Unpack at the call site with `q, r := divMod(17, 5)` and print with `fmt.Printf(\"q=%d r=%d\\\\n\", q, r)`.",
+      "Write two results in parentheses in the signature: `(int, int)`.",
+      "Return both values in order: `return a / b, a % b`.",
+      "Receive both values with `q, r := divMod(17, 5)`. Print them with `fmt.Printf(\"q=%d r=%d\\\\n\", q, r)`.",
     ],
     keyTakeaway:
-      "A function can return several values, and the caller must receive them all or mark the ones it drops with `_`. This feature is the base of the `(value, error)` pattern.",
+      "A function can return several values. The caller must receive all of them or use `_` for values it drops. Functions often return `(value, error)`.",
     starterCode: `package main
 
 import "fmt"
@@ -457,7 +457,7 @@ func main() {
     slug: "named-return-values",
     explanationMarkdown: `# Named Return Values
 
-\`func stats(nums []int) (int, float64)\` returns two numbers and says nothing about them. Which one is the sum, and which is the average? The caller has to guess or read the body. Naming the results fixes that at no cost.
+Named return values give a name to each result in the signature. For example, \`(sum int, avg float64)\` tells the reader which result is the sum and which is the average. Without names, \`(int, float64)\` does not say this.
 
 \`\`\`go
 func stats(nums []int) (sum int, avg float64) {
@@ -471,9 +471,9 @@ func stats(nums []int) (sum int, avg float64) {
 }
 \`\`\`
 
-## The names are declared variables
+## Named results are variables
 
-\`sum\` and \`avg\` exist from the first line of the function. Their types are fixed, and their values start at the zero value: \`0\` and \`0.0\`. You assign to them. You do not declare them again.
+\`sum\` and \`avg\` exist from the first line of the function. Their types are fixed. Their values start at the zero value: \`0\` for \`sum\` and \`0.0\` for \`avg\`. You assign values to them. You do not declare them again.
 
 \`\`\`go
 func total(nums []int) (sum int) {
@@ -482,11 +482,11 @@ func total(nums []int) (sum int) {
 }
 \`\`\`
 
-\`sum\` already exists in this scope, so \`:=\` has nothing new to declare. Write \`sum = 0\`, or let the zero value do the work and skip the line.
+\`sum\` already exists, so \`:=\` has no new variable to declare. Write \`sum = 0\`. Or skip the line and use the zero value.
 
-## A naked return saves typing and costs clarity
+## What a bare return does
 
-A bare \`return\` sends back whatever the named results hold at that moment.
+A bare \`return\` sends back whatever the named results hold at that moment. A bare \`return\` has no values after it.
 
 \`\`\`go
 func half(n int) (result int) {
@@ -495,11 +495,11 @@ func half(n int) (result int) {
 }
 \`\`\`
 
-In a five-line function that is fine. In a sixty-line function, a reader who hits the bare \`return\` has to scan backwards to find where \`result\` was last set. Many Go teams ban naked returns past a handful of lines for exactly that reason.
+A bare \`return\` is fine in a short function, such as a five-line function. In a sixty-line function, the reader must search back to find where \`result\` was last set. Many Go teams do not allow bare returns in functions longer than a few lines.
 
-## defer can change the result
+## How defer can change a named result
 
-This is the real reason the feature exists:
+\`defer\` runs a call when the function returns, after the \`return\` value is set:
 
 \`\`\`go
 func counted() (n int) {
@@ -508,28 +508,28 @@ func counted() (n int) {
 }
 \`\`\`
 
-That function returns 6. \`return 5\` stores 5 in \`n\`, then the deferred call runs, then the caller receives the value. Wrapping an error or adjusting a result during cleanup depends on this order.
+This function returns 6. \`return 5\` stores 5 in \`n\`. Then the deferred call runs and changes \`n\` to 6. Then the caller receives 6. Code that wraps an error or adjusts a result during cleanup uses this order.
 
-> **Why it matters:** naming the results is documentation first. If \`(int, float64)\` is ambiguous at the call site, name them. The naked return is a side effect of the feature, not the reason to use it.
+> **Why it matters:** name the results to document the signature. If \`(int, float64)\` is not clear at the call site, add names. A bare \`return\` is a side effect of named results. It is not the main reason to use names.
 
-**The practical rule:** name the results when the types alone do not explain them, and still write the explicit \`return sum, avg\` in anything longer than a few lines.`,
-    exercise: `A metrics endpoint needs the sum and the average of a list of sample values. \`stats\` returns both, and the names in the signature are doing real work for the caller.
+Name the results when the types alone do not explain them. In functions longer than a few lines, still write an explicit return, such as \`return sum, avg\`.`,
+    exercise: `Run \`stats\` and check the named results. Do these steps:
 
 1. Run the file. It prints \`sum=30 avg=10.0\`.
 2. Replace \`return sum, avg\` with a bare \`return\` and run it. The output does not change, because the named results already hold the values.
-3. Put the explicit \`return sum, avg\` back. It is the version a reader can follow.
+3. Put the explicit \`return sum, avg\` back.
 
 \`\`\`
 Expected output:
 sum=30 avg=10.0
 \`\`\``,
     hints: [
-      "Named results are ordinary variables that start at the zero value, so `sum` starts at `0` and `avg` at `0.0`.",
+      "Named results are variables. `sum` starts at `0` and `avg` starts at `0.0`. Assign to them with `=`; do not declare them again.",
       "A bare `return` sends back whatever the named variables hold at that point.",
-      "Accumulate with `sum += n`, then set `avg = float64(sum) / float64(len(nums))` and return both names.",
+      "Write `sum += n` in the loop. Then write `avg = float64(sum) / float64(len(nums))`. Return with `return sum, avg`.",
     ],
     keyTakeaway:
-      "Naming results documents the signature and lets `defer` change what the caller receives. Keep the explicit return anyway, because a naked return hides where the values were set.",
+      "Names on results document the signature. A deferred call can change a named result before the caller receives it. Keep an explicit return in long functions.",
     starterCode: `package main
 
 import "fmt"
@@ -579,7 +579,7 @@ func main() {
     slug: "variadic-functions",
     explanationMarkdown: `# Variadic Functions
 
-A log helper that takes one message is too narrow. One that takes a fixed five is useless. You want "any number of values", and Go writes that with three dots.
+A variadic parameter takes zero or more values. You write it with three dots before the type, such as \`...int\`. The caller can pass any number of values.
 
 \`\`\`go
 func sumAll(nums ...int) int {
@@ -594,9 +594,9 @@ sumAll(1, 2, 3) // 6
 sumAll()        // 0
 \`\`\`
 
-## Inside, it is a plain slice
+## What the parameter is inside the function
 
-\`nums\` has type \`[]int\`. \`len(nums)\`, \`range\`, and indexing all work exactly as they do on any other slice.
+Inside the function, \`nums\` is a slice. Its type is \`[]int\`. A slice is an ordered list of values. \`len(nums)\`, \`range\`, and indexing work on it as they do on any slice. Indexing means reading \`nums[0]\`, \`nums[1]\`, and so on.
 
 \`\`\`go
 func count(nums ...int) int {
@@ -604,33 +604,33 @@ func count(nums ...int) int {
 }
 \`\`\`
 
-That is also why a variadic function can pass its slice straight to another function that wants a slice. Nothing is special about the value once it is inside.
+A variadic function can pass this slice to another function that takes a slice. Inside the function, the value is a normal slice.
 
-## The spread operator
+## How to pass a slice
 
-When you already have a slice, put \`...\` after it at the call site:
+When you already have a slice, put \`...\` after it at the call site. This is called spreading the slice:
 
 \`\`\`go
 extra := []int{10, 20}
 sumAll(extra...) // 30
 \`\`\`
 
-Without the dots the call does not compile: \`cannot use extra (variable of type []int) as int value in argument to sumAll\`. The compiler wanted one int and you handed it a slice.
+Without the dots, the call does not compile: \`cannot use extra (variable of type []int) as int value in argument to sumAll\`. The compiler needs one int for that argument, and you passed a slice.
 
-> **Gotcha:** \`sumAll(extra...)\` does not copy the slice. \`nums\` inside the function shares the same backing array, so \`nums[0] = 99\` also changes \`extra[0]\`. Append to it and you may write into the caller's spare capacity.
+> **Gotcha:** \`sumAll(extra...)\` does not copy the slice. \`nums\` inside the function shares the same backing array as \`extra\`. The backing array holds the slice values. So \`nums[0] = 99\` also changes \`extra[0]\`. If you append to \`nums\`, you may write into spare capacity in the caller's slice.
 
-## Only the last parameter can be variadic
+## Where a variadic parameter can go
 
-\`func f(nums ...int, label string)\` does not compile, and neither does a function with two variadic parameters. The parser has no way to tell where the open list ends and the next argument begins.
+Only the last parameter can be variadic. \`func f(nums ...int, label string)\` does not compile. A function with two variadic parameters also does not compile. The parser cannot tell where the open list ends and the next argument begins.
 
-Put the fixed parameters first and the variadic one last: \`func logf(level string, args ...any)\`.
+Put fixed parameters first and the variadic parameter last: \`func logf(level string, args ...any)\`.
 
-## A call with no arguments is legal
+## A call with no arguments
 
-\`sumAll()\` compiles and returns 0, because the loop runs zero times over a slice of length zero. That is why \`total := 0\` is the right start. Writing \`total := nums[0]\` would panic on an empty call.
+\`sumAll()\` compiles and returns 0. The loop runs zero times over a slice with length zero. Start with \`total := 0\`. If you write \`total := nums[0]\`, the call panics when no values are passed. To panic means the program stops with an error.
 
-**The practical rule:** use \`...T\` when the count is genuinely open. If the caller always has a collection in hand, take a \`[]T\` and the call site needs no dots.`,
-    exercise: `A billing job sums line items, and the number of items changes per run. \`sumAll\` has to accept three values one day and a slice the next.
+Use \`...T\` when the number of values is not fixed. If the caller always has a slice ready, take a \`[]T\` parameter instead. Then the call site needs no dots.`,
+    exercise: `Run \`sumAll\` with separate values and with a slice. Do these steps:
 
 1. Run the file. It prints \`6\`, then \`30\`.
 2. Add \`fmt.Println(sumAll())\` and run it. It prints \`0\` on its own line, because the loop runs zero times. Remove that line.
@@ -642,12 +642,12 @@ Expected output:
 30
 \`\`\``,
     hints: [
-      "`...int` means zero or more ints, and inside the function the parameter is a normal `[]int`.",
-      "Spread a slice at the call site by putting `...` after it: `sumAll(extra...)`.",
-      "`sumAll(1, 2, 3)` returns `6`, and `sumAll([]int{10, 20}...)` returns `30`.",
+      "Write `...int` to take zero or more ints. Inside the function, use the parameter as a normal `[]int`.",
+      "Pass an existing slice with `...` after it: `sumAll(extra...)`.",
+      "Write `sumAll(1, 2, 3)` for `6`. Write `sumAll([]int{10, 20}...)` for `30`.",
     ],
     keyTakeaway:
-      "A variadic parameter is a slice inside the function and an open argument list at the call site. Use `slice...` to pass an existing slice, and remember it shares the caller's data.",
+      "A variadic parameter is a slice inside the function and an open list of arguments at the call site. Use `slice...` to pass a slice. The function shares the caller's data.",
     starterCode: `package main
 
 import "fmt"
@@ -695,7 +695,7 @@ func main() {
     slug: "anonymous-functions",
     explanationMarkdown: `# Anonymous Functions
 
-Sometimes a function is used once, right where it is needed. Giving it a package-level name adds a jump for the reader and forces you to invent a name that says nothing.
+An anonymous function is a function with no name. You write it where you use it. A function literal is this kind of function. It is also called an anonymous function.
 
 \`\`\`go
 res := func(a, b int) int {
@@ -705,17 +705,17 @@ res := func(a, b int) int {
 fmt.Println("Result:", res) // Result: 21
 \`\`\`
 
-Notice the trailing \`(3, 7)\`. That is the call.
+The \`(3, 7)\` at the end calls the function with 3 and 7.
 
-## The literal is a value
+## A function literal is a value
 
-\`func(a, b int) int { ... }\` is an expression, not a declaration. It has the type \`func(int, int) int\`, and you can assign it, store it, pass it, or call it on the spot.
+\`func(a, b int) int { ... }\` is an expression. An expression produces a value. This expression produces a function value. Its type is \`func(int, int) int\`. You can assign it to a variable, store it, pass it to another function, or call it at once.
 
-A declaration starts with \`func name(...)\`. A literal starts with \`func(...)\` and has no name after the keyword. That missing name is the whole difference.
+A declaration starts with \`func name(...)\`. A literal starts with \`func(...)\`. It has no name after \`func\`. That is the only difference.
 
-## Why the trailing parentheses matter
+## What the trailing parentheses do
 
-That snippet has two steps: build the function, then call it. The parentheses at the end are the second step.
+The code above does two steps. First it builds the function. Then the parentheses at the end call it.
 
 \`\`\`go
 f := func() int { return 1 }
@@ -727,11 +727,11 @@ g := func() int { return 1 }()
 // g is 1, because the literal was called
 \`\`\`
 
-Drop the final pair and you keep the function itself. Printing it shows an address like \`0x49b3c0\`, which is the usual sign that someone forgot to call it.
+Without the final parentheses, you keep the function itself. Printing it shows an address such as \`0x49b3c0\`. This usually means you forgot to call it.
 
-## The immediate call has a real use: scope
+## How an immediate call limits scope
 
-An immediately invoked literal keeps setup variables out of the rest of the body:
+Scope is the part of the code where a variable can be used. An immediately called literal keeps setup variables inside it:
 
 \`\`\`go
 cfg := func() Config {
@@ -741,16 +741,16 @@ cfg := func() Config {
 }()
 \`\`\`
 
-Everything declared inside the literal disappears when it returns. Go's short declarations already keep scope small, so this appears less often than it does in JavaScript, but config builders use it.
+Variables declared inside the literal cannot be used after it returns. Go short declarations like \`c := ...\` already keep scope small, so this form appears less often than in JavaScript. Config builders use it.
 
-> **Gotcha:** an anonymous function cannot call itself, because it has no name to call. For recursion you must declare the variable first, then assign: \`var fib func(int) int\`, then \`fib = func(n int) int { ... fib(n-1) ... }\`.
+> **Gotcha:** an anonymous function cannot call itself, because it has no name to call. Recursion means a function calls itself. For recursion, declare the variable first, then assign the function: \`var fib func(int) int\`, then \`fib = func(n int) int { ... fib(n-1) ... }\`.
 
-## When to give it a name
+## When to name the function
 
-If the body runs past about ten lines, or you use it twice, move it out and name it. A package-level function is easier to test, and a failing test points at a name instead of a line number.
+If the body is longer than about ten lines, give it a name. If you use it twice, give it a name. A named function at package level is easier to test. A failing test then points to a name, not to a line number inside another function.
 
-**The practical rule:** inline the function when it is short and used once. Name it the moment either of those stops being true.`,
-    exercise: `You need a one-off calculation inside \`main\` and no other code will ever call it. A function literal is the right size for the job.
+Use a literal when the function is short and used once. Give it a name when either condition changes.`,
+    exercise: `Write a function literal inside \`main\` and call it at once. Do these steps:
 
 1. Run the file. It prints \`Result: 21\`.
 2. Delete the trailing \`(3, 7)\` and run it. The output becomes a function address instead of a number. Put the parentheses back.
@@ -761,12 +761,12 @@ Expected output:
 Result: 21
 \`\`\``,
     hints: [
-      "A function literal is written `func(params) result { ... }` with no name after `func`.",
-      "To run it immediately, put the arguments in parentheses right after the closing brace.",
-      "The call is `func(a, b int) int { return a * b }(3, 7)`, and the result prints as `Result: 21`.",
+      "Write the literal as `func(params) result { ... }`. Put no name after `func`.",
+      "Call it at once by putting the arguments in parentheses right after the closing brace.",
+      "Write `func(a, b int) int { return a * b }(3, 7)`. The result is `21`, and the program prints `Result: 21`.",
     ],
     keyTakeaway:
-      "A function literal is a value, and the parentheses after the closing brace call it. Without them you are holding the function, not its result.",
+      "A function literal is a value. Parentheses after the closing brace call it. Without those parentheses, you hold the function, not its result.",
     starterCode: `package main
 
 import "fmt"
@@ -802,7 +802,7 @@ func main() {
     slug: "first-class-functions",
     explanationMarkdown: `# First-Class Functions
 
-A request arrives with a command name, and you need to run the matching function. A \`switch\` works for three commands. At fifteen it becomes a wall of cases that everyone edits at the bottom. A map of functions stays one line per command.
+In Go, a function is a value. You can store a function in a variable, in a map, or in a slice, as you store any other value. A map from a name to a function lets you run the function for that name.
 
 \`\`\`go
 ops := map[string]func(int, int) int{
@@ -814,15 +814,15 @@ fmt.Printf("add=%d sub=%d\\n", ops["add"](7, 2), ops["sub"](7, 2))
 // add=9 sub=5
 \`\`\`
 
-## The function type is the value type
+## A function type is a value type
 
-\`func(int, int) int\` is a type, just like \`int\` or \`string\`. The map key is a \`string\` and the value is that type. Functions can sit anywhere a value sits: map values, slice elements, struct fields, channel messages.
+\`func(int, int) int\` is a type, like \`int\` or \`string\`. It means a function that takes two ints and returns one int. In the map above, the key type is \`string\` and the value type is \`func(int, int) int\`. Functions can be map values, slice elements, struct fields, and channel messages. A channel sends values between parts of a program.
 
-## Call through the lookup
+## How to call a function from a map
 
-\`ops["add"](7, 2)\` reads left to right: index the map, then call the result. The syntax looks odd the first time because it has two sets of parentheses.
+\`ops["add"](7, 2)\` works in two steps. First, \`ops["add"]\` gets the function from the map. Then \`(7, 2)\` calls it. The code has two sets of parentheses for this reason.
 
-A missing key returns the zero value of the function type, which is \`nil\`. Calling \`nil\` panics with \`invalid memory address or nil pointer dereference\`. Check before you call:
+A missing key returns the zero value of the function type. The zero value is \`nil\`. Calling \`nil\` panics with \`invalid memory address or nil pointer dereference\`. Check the key before you call:
 
 \`\`\`go
 fn, ok := ops["div"]
@@ -833,18 +833,18 @@ if !ok {
 fn(7, 2)
 \`\`\`
 
-## Functions only compare to nil
+## Functions compare only to nil
 
-\`ops["add"] == ops["sub"]\` does not compile. Functions are not comparable, for the same reason slices and maps are not: there is no useful definition of equality. You can test against \`nil\`, and that is all.
+\`ops["add"] == ops["sub"]\` does not compile. You cannot compare two functions for equality. Slices and maps also cannot compare for equality, because there is no useful meaning for it. You can test a function against \`nil\`, and that is all.
 
-> **Why it matters:** a dispatch table turns a long switch into data. Adding a command is one line, and every supported name is visible in one place instead of scattered across cases.
+> **Why it matters:** a table of functions replaces a long \`switch\`. To add a command, add one line to the map. All supported names are in one place.
 
-## The table is easy to extend
+## How to extend the table
 
-Handlers can register themselves from \`init\` functions in other files, and the map is full before \`main\` runs. That is how plugin-style registries work in Go without a framework.
+Functions can add themselves to the map from \`init\` functions in other files. An \`init\` function runs before \`main\`. The map is then full before \`main\` runs. This is how plugin registries work in Go without a framework.
 
-**The practical rule:** use a function map when the set of operations is data you want to list and grow, and a switch when there are two or three cases and the branches read better as a short list.`,
-    exercise: `You are writing a tiny calculator command dispatcher. The command name comes from the outside world, so the lookup has to be safe.
+Use a map of functions when you need to list operations and add more later. Use a \`switch\` when there are two or three cases and the short list is easy to read.`,
+    exercise: `Store functions in a map and call them by name. Do these steps:
 
 1. Run the file. It prints \`add=9 sub=5\`.
 2. Add a \`"mul"\` entry to the map and print \`ops["mul"](7, 2)\` on a temporary line. It prints \`14\`. Remove that line and the entry.
@@ -855,12 +855,12 @@ Expected output:
 add=9 sub=5
 \`\`\``,
     hints: [
-      "A map of functions spells the value type out: `map[string]func(int, int) int`.",
-      "Index the map first, then call the result: `ops[\"add\"](7, 2)`.",
-      "Check a missing key with `fn, ok := ops[\"div\"]` before calling `fn`, because a missing key gives a nil function.",
+      "Write the value type in the map type: `map[string]func(int, int) int`.",
+      "Get the function from the map, then call it: `ops[\"add\"](7, 2)`.",
+      "Use `fn, ok := ops[\"div\"]` to check for a missing key. A missing key gives a nil function, so check `ok` before you call `fn`.",
     ],
     keyTakeaway:
-      "Functions are values, so you can put them in a map and dispatch by name. A missing key gives a nil function, so check it before you call.",
+      "Functions are values. You can store them in a map and run them by name. A missing key gives a nil function, so check it before you call it.",
     starterCode: `package main
 
 import "fmt"
@@ -898,7 +898,7 @@ func main() {
     slug: "higher-order-functions",
     explanationMarkdown: `# Higher-Order Functions
 
-You have three functions that filter a slice. One keeps even numbers, one keeps prices above 100, one keeps active users. The loop is copied three times, so a bug in the loop has to be fixed in three places. Pass the condition in instead.
+A higher-order function takes a function as a parameter or returns a function. The function parameter holds the rule. The higher-order function holds the loop.
 
 \`\`\`go
 func filterInts(nums []int, keep func(int) bool) []int {
@@ -916,13 +916,13 @@ evens := filterInts([]int{1, 2, 3, 4, 5, 6}, func(n int) bool {
 })
 \`\`\`
 
-## The function is just another parameter
+## A function as a parameter
 
-\`keep func(int) bool\` reads as "a function that takes an int and answers true or false". Once you can read the type out loud, the signature stops looking strange.
+\`keep func(int) bool\` means a function that takes an int and returns true or false. A \`bool\` is true or false.
 
-The loop knows nothing about even numbers. It knows how to walk a slice and ask a question. If the type still looks strange, read it as three parts: input, output, and the fact that it is a function at all.
+The loop in \`filterInts\` walks the slice. For each value, it calls \`keep\`. If \`keep\` returns true, the loop adds the value to the result. The loop does not know the rule. The caller writes the rule.
 
-## The caller writes the rule
+## How the caller writes the rule
 
 \`\`\`go
 ages := []int{12, 18, 30}
@@ -931,20 +931,20 @@ adults := filterInts(ages, func(age int) bool {
 })
 \`\`\`
 
-The rule sits next to the data it applies to. The traversal lives in one place and is tested once.
+The rule is next to the data it uses. The loop is in one place. You test the loop one time, and each caller writes its own rule.
 
-## Higher-order does not mean clever
+## When to use a plain loop
 
-Go uses higher-order functions in the standard library: \`sort.Slice\`, \`strings.Map\`, and \`http.Handler\` middleware. But a chain of five of them is harder to step through than a plain loop. Many Go teams write the loop and keep the call site obvious.
+The standard library uses higher-order functions: \`sort.Slice\`, \`strings.Map\`, and \`http.Handler\` middleware. But a chain of five higher-order calls is harder to follow than a plain loop. Many Go teams write the loop and keep the call site plain.
 
-> **Gotcha:** \`var out []int\` stays nil when nothing matches. It prints as \`[]\`, so a test on the printed value looks fine, but \`out == nil\` is true and \`json.Marshal\` turns it into \`null\`. Return \`[]int{}\` when the caller needs a real empty slice.
+> **Gotcha:** \`var out []int\` stays nil when nothing matches. A nil slice prints as \`[]\`, so a test on the printed value looks correct, but \`out == nil\` is true and \`json.Marshal\` turns it into \`null\`. Return \`[]int{}\` when the caller needs a real empty slice, not nil.
 
-## Printing hides the nil slice
+## Why printing hides the difference
 
-That last point catches people because \`fmt.Println\` shows \`[]\` for both a nil slice and an empty one. Use \`len(out)\` or a nil check when the difference matters.
+\`fmt.Println\` prints \`[]\` for both a nil slice and an empty slice. Use \`len(out)\` or a nil check when the difference matters. \`len(out)\` gives the number of values in the slice.
 
-**The practical rule:** extract the loop when the rule inside it changes more often than the loop does. If the rule is fixed, keep the loop inline and skip the indirection.`,
-    exercise: `A reporting job needs the even numbers out of a batch of readings. \`filterInts\` keeps the loop in one place and takes the rule as an argument.
+Extract a loop into a higher-order function when the rule changes often and the loop stays the same. If the rule never changes, keep the loop in place. Do not add another level for no benefit.`,
+    exercise: `Pass a rule to \`filterInts\` as a function. Do these steps:
 
 1. Run the file. It prints \`[2 4 6]\`.
 2. Change the rule to \`n > 3\` and run it. It prints \`[4 5 6]\`. Change it back to \`n%2 == 0\`.
@@ -955,12 +955,12 @@ Expected output:
 [2 4 6]
 \`\`\``,
     hints: [
-      "The second parameter has type `func(int) bool`, so the caller supplies the condition, not the loop.",
+      "The second parameter has type `func(int) bool`. The caller supplies the condition. The loop only calls it.",
       "Write the rule as a function literal: `func(n int) bool { return n%2 == 0 }`.",
-      "Pass the slice and the literal to `filterInts`, then print the result with `fmt.Println(evens)`.",
+      "Pass the slice and the literal to `filterInts`. Print the result with `fmt.Println(evens)`.",
     ],
     keyTakeaway:
-      "A higher-order function takes behaviour as a parameter, so the loop is written once and the rule changes at the call site.",
+      "A higher-order function takes a function as a parameter. Write the loop once. Change the rule at the call site.",
     starterCode: `package main
 
 import "fmt"
@@ -1014,7 +1014,7 @@ func main() {
     slug: "closures",
     explanationMarkdown: `# Closures
 
-A counter needs state. A package-level variable is visible to the whole program, and any code can reset it. A closure keeps the state alive and private at the same time.
+A closure is a function that keeps a reference to a variable from outside its body. The variable stays alive as long as the function value exists. Only that function can change the variable.
 
 \`\`\`go
 func makeCounter() func() int {
@@ -1029,11 +1029,11 @@ next := makeCounter()
 fmt.Println(next(), next(), next()) // 1 2 3
 \`\`\`
 
-## The variable outlives the call
+## How the variable stays alive
 
-\`count\` is a local of \`makeCounter\`. Normally it would die when \`makeCounter\` returns. It survives because the returned function holds a reference to it. Go moves the variable to the heap when it escapes, and you write nothing to make that happen.
+\`count\` is a local variable of \`makeCounter\`. A local variable normally ends when its function returns. Here \`count\` stays alive, because the returned function holds a reference to it. Go moves the variable to the heap when it escapes. The heap is memory the program manages. You write no extra code for this move.
 
-## Each closure gets its own state
+## Each closure has its own state
 
 \`\`\`go
 a := makeCounter()
@@ -1041,11 +1041,11 @@ b := makeCounter()
 fmt.Println(a(), a(), b()) // 1 2 1
 \`\`\`
 
-Two calls to the factory produce two separate \`count\` variables. That is the difference between a closure and a global. The state belongs to the function value, and nothing outside can reach it.
+Each call to \`makeCounter\` creates a separate \`count\` variable. A package-level variable is one variable that all code can see and change. A closure variable belongs to one function value. Code outside the closure cannot reach it.
 
-## The loop variable trap
+## A loop variable mistake in old Go
 
-Before Go 1.22, every closure created inside a loop shared the same loop variable:
+Before Go 1.22, all closures created in one loop shared the same loop variable:
 
 \`\`\`go
 for _, v := range items {
@@ -1053,32 +1053,30 @@ for _, v := range items {
 }
 \`\`\`
 
-On old toolchains those goroutines all print the last item. Go 1.22 gives each iteration its own \`v\`, so the snippet above is correct now. In older code you will still see \`v := v\` as the first line of the loop body. That line was the fix, and it is harmless on newer versions.
+On old Go versions, these goroutines all print the last item. A goroutine is a function that runs at the same time as other functions. Go 1.22 gives each loop iteration its own \`v\`, so the code above is correct now. In older code, you will see \`v := v\` as the first line of the loop body. That line was the fix for old versions. It does no harm on newer versions.
 
-> **Why it matters:** closures are how you build stateful helpers without globals. Rate limiters, memo caches, and request-scoped loggers are all a function plus a small piece of captured state.
+> **Why it matters:** closures let you build a helper with private state and no global variable. Rate limiters, memo caches, and request-scoped loggers are all a function plus a small piece of captured state. A rate limiter controls how often something runs. A memo cache stores past results.
 
 ## Keep the captured state small
 
-A closure that captures a database handle, a config, and three counters is a struct that refuses to admit what it is. When the captured state grows past a couple of values, write a struct with methods. It is easier to test and easier to read.
-
-**The practical rule:** capture what the function needs and nothing more. A good closure feels like a small object with one method.`,
-    exercise: `A page counter has to hand out the next number on each call, and no other code should be able to reset it. \`makeCounter\` builds that counter and hides its state.
+Capture only what the function needs. If a closure captures a database handle, a config, and three counters, write a struct with methods instead. A struct holds named fields. Methods are functions on a type. A struct is easier to test and easier to read at that size.`,
+    exercise: `Build a counter with \`makeCounter\`. Do these steps:
 
 1. Run the file. It prints \`1 2 3\` on one line, left to right.
 2. Add \`other := makeCounter()\` and print \`other()\` once. It prints \`1\`, not \`4\`, because each closure has its own \`count\`. Remove both lines.
-3. Confirm that the three calls in the existing line run in order, which is why the output counts up.
+3. Check that the three calls in the existing line run in order. This is why the output counts up.
 
 \`\`\`
 Expected output:
 1 2 3
 \`\`\``,
     hints: [
-      "The returned function captures `count`, so the variable lives as long as the function value does.",
-      "Increment before you return, otherwise the first call prints `0`.",
-      "Inside the returned literal, write `count++` and then `return count`, and call `makeCounter()` once to get `next`.",
+      "The returned function captures `count`. The variable lives as long as the function value does.",
+      "Write `count++` before `return count`. Otherwise the first call prints `0`.",
+      "Call `makeCounter()` once to get `next`. Inside the returned function, write `count++` and then `return count`.",
     ],
     keyTakeaway:
-      "A closure keeps a reference to a variable declared outside its body. The variable survives the outer call and stays private to that function value.",
+      "A closure holds a reference to a variable declared outside its body. The variable stays alive after the outer function returns. Only that closure can reach it.",
     starterCode: `package main
 
 import "fmt"
@@ -1124,7 +1122,7 @@ func main() {
     slug: "recursive-functions",
     explanationMarkdown: `# Recursive Functions
 
-Some data is defined in terms of itself. A directory contains directories. A JSON value contains JSON values. A comment has replies, and each reply has replies. A recursive function matches that shape directly.
+A recursive function calls itself. The data it works on often has the same shape: a directory contains directories, a JSON value contains JSON values, and a comment has replies that have replies. Recursion matches this shape.
 
 \`\`\`go
 func factorial(n int) int {
@@ -1137,20 +1135,20 @@ func factorial(n int) int {
 fmt.Println(factorial(5)) // 120
 \`\`\`
 
-## The base case is the exit
+## The base case stops the calls
 
-Every recursive function needs a case that returns without calling itself. Without one, the calls stack up until the runtime stops the program:
+Every recursive function needs a base case. The base case returns without calling the function again. Without a base case, the calls keep going until the runtime stops the program:
 
 \`\`\`
 runtime: goroutine stack exceeds 1000000000-byte limit
 fatal error: stack overflow
 \`\`\`
 
-That looks like a crash because it is one. There is no recover from a stack overflow.
+This is a crash. You cannot recover from a stack overflow with \`recover\`. The stack holds the data for each active call. When it grows past its limit, the program stops.
 
-## The recursive call must shrink the problem
+## Each call must move toward the base case
 
-\`factorial(n-1)\` moves one step closer to the base case. If you write \`factorial(n)\`, the program never gets there. Before you run a recursive function, ask what makes the next call smaller.
+\`factorial(n-1)\` moves one step closer to the base case each time. If you write \`factorial(n)\`, the value never changes and the program never reaches the base case. Before you run recursive code, check what makes the next call smaller.
 
 \`\`\`go
 func countdown(n int) {
@@ -1162,34 +1160,34 @@ func countdown(n int) {
 }
 \`\`\`
 
-## Recursion and loops trade places
+## Recursion compared with a loop
 
-Any recursion can be rewritten as a loop with an explicit stack. Sometimes the loop is clearer, and sometimes it is much worse. Walking a tree with a loop means managing a stack yourself. The recursive version is six lines.
+You can rewrite any recursion as a loop with an explicit stack. A stack is a list where you add and remove values at one end only. Sometimes the loop is clearer. Sometimes it is much worse. To walk a tree with a loop, you must manage a stack yourself. The recursive version can be six lines.
 
-The cost is real. Each call takes a frame, and Go does not optimize tail calls. A function that looks tail recursive still grows the stack. Recursing a million levels deep on untrusted input can take the process down.
+Each call takes a stack frame. A frame holds the local values for one call. Go does not optimize tail calls. A tail call is a recursive call as the last action in a function. Even that call still grows the stack. Recursing a million levels deep on input you do not trust can stop the process.
 
-A directory walk is the case where recursion wins. The data is a tree, and the function follows the tree one level at a time. Rewriting that as a loop means carrying your own list of pending directories, which is more code and more places to get it wrong.
+A directory walk is a case where recursion works well. The data is a tree. The function follows the tree one level at a time. As a loop, you must carry your own list of pending directories. That is more code and more places to make a mistake.
 
-> **Gotcha:** recursion depth is limited by memory, not by a fixed counter. Code that works on your test data can still crash on a deep production tree. Cap the depth when the input comes from outside.
+> **Gotcha:** depth is limited by memory, not by a fixed number. Code that works on test data can crash on a deep tree in production. Limit the depth when the input comes from outside your program.
 
-**The practical rule:** use recursion when the data is recursive, and a loop when you are counting. If the depth is unbounded, add a limit.`,
-    exercise: `A pricing job needs factorials for a combinatorics report. This is the smallest useful recursion: one base case and one step that shrinks.
+Use recursion when the data is recursive. Use a loop when you are counting. If the depth has no limit, add one.`,
+    exercise: `Run the recursive \`factorial\` function. Do these steps:
 
 1. Run the file. It prints \`120\`.
-2. Change the call to \`factorial(0)\` and run it. It prints \`1\`, which comes from the base case. Change it to \`factorial(3)\` and run it: \`6\`.
-3. Delete the base case and run it. The process dies with a stack overflow. Put the base case back and restore the call to \`factorial(5)\`.
+2. Change the call to \`factorial(0)\` and run it. It prints \`1\`, from the base case. Change it to \`factorial(3)\` and run it. It prints \`6\`.
+3. Delete the base case and run it. The process stops with a stack overflow. Put the base case back and restore the call to \`factorial(5)\`.
 
 \`\`\`
 Expected output:
 120
 \`\`\``,
     hints: [
-      "Every recursive function needs a base case that returns without calling itself.",
-      "The step must move toward the base case, so the call is `factorial(n-1)`.",
-      "Base case: `if n <= 1 { return 1 }`. Then `return n * factorial(n-1)`.",
+      "Write a base case that returns without calling the function again.",
+      "Make each call smaller with `factorial(n-1)`, so it moves toward the base case.",
+      "Write `if n <= 1 { return 1 }` for the base case. Then write `return n * factorial(n-1)`.",
     ],
     keyTakeaway:
-      "Recursion needs a base case and a step that always gets closer to it. Go does not optimize tail calls, so deep recursion still costs stack.",
+      "Recursion needs a base case and a step that moves closer to it. Go does not optimize tail calls, so deep recursion still uses stack.",
     starterCode: `package main
 
 import "fmt"
@@ -1231,7 +1229,7 @@ func main() {
     slug: "function-types",
     explanationMarkdown: `# Function Types
 
-\`func(string) string\` in a signature is noise when it appears five times, and it never says what the function is for. A named type fixes both problems with one line.
+A function type describes a function: its parameters and its results. You can give a function type a name. The name states the purpose and replaces a long signature written again and again.
 
 \`\`\`go
 type Transformer func(string) string
@@ -1243,21 +1241,21 @@ func apply(s string, fn Transformer) string {
 fmt.Println(apply("go", strings.ToUpper)) // GO
 \`\`\`
 
-## A named type is still the same type
+## A named type has the same underlying type
 
-\`Transformer\` has the underlying type \`func(string) string\`. A plain function value can be passed where a \`Transformer\` is expected, and a \`Transformer\` can be passed where the raw signature is expected. You rarely need a conversion.
+\`Transformer\` has the underlying type \`func(string) string\`. The underlying type is the type under the name. You can pass a plain function where a \`Transformer\` is needed. You can pass a \`Transformer\` where \`func(string) string\` is needed. You rarely need a conversion.
 
-What you gain is a name. \`apply("go", strings.ToUpper)\` is readable, but \`func Apply(s string, fn Transformer)\` tells the next reader that the function transforms text, not just that it happens to take a string.
+The name adds meaning. \`Transformer\` tells the reader that the function changes text. The raw signature \`func(string) string\` only shows that it takes a string and returns a string.
 
-## The name documents intent
+## How the name documents purpose
 
-The standard library does this everywhere: \`http.HandlerFunc\`, \`bufio.SplitFunc\`, and the comparator types in \`sort\`. Each name says what role the function plays. When you see \`SplitFunc\` you know it splits a stream, without reading the parameters.
+The standard library uses named function types: \`http.HandlerFunc\`, \`bufio.SplitFunc\`, and the comparator types in \`sort\`. A comparator compares two values and says which comes first. Each name states the role of the function. When you see \`SplitFunc\`, you know it splits a stream, without reading the parameters first.
 
-A reader who meets \`Transformer\` in five signatures learns the word once and then skips it. That is the whole benefit: one concept, one name, no repeated type.
+A reader meets \`Transformer\` in five signatures, learns the word once, and then reads it fast. One idea has one name. You do not write the same type five times.
 
-## Methods on function types
+## Methods on a function type
 
-A named function type can have methods:
+Only a named function type can have methods. A method is a function on a type:
 
 \`\`\`go
 func (t Transformer) Then(next Transformer) Transformer {
@@ -1267,32 +1265,32 @@ func (t Transformer) Then(next Transformer) Transformer {
 }
 \`\`\`
 
-\`http.HandlerFunc\` uses exactly this trick to turn a plain function into a value with a \`ServeHTTP\` method.
+\`http.HandlerFunc\` uses this same form. It turns a plain function into a value with a \`ServeHTTP\` method.
 
-> **Gotcha:** two named function types with the same shape are not the same type. \`type A func()\` and \`type B func()\` cannot be assigned to each other without a conversion, even though both are "a function with no arguments".
+> **Gotcha:** two named function types with the same shape are not the same type. \`type A func()\` and \`type B func()\` cannot be assigned to each other without a conversion, even though both are a function with no arguments and no results.
 
-## When the name is not worth it
+## When to skip the name
 
-A type used once, in one signature, adds a level of indirection for nothing. Define it when it appears in more than one place, or when the name carries meaning that the signature does not.
+A type used once, in one signature, adds a level the reader must follow for no gain. Define a named type when it appears in more than one place. Define it when the name carries meaning that the signature does not.
 
-**The practical rule:** name a function type when you would otherwise repeat the signature, or when the name explains the role better than the parameters do.`,
-    exercise: `A text pipeline passes transformations around by name. The named type keeps the signatures readable as the pipeline grows.
+Name a function type when you would repeat the signature, or when the name explains the role better than the parameters do.`,
+    exercise: `Declare a named function type and use it in a signature. Do these steps:
 
 1. Run the file. It prints \`GO\`.
 2. Add \`lower := Transformer(strings.ToLower)\` and print \`apply("GO", lower)\`. It prints \`go\`. Remove the two lines.
-3. Change the parameter type in \`apply\` from \`Transformer\` back to the raw \`func(string) string\`. The file still compiles, which proves the name is a label on the same underlying type. Put \`Transformer\` back.
+3. Change the parameter type in \`apply\` from \`Transformer\` back to the raw \`func(string) string\`. The file still compiles, because the name is a label on the same underlying type. Put \`Transformer\` back.
 
 \`\`\`
 Expected output:
 GO
 \`\`\``,
     hints: [
-      "A function type is written with no parameter names: `func(string) string`.",
-      "Declare it with `type Transformer func(string) string`, then use the name in the signature.",
-      "`apply(\"go\", strings.ToUpper)` passes the function by name, with no parentheses after it.",
+      "Write a function type with no parameter names: `func(string) string`.",
+      "Declare the name with `type Transformer func(string) string`. Use `Transformer` in the signature of `apply`.",
+      "Pass the function with no parentheses after it: `apply(\"go\", strings.ToUpper)`.",
     ],
     keyTakeaway:
-      "A named function type is the same value with a better name. It documents intent and lets you attach methods, which is how `http.HandlerFunc` works.",
+      "A named function type is the same value with a clearer name. The name states the purpose. It also lets you add methods, as in `http.HandlerFunc`.",
     starterCode: `package main
 
 import (
@@ -1338,7 +1336,7 @@ func main() {
     slug: "passing-functions-as-arguments",
     explanationMarkdown: `# Passing Functions as Arguments
 
-The algorithm is the same every time. Take two numbers, combine them, return one. The only thing that changes is which operation does the combining. Pass the operation in, and you write the algorithm once.
+You can pass a function as an argument. The receiving function calls it when it needs a result. This lets you write the main steps once and change the operation per call.
 
 \`\`\`go
 func multiply(x, y int) int {
@@ -1352,20 +1350,20 @@ func compute(a, b int, op func(int, int) int) int {
 fmt.Println(compute(4, 6, multiply)) // 24
 \`\`\`
 
-## No parentheses at the call site
+## Write no parentheses at the call site
 
-\`multiply\` is the function value. \`multiply()\` is the result of running it with no arguments, which does not compile here. This is the most common mistake with function arguments, and the error message usually points at the wrong line.
+\`multiply\` is the function value. \`multiply()\` runs the function with no arguments. That does not compile here, because \`multiply\` needs two arguments. This is the most common mistake when you pass a function. The error message often makes it hard to find the real problem.
 
-The compiler catches this one, so it will not ship. The confusing part is the message, which complains about arguments to \`multiply\` and sends people looking in the wrong function.
+The compiler catches this mistake, so it will not ship in working code. The message complains about arguments to \`multiply\`. This can send you to look in the wrong function.
 
 \`\`\`go
 compute(4, 6, multiply)   // passes the function
 compute(4, 6, multiply()) // compile error: not enough arguments
 \`\`\`
 
-## The signatures must match exactly
+## The signatures must match
 
-\`op func(int, int) int\` needs two ints in and one int out. A function that returns \`(int, error)\` does not fit, and neither does one that takes \`float64\`. Go will not convert one function type into another for you.
+\`op func(int, int) int\` needs a function that takes two ints and returns one int. A function that returns \`(int, error)\` does not fit. A function that takes \`float64\` values also does not fit. Go does not convert one function type into another for you.
 
 ## Comparators in the standard library
 
@@ -1375,16 +1373,16 @@ sort.Slice(people, func(i, j int) bool {
 })
 \`\`\`
 
-The sort function owns the algorithm. You own the ordering. \`strings.Map\` and \`sort.SliceStable\` follow the same shape.
+\`sort.Slice\` does the sorting steps. You supply the rule for the order. A comparator compares two values and says which comes first. \`strings.Map\` and \`sort.SliceStable\` use the same form.
 
-> **Why it matters:** this is how Go does strategy without inheritance. No interface, no subclass, no factory. One parameter that accepts a function, and the caller decides what happens inside the loop.
+> **Why it matters:** a function parameter gives you the strategy pattern without inheritance. Inheritance means a type gets fields and methods from another type. Go needs no interface, no subclass, and no factory for this. One parameter accepts a function. The caller decides what runs inside the loop.
 
-## When a function parameter is the wrong tool
+## When not to pass a function
 
-If the operation never changes, pass the values and call the function directly. A parameter that is always \`multiply\` is indirection with no payoff. Every reader has to jump to the call site to find out what runs.
+If the operation never changes, pass the values and call the function directly inside. A parameter that always receives \`multiply\` adds a jump for the reader with no gain. Every reader must go to the call site to learn what runs.
 
-**The practical rule:** pass behaviour as a parameter when it varies per call. When it is fixed, call it by name inside the function and keep the signature simple.`,
-    exercise: `A small rules engine combines two numbers in different ways, and the operation is chosen at run time. \`compute\` owns the shape of the call, \`multiply\` supplies the operation.
+Pass a function when the operation changes per call. When the operation is fixed, call it by name inside the function and keep the signature simple.`,
+    exercise: `Pass a function to \`compute\`. Do these steps:
 
 1. Run the file. It prints \`24\`.
 2. Add \`func add(x, y int) int { return x + y }\` and print \`compute(4, 6, add)\`. It prints \`10\`. Remove the extra print and the \`add\` function.
@@ -1395,12 +1393,12 @@ Expected output:
 24
 \`\`\``,
     hints: [
-      "A function name without parentheses is a value you can pass; with parentheses you are calling it.",
-      "The parameter type is written `op func(int, int) int`.",
-      "Call it as `compute(4, 6, multiply)`, then print the result.",
+      "Pass the function name with no parentheses. `multiply` is a value you can pass. `multiply()` calls the function.",
+      "Write the parameter type as `op func(int, int) int`.",
+      "Call it with `compute(4, 6, multiply)`. Print the result.",
     ],
     keyTakeaway:
-      "Pass a function by name, without parentheses, when the callee should decide when to run it. Adding `()` runs it at the call site instead.",
+      "Pass a function by name, with no parentheses, when the other function should choose when to run it. Adding `()` runs it at the call site instead.",
     starterCode: `package main
 
 import "fmt"
@@ -1444,7 +1442,7 @@ func main() {
     slug: "returning-functions",
     explanationMarkdown: `# Returning Functions
 
-You need the same validator with three different limits. Writing three functions copies the logic three times. Returning a configured function from one factory gives you three behaviours from one body.
+A function can return another function. The returned function is set up with values from the first call. One function body can make many functions with different settings.
 
 \`\`\`go
 func multiplier(factor int) func(int) int {
@@ -1457,19 +1455,19 @@ triple := multiplier(3)
 fmt.Println(triple(7)) // 21
 \`\`\`
 
-## The outer call configures, the inner call runs
+## How the two calls work
 
-\`multiplier(3)\` builds a function. Nothing is calculated yet. \`triple(7)\` runs it. Two stages, and it helps to say them out loud when you read the code.
+\`multiplier(3)\` builds a function. It calculates nothing yet. \`triple(7)\` runs that function. Read it as two steps: build, then run.
 
-\`multiplier(3)(7)\` does both in one expression and returns 21. That form is fine for a single quick use and hard to read once it grows.
+\`multiplier(3)(7)\` does both steps in one expression and returns 21. This form is fine for one quick use. It is hard to read when the code grows.
 
-## This is a closure with a job
+## The returned function is a closure
 
-\`factor\` is captured by the returned function, exactly like \`count\` in the counter lesson. The difference is intent. A factory produces a family of functions that share a setting, instead of one function with private state.
+\`factor\` is captured by the returned function. To capture means the returned function keeps a reference to the variable. This is the same as \`count\` in the counter lesson. A factory is a function that returns other functions. A factory makes a group of functions that share one setting.
 
-The returned function does not know or care where it was created. You can store it in a struct field, put it in a map, or pass it to another function, and it still remembers \`factor\`.
+The returned function does not need to know where it was created. You can store it in a struct field, put it in a map, or pass it to another function. It still remembers \`factor\`.
 
-## The captured value is fixed when the function is built
+## The captured value does not change later
 
 \`\`\`go
 factor := 2
@@ -1478,7 +1476,7 @@ factor = 100
 fmt.Println(double(5)) // 10
 \`\`\`
 
-The change to \`factor\` does nothing, because \`multiplier\` received a copy of the value 2. That is the pass-by-value rule from earlier in this module, applied to a closure.
+The change to \`factor\` does nothing. \`multiplier\` received a copy of the value 2. Go passes arguments by value. A value copy is a copy of the data, not a reference to the original variable.
 
 ## Middleware factories
 
@@ -1491,12 +1489,12 @@ func withLogging(next http.Handler) http.Handler {
 }
 \`\`\`
 
-Each call wraps a handler in one more layer. Three factories stacked give you logging, auth, and timing without touching the handler itself.
+Middleware is code that runs before or after a handler. Each call wraps a handler in one more layer. Three factories stacked give you logging, auth, and timing. Auth checks who the user is. You do not change the handler itself.
 
-> **Gotcha:** building the closure inside a hot loop allocates a new function value on every iteration. Build it once before the loop and reuse it.
+> **Gotcha:** building the closure inside a loop that runs often creates a new function value on every iteration. Build it one time before the loop and reuse it.
 
-**The practical rule:** return a function when the configuration is decided once and used many times. If every call passes a different value, take a parameter instead.`,
-    exercise: `A pricing table needs multipliers for several regions, all built from one factory. \`multiplier\` fixes the factor once and hands back a function you can reuse.
+Return a function when the setting is chosen one time and used many times. If every call passes a different value, take a parameter instead.`,
+    exercise: `Return a function from \`multiplier\`. Do these steps:
 
 1. Run the file. It prints \`21\`.
 2. Add \`quad := multiplier(4)\` and print \`quad(7)\`. It prints \`28\`. Remove those two lines.
@@ -1507,12 +1505,12 @@ Expected output:
 21
 \`\`\``,
     hints: [
-      "The outer function returns a function value, so its result type is `func(int) int`.",
-      "Return the literal `func(x int) int { return x * factor }` from the body of `multiplier`.",
-      "Build it with `triple := multiplier(3)`, then call `triple(7)` to get `21`.",
+      "The outer function returns a function value. Write its result type as `func(int) int`.",
+      "Return this literal from the body of `multiplier`: `func(x int) int { return x * factor }`.",
+      "Build the function with `triple := multiplier(3)`. Call it with `triple(7)` to get `21`.",
     ],
     keyTakeaway:
-      "A factory returns a closure that remembers the arguments of the factory call, so one function body can produce many pre-configured functions.",
+      "A factory returns a closure that remembers the arguments from the factory call. One function body can make many functions with different settings.",
     starterCode: `package main
 
 import "fmt"
@@ -1554,7 +1552,7 @@ func main() {
     slug: "defer-execution-order",
     explanationMarkdown: `# Defer Execution Order
 
-You opened a file, and the function has three early returns. Each exit has to close it. \`defer\` lets you write the cleanup once, next to the open, and trust it to run on every path out.
+\`defer\` runs a call when the function returns. Write the cleanup call once, right after you get the thing to clean up. It runs on every path out of the function, including early returns.
 
 \`\`\`go
 func main() {
@@ -1572,13 +1570,13 @@ current: 20
 deferred: 10
 \`\`\`
 
-## Arguments are evaluated when defer runs
+## Arguments are copied when defer runs
 
-\`x\` is copied at the moment the \`defer\` statement executes, so 10 is frozen into the call. Setting \`x\` to 20 afterwards does not touch it. The deferred call still prints 10.
+Go copies the arguments at the moment the \`defer\` statement runs. So the value 10 is copied into the deferred call. Setting \`x\` to 20 after that does not change the copy. The deferred call prints 10.
 
-That surprises people who expect the deferred call to read the variable later. It does not read the variable at all. It received a copy.
+The deferred call does not read the variable later. It receives a copy at the time of the \`defer\` statement.
 
-## Deferred calls run last in, first out
+## Deferred calls run in reverse order
 
 \`\`\`go
 defer fmt.Println("first")
@@ -1586,17 +1584,17 @@ defer fmt.Println("second")
 // prints second, then first
 \`\`\`
 
-That is the right order for cleanup. If you open A then B, you close B then A. Each deferred call is pushed on a stack and popped at return. The order is easy to check: put two defers in a scratch file and run it once. That is faster than reading about the stack.
+This order is right for cleanup. If you open A and then B, you close B and then A. Each deferred call goes on a stack. A stack adds and removes values at one end only. At return, Go takes the calls off the stack, last in first out. The last \`defer\` runs first.
 
-## defer runs on panic too
+## defer runs during a panic
 
-That is the point for locks and files. \`defer mu.Unlock()\` still runs when the function panics, so the next caller is not stuck. The panic keeps unwinding afterwards unless something recovers, which is the next lesson.
+Deferred calls also run when the function panics. To panic means the program stops normal flow with an error. So \`defer mu.Unlock()\` still runs during a panic. The next caller is not stuck waiting for the lock. After the deferred calls run, the panic continues unless something recovers. The next lesson covers \`recover\`.
 
-> **Gotcha:** if you want the value at execution time, defer a closure: \`defer func() { fmt.Println(x) }()\`. The closure reads \`x\` when it runs, so it prints 20. Passing \`x\` as an argument freezes it instead.
+> **Gotcha:** if you want the value at run time, defer a closure: \`defer func() { fmt.Println(x) }()\`. A closure reads \`x\` when it runs, so it prints 20. Passing \`x\` as an argument copies the value early and does not do this.
 
 ## Where to put the defer
 
-Put it on the line after the thing it cleans up.
+Put \`defer\` on the line after the thing it cleans up:
 
 \`\`\`go
 f, err := os.Open(path)
@@ -1606,10 +1604,10 @@ if err != nil {
 defer f.Close()
 \`\`\`
 
-If you move the \`defer\` above the error check, you call \`Close\` on a nil file. That is a panic in the cleanup path, which is the worst place to have one.
+If you move the \`defer\` above the error check, you call \`Close\` on a nil file. A nil file has no value. This causes a panic in the cleanup code.
 
-**The practical rule:** defer right after a successful acquire, do not pass arguments you expect to change, and remember that the last defer runs first.`,
-    exercise: `A background job changes a value after registering its cleanup. You need to see which value the deferred call actually receives, because the answer is not obvious.
+Use \`defer\` right after a successful open or lock. Do not pass arguments you expect to change. Remember that the last defer runs first.`,
+    exercise: `Run a deferred call and check which value it receives. Do these steps:
 
 1. Run the file. It prints \`current: 20\` first, then \`deferred: 10\`.
 2. Move the \`defer\` line below \`x = 20\` and run it. The deferred line now prints \`20\`. Move the \`defer\` back above the assignment.
@@ -1621,12 +1619,12 @@ current: 20
 deferred: 10
 \`\`\``,
     hints: [
-      "A deferred call keeps the argument values it was given when the `defer` statement ran.",
-      "`defer fmt.Println(\"deferred:\", x)` copies `x` at that point, so later assignments do not change it.",
-      "Print `current: 20` with `fmt.Println(\"current:\", x)` after `x = 20`, and leave the defer above the assignment.",
+      "A deferred call keeps the argument values from the moment the `defer` statement ran.",
+      "`defer fmt.Println(\"deferred:\", x)` copies `x` at that point. A later assignment to `x` does not change the copy.",
+      "Write `x = 20`, then `fmt.Println(\"current:\", x)` to print `current: 20`. Leave the defer above the assignment.",
     ],
     keyTakeaway:
-      "Deferred calls run when the function returns, last in first out, but their arguments are evaluated the moment `defer` is reached.",
+      "Deferred calls run when the function returns, in reverse order. Their arguments are copied the moment `defer` runs.",
     starterCode: `package main
 
 import "fmt"
@@ -1660,7 +1658,7 @@ func main() {
     slug: "panic-and-recover",
     explanationMarkdown: `# Panic and Recover
 
-A bug deep inside a request handler should not take down the whole server. One goroutine panics and the process exits. \`recover\` is the narrow tool that stops that at the top of a worker.
+\`panic\` stops normal flow and can stop the whole program. \`recover\` stops a panic in a deferred function and lets the program continue.
 
 \`\`\`go
 func safeRun() {
@@ -1673,13 +1671,13 @@ func safeRun() {
 }
 \`\`\`
 
-## panic stops normal flow
+## What panic does
 
-\`panic\` stops the current function and starts unwinding the stack. Deferred calls run on the way out. If nothing recovers, the program prints the panic value and the goroutine stack, then exits with status 2.
+\`panic\` stops the current function and starts unwinding the stack. To unwind means deferred calls run as each function returns. If nothing recovers, the program prints the panic value and the goroutine stack, then exits with status 2. A goroutine is a function that runs at the same time as other functions. The stack holds data for each active call.
 
-## recover only works inside a deferred function
+## Where recover works
 
-\`recover()\` returns the panic value while the stack is unwinding. A deferred call is the only code that runs at that moment, so it is the only place where recover can do anything.
+\`recover()\` returns the panic value while the stack unwinds. Only a deferred call runs at that moment. So \`recover\` works only inside a deferred function.
 
 \`\`\`go
 func wrong() {
@@ -1688,11 +1686,11 @@ func wrong() {
 }
 \`\`\`
 
-By the time \`recover()\` runs here, no panic is in progress. It returns nil and the panic proceeds. A helper function that calls \`recover()\` and returns the value does not work either, because the helper is not the deferred call.
+In this code, no panic is in progress when \`recover()\` runs. It returns nil, and the panic after it proceeds as normal. A helper function that calls \`recover()\` and returns the value also fails. The helper is not the deferred call itself, so it cannot recover.
 
 ## The panic value can be any type
 
-\`panic("boom")\` gives you a string. \`panic(errors.New("boom"))\` gives you an \`error\`. A type assertion gets you the original type back:
+\`panic("boom")\` passes a string. \`panic(errors.New("boom"))\` passes an \`error\`. A type assertion gets the original type back. A type assertion checks the type of a value stored in an interface:
 
 \`\`\`go
 if err, ok := r.(error); ok {
@@ -1700,16 +1698,16 @@ if err, ok := r.(error); ok {
 }
 \`\`\`
 
-> **Why it matters:** a panic in a goroutine with no recover kills the whole program, including every other request in flight. One deferred recover at the top of a worker keeps the damage to a single job.
+> **Why it matters:** a panic in a goroutine with no \`recover\` stops the whole program, including every other request in progress. One deferred \`recover\` at the top of a worker limits the damage to one job.
 
-## Do not use panic for expected failures
+## When to use panic and recover
 
-A missing file, bad JSON, a failed query: those are errors, so return them. Reserve panic for broken invariants, a nil map write, an index out of range, or a missing config that should have failed at startup.
+Do not use \`panic\` for failures you expect. A missing file, bad JSON, and a failed query are errors. Return them as errors. Use \`panic\` only for broken invariants. An invariant is a condition that must always be true. Examples are a nil map write, an index out of range, or a missing config that should have failed at startup.
 
-Recover belongs at the boundary of a goroutine or a server, not scattered through the call stack. A recover in the middle of the code hides the bug that caused the panic.
+Put \`recover\` at the top of a goroutine or a server, not in the middle of the call stack. A \`recover\` in the middle hides the bug that caused the panic.
 
-**The practical rule:** return errors for things that can happen, panic for things that cannot, and recover once, at the top.`,
-    exercise: `A worker runs jobs from a queue, and one bad job should not kill the worker. \`safeRun\` catches the panic, reports it, and lets the caller keep going.
+Return errors for things that can happen. Use \`panic\` for things that cannot happen. Use \`recover\` one time, at the top.`,
+    exercise: `Catch a panic with \`recover\` in a deferred function. Do these steps:
 
 1. Run the file. It prints \`Recovered: boom\`, then \`Program continues\`.
 2. Delete the whole \`defer func() { ... }()\` block and run it. The program stops with \`panic: boom\`. Put the block back.
@@ -1721,12 +1719,12 @@ Recovered: boom
 Program continues
 \`\`\``,
     hints: [
-      "`recover()` only returns a value while a panic is unwinding, so it has to run inside a deferred function.",
+      "Put `recover()` inside a deferred function. It returns a value only while a panic unwinds.",
       "Write `defer func() { if r := recover(); r != nil { ... } }()` before the code that panics.",
-      "Print `Recovered:` with `r` inside the deferred literal, then call `panic(\"boom\")` after it is scheduled.",
+      "Inside the deferred function, print `Recovered:` with `r`. Then write `panic(\"boom\")` after the defer.",
     ],
     keyTakeaway:
-      "`recover` works only inside a deferred function, and it turns an unwinding panic into a normal return. Use it at the top of a goroutine, not around ordinary errors.",
+      "`recover` works only inside a deferred function. It turns a panic into a normal return. Use it at the top of a goroutine, not around ordinary errors.",
     starterCode: `package main
 
 import "fmt"

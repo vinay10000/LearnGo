@@ -8,17 +8,25 @@ export const MODULE_08_LESSONS: Lesson[] = [
     slug: "struct-declaration",
     explanationMarkdown: `# Struct declaration
 
-A \`struct\` is a composite value type that groups related fields under a single name. Fields are laid out contiguously in memory.
+A \`struct\` groups related fields under one name. A field is one named piece of data with a type, such as \`Host string\`. The fields sit next to each other in memory.
+
+You declare a struct like this:
 
 \`\`\`go
 type Server struct {
     Host string
     Port int
 }
-\`\`\``,
-    exercise: `Declare a \`Server\` struct with \`Host string\` and \`Port int\`, instantiate it, and print \`localhost:8080\`.`,
-    hints: ["Define `type Server struct { Host string; Port int }`.", "Create `s := Server{Host: \"localhost\", Port: 8080}`.", "Print with `fmt.Printf(\"%s:%d\\\\n\", s.Host, s.Port)`."],
-    keyTakeaway: "Structs group typed fields contiguously in memory with zero inheritance overhead.",
+\`\`\`
+
+Go structs do not use inheritance. Inheritance means one type gets fields from another type. A struct lists all of its fields itself.`,
+    exercise: `Write this code:
+
+1. Declare a \`Server\` struct with \`Host string\` and \`Port int\`.
+2. Create a \`Server\` value with \`Host\` set to \`"localhost"\` and \`Port\` set to \`8080\`.
+3. Print \`localhost:8080\`.`,
+    hints: ["Use a struct declaration: `type Server struct { Host string; Port int }`.", "Create the value with `s := Server{Host: \"localhost\", Port: 8080}`.", "Print it with `fmt.Printf(\"%s:%d\\\\n\", s.Host, s.Port)`."],
+    keyTakeaway: "A struct groups typed fields under one name, and the fields sit next to each other in memory.",
     starterCode: `package main
 
 import "fmt"
@@ -56,10 +64,19 @@ func main() {
     slug: "struct-initialization",
     explanationMarkdown: `# Struct initialization
 
-Always initialize structs with **named fields** (\`User{Name: "Ada"}\`) rather than positional literals—omitted fields receive their zero value and adding new fields won't break existing call sites.`,
-    exercise: `Initialize \`Config{Port: 9090}\` omitting \`Debug\` (defaults to \`false\`) and print \`port=9090 debug=false\`.`,
-    hints: ["Define `type Config struct { Port int; Debug bool }`.", "Use keyed literal `Config{Port: 9090}`.", "Print both fields."],
-    keyTakeaway: "Keyed struct literals make initialization resilient to future field additions and self-document omitted zero values.",
+Struct initialization means making a struct value and setting its fields. Use **named fields** when you do this. A named field is a field name with a colon, like \`User{Name: "Ada"}\`.
+
+Do not use positional values instead. Positional values list values in order, with no field names. Named fields are safer:
+
+- A field you leave out gets its zero value. The zero value is the default value for its type. For \`bool\` it is \`false\`.
+- If you add a new field to the struct later, existing code with named fields still works. Code with positional values can break.` ,
+    exercise: `Write this code:
+
+1. Define \`type Config struct\` with \`Port int\` and \`Debug bool\`.
+2. Create \`Config{Port: 9090}\`. Leave out \`Debug\`. It gets the zero value \`false\`.
+3. Print \`port=9090 debug=false\`.`,
+    hints: ["Use this struct: `type Config struct { Port int; Debug bool }`.", "Use a keyed literal with named fields: `Config{Port: 9090}`.", "Print both fields with `fmt.Printf(\"port=%d debug=%v\\\\n\", cfg.Port, cfg.Debug)`."], 
+    keyTakeaway: "Use named fields when you make a struct value. A field you leave out gets its zero value.",
     starterCode: `package main
 
 import "fmt"
@@ -97,10 +114,19 @@ func main() {
     slug: "struct-fields",
     explanationMarkdown: `# Struct fields
 
-Struct fields are accessed and mutated with dot notation (\`u.Email\`). Uppercase fields are exported (including to \`encoding/json\`), while lowercase fields are package-private.`,
-    exercise: `Create a \`Product\` struct with \`Name\` and \`PriceCents\`, update \`PriceCents\` from \`1000\` to \`1250\`, and print \`Widget: 1250\`.`,
-    hints: ["Initialize `p := Product{Name: \"Widget\", PriceCents: 1000}`.", "Reassign `p.PriceCents = 1250`.", "Print with `fmt.Printf`."],
-    keyTakeaway: "Only exported (uppercase) struct fields are visible to external packages like `encoding/json`.",
+You read and change a struct field with dot notation. Dot notation is the field name after a dot, like \`u.Email\`.
+
+A field name that starts with an uppercase letter is exported. Exported means code in other packages can use it. Code in other packages includes \`encoding/json\`.
+
+A field name that starts with a lowercase letter is package-private. Package-private means only code in the same package can use it.`,
+    exercise: `Write this code:
+
+1. Define a \`Product\` struct with \`Name\` and \`PriceCents\`.
+2. Create a \`Product\` with \`Name\` set to \`"Widget"\` and \`PriceCents\` set to \`1000\`.
+3. Change \`PriceCents\` to \`1250\`.
+4. Print \`Widget: 1250\`.`,
+    hints: ["Create the value with `p := Product{Name: \"Widget\", PriceCents: 1000}`.", "Change the field with `p.PriceCents = 1250`.", "Print it with `fmt.Printf(\"%s: %d\\\\n\", p.Name, p.PriceCents)`."], 
+    keyTakeaway: "Only exported fields, which start with an uppercase letter, are visible to other packages such as `encoding/json`.",
     starterCode: `package main
 
 import "fmt"
@@ -140,10 +166,17 @@ func main() {
     slug: "anonymous-structs",
     explanationMarkdown: `# Anonymous structs
 
-An **anonymous struct** is declared inline without a \`type\` name—hugely popular in Go **table-driven tests** and one-off JSON response payloads.`,
-    exercise: `Create an anonymous struct \`resp\` with \`Status int\` (\`200\`) and \`OK bool\` (\`true\`) and print \`200 true\`.`,
-    hints: ["Syntax: `resp := struct { Status int; OK bool }{Status: 200, OK: true}`.", "Print `resp.Status, resp.OK`.", "No `type` declaration needed."],
-    keyTakeaway: "Anonymous structs keep one-off test tables and JSON envelopes concise without polluting package scope.",
+An **anonymous struct** is a struct you declare inline, in place, with no \`type\` name.
+
+Use an anonymous struct when you need a struct only once. Common uses are table-driven tests and one-off JSON response values. A table-driven test is a test that runs the same checks on a list of cases. A one-off value is a value you use once and do not reuse.`,
+    exercise: `Write this code:
+
+1. Create an anonymous struct variable \`resp\`.
+2. Give it a \`Status int\` field with value \`200\`.
+3. Give it an \`OK bool\` field with value \`true\`.
+4. Print \`200 true\`.`,
+    hints: ["Use this line: `resp := struct { Status int; OK bool }{Status: 200, OK: true}`.", "Print the two fields with `fmt.Println(resp.Status, resp.OK)`.", "Do not write a separate `type` declaration. Write the struct type inline in the same line: `resp := struct { Status int; OK bool }{Status: 200, OK: true}`."], 
+    keyTakeaway: "An anonymous struct is declared inline with no type name, which is useful for one-off test tables and JSON values.",
     starterCode: `package main
 
 import "fmt"
@@ -183,10 +216,19 @@ func main() {
     slug: "nested-structs",
     explanationMarkdown: `# Nested structs
 
-Structs can contain other structs as named fields to model hierarchical domain data cleanly (e.g., \`Order.Shipping.City\`).`,
-    exercise: `Define \`Address\` inside \`Customer\` and print \`Ada lives in London\`.`,
-    hints: ["Define `type Address struct { City string }`.", "Add `Addr Address` inside `Customer`.", "Access `c.Addr.City`."],
-    keyTakeaway: "Named nested structs make hierarchical field ownership explicit (`c.Addr.City`).",
+## What a nested struct is
+
+A nested struct is a struct inside another struct. The inner struct is a named field of the outer struct.
+
+Use a nested struct when data has levels. For example, an \`Order\` can have a \`Shipping\` field, and \`Shipping\` can have a \`City\` field. You read the city with \`Order.Shipping.City\`.`,
+    exercise: `Write this code:
+
+1. Define \`type Address struct\` with \`City string\`.
+2. Define \`type Customer struct\` with \`Name string\` and an \`Addr Address\` field.
+3. Create a \`Customer\` with \`Name\` set to \`"Ada"\` and \`Addr.City\` set to \`"London"\`.
+4. Print \`Ada lives in London\`.`,
+    hints: ["Use `type Address struct { City string }`.", "Add the field `Addr Address` inside `Customer`.", "Read the city with `c.Addr.City` and print it with `fmt.Printf(\"%s lives in %s\\\\n\", c.Name, c.Addr.City)`."], 
+    keyTakeaway: "A nested struct is a named field that holds another struct, so you read fields with a path such as `c.Addr.City`.",
     starterCode: `package main
 
 import "fmt"
@@ -226,10 +268,23 @@ func main() {
     slug: "embedded-structs",
     explanationMarkdown: `# Embedded structs
 
-Embedding a struct without a field name promotes its fields and methods to the outer struct, so \`u.ID\` works as shorthand for \`u.Timestamps.ID\`.`,
-    exercise: `Embed \`Meta\` (holding \`ID int\`) inside \`Task\` and print \`task.ID\` directly.`,
-    hints: ["Write `Meta` without a field name in `Task`.", "Initialize `Task{Meta: Meta{ID: 42}, Title: \"Ship\"}`.", "Access `t.ID` directly."],
-    keyTakeaway: "Embedded structs promote fields and methods to the outer type for clean composition.",
+## What embedding is
+
+Embedding means you put a struct type inside another struct with no field name.
+
+The outer struct then gets direct access to the inner struct's fields and methods. This is called promotion. For example, \`u.ID\` works as a short form of \`u.Timestamps.ID\`.
+
+## How to use embedding
+
+Write the type name alone as a field. Do not give it a field name.`,
+    exercise: `Write this code:
+
+1. Define \`type Meta struct\` with \`ID int\`.
+2. Define \`type Task struct\` with \`Meta\` embedded in it and a \`Title string\` field.
+3. Create a \`Task\` with \`ID\` set to \`42\` and \`Title\` set to \`"Ship"\`.
+4. Print \`t.ID\` directly, not \`t.Meta.ID\`.`,
+    hints: ["Write `Meta` alone, with no field name, inside `Task`.", "Create the value with `Task{Meta: Meta{ID: 42}, Title: \"Ship\"}`.", "Print `t.ID` directly with `fmt.Printf(\"#%d: %s\\\\n\", t.ID, t.Title)`."], 
+    keyTakeaway: "Embedding a struct with no field name promotes its fields and methods to the outer struct.",
     starterCode: `package main
 
 import "fmt"
@@ -269,7 +324,13 @@ func main() {
     slug: "struct-tags",
     explanationMarkdown: `# Struct Tags
 
-Go prefers \`MixedCaps\` field names like \`UserName\` or \`CreatedAt\`, while JSON APIs and SQL tables expect \`snake_case\` like \`user_name\` or \`created_at\`. Without a way to map between the two, your Go code ends up fighting your wire format. **Struct tags** attach metadata strings to fields so packages like \`encoding/json\` know how to translate them.
+A struct tag is a short text label you put on a struct field. It gives extra information about the field.
+
+Go field names use \`MixedCaps\`. MixedCaps means each word starts with an uppercase letter, like \`UserName\` or \`CreatedAt\`.
+
+JSON APIs and SQL tables often use \`snake_case\`. Snake case means lowercase words joined by underscores, like \`user_name\` or \`created_at\`.
+
+A struct tag maps one name to the other. Packages such as \`encoding/json\` read the tag and use the mapped name.
 
 \`\`\`go
 type User struct {
@@ -277,11 +338,13 @@ type User struct {
 }
 \`\`\`
 
-## How packages read struct tags
+## How to write a struct tag
 
-A struct tag is a raw string literal (wrapped in backticks) placed right after a field's type. Go itself ignores the contents of the tag; libraries read it at runtime using the \`reflect\` package.
+Put the tag right after the field type. Wrap it in backticks. A raw string literal is a string in backticks, written like \`...\`.
 
-Common \`json\` tag options look like this:
+Go itself ignores the text inside a tag. Libraries read it when the program runs. They use the \`reflect\` package to read it. The \`reflect\` package lets code inspect types and struct fields while the program runs.
+
+Common \`json\` tag options are these:
 
 | Tag | Meaning when marshaling / unmarshaling |
 | :--- | :--- |
@@ -290,16 +353,18 @@ Common \`json\` tag options look like this:
 | \`json:"-"\` | Always skip this field in JSON |
 | \`json:"id" db:"user_id"\` | Multiple tags separated by a space |
 
-> **Why it matters:** A single typo in a struct tag - like \`json: "name"\` with a space after the colon - does not cause a compile error. Instead, \`encoding/json\` silently ignores the broken tag and falls back to the Go field name. Always run \`go vet\` or a test to catch malformed tags.
+> **Why it matters:** A typo in a struct tag does not cause a compile error. Example: \`json: "name"\` has a space after the colon. The \`encoding/json\` package ignores the bad tag and uses the Go field name instead. Run \`go vet\` or a test to find bad tags. \`go vet\` is a tool that checks Go code for common mistakes.
 
-## Remember that tags only work on exported fields
+## Struct tags only work on exported fields
 
-Even with a \`json:"secret"\` tag, a lowercase field like \`secret string\` is invisible to \`encoding/json\`. The \`reflect\` package cannot read unexported fields from outside your package, so \`json.Marshal\` skips them completely.
+A lowercase field is not visible to \`encoding/json\`. This is true even if the field has a tag such as \`json:"secret"\`. For example, \`encoding/json\` cannot see \`secret string\`.
 
-> **Gotcha:** Do not put commas or extra spaces in the wrong place inside a tag. Write \`json:"id,omitempty"\`, never \`json:"id, omitempty"\`. That extra space changes the option name and breaks \`omitempty\`.
+The \`reflect\` package cannot read an unexported field from outside your package. So \`json.Marshal\` skips lowercase fields.
 
-Keep your Go field names idiomatic in \`MixedCaps\`, and let struct tags handle the exact JSON, YAML, or database column names at the boundary.`,
-    exercise: `You are building a user profile endpoint that must output \`user_name\` in JSON while keeping the Go field named \`Name\`.
+> **Gotcha:** Do not put a space after the comma inside a tag. Write \`json:"id,omitempty"\`. Do not write \`json:"id, omitempty"\`. The extra space changes the option name. Then \`omitempty\` does not work.
+
+Keep Go field names in \`MixedCaps\`. Use struct tags for the exact JSON, YAML, or database column names.`,
+    exercise: `Write this code. The JSON output must use the key \`user_name\`. The Go field must stay named \`Name\`.
 
 1. Define \`type User struct\` with \`Name string\` and the struct tag \`json:"user_name"\`.
 2. In \`main\`, marshal \`User{Name: "Gopher"}\` with \`json.Marshal\`.
@@ -310,12 +375,12 @@ Expected output:
 {"user_name":"Gopher"}
 \`\`\``,
     hints: [
-      "Attach a raw string literal tag after the field type in `User`.",
-      "Use `Name string `json:\"user_name\"`` (with backticks around the tag) inside the struct definition.",
-      "Call `b, _ := json.Marshal(User{Name: \"Gopher\"})` and print `string(b)`.",
+      "Put a tag in backticks after the field type in `User`.",
+      "Write the field as `Name string `json:\"user_name\"``.",
+      "Use `b, _ := json.Marshal(User{Name: \"Gopher\"})` and print `string(b)`.",
     ],
     keyTakeaway:
-      "Struct tags are raw string metadata read by libraries like `encoding/json` to map idiomatic Go field names to external wire formats.",
+      "A struct tag is text in backticks on a field. Libraries such as `encoding/json` read it to map a Go field name to a JSON, YAML, or database name.",
     starterCode: `package main
 
 import (
@@ -357,7 +422,9 @@ func main() {
     slug: "struct-comparison",
     explanationMarkdown: `# Struct Comparison
 
-In unit tests and deduplication code, you often need to check whether two structs hold the exact same data. Instead of comparing every field by hand, Go lets you compare two structs directly with \`==\` and \`!=\`, as long as every field inside them is comparable.
+Sometimes you need to check if two structs hold the same data. This comes up in unit tests. A unit test checks one small piece of code. It also comes up when you remove duplicate values. Deduplication means removing copies of the same value.
+
+You do not need to compare each field by hand. Go lets you compare two structs with \`==\` and \`!=\`. \`==\` means equal. \`!=\` means not equal. You can do this only if every field inside the structs is comparable. A comparable type is a type whose values you can compare with \`==\`.
 
 \`\`\`go
 type Point struct{ X, Y int }
@@ -367,9 +434,12 @@ p2 := Point{1, 2}
 fmt.Println(p1 == p2) // true
 \`\`\`
 
-## When == works and when it fails to compile
+## When to use ==
 
-Two structs are comparable with \`==\` only if they have the **same type** and **all of their fields are comparable**:
+You can use \`==\` on two structs only if both conditions are true:
+
+- The structs have the **same type**.
+- **All fields are comparable.**
 
 | Field type | Comparable? | Can the struct use \`==\`? |
 | :--- | :--- | :--- |
@@ -378,21 +448,23 @@ Two structs are comparable with \`==\` only if they have the **same type** and *
 | Arrays of comparable types \`[3]int\` | Yes | Yes |
 | \`slice\`, \`map\`, \`func\` | No | No (compile error) |
 
-If even one field is a slice, map, or function, writing \`a == b\` fails to compile with \`invalid operation: a == b (struct containing []string cannot be compared)\`.
+If one field is a slice, map, or function, \`a == b\` does not compile. Go reports this error:
 
-## What to do when a struct is not comparable
+\`invalid operation: a == b (struct containing []string cannot be compared)\`
 
-When a struct holds a slice or map, you have two choices:
+## What to do when == does not work
 
-- **Write an \`Equal\` method** that compares the fields explicitly (fast, type-safe, and easy to read).
-- **Use \`reflect.DeepEqual(a, b)\`** in tests (convenient, though slower and treats a \`nil\` slice as unequal to an empty \`[]string{}\`).
+If a struct holds a slice or a map, you have two choices:
 
-> **Why it matters:** Comparable structs can also be used as **map keys**. A \`map[Point]string\` works out of the box with zero extra code, which is great for 2D grids, caches, and composite lookup keys like \`struct{ Tenant, UserID string }\`.
+- **Write an \`Equal\` method.** An \`Equal\` method compares the fields one by one. It is fast. It is type-safe, which means it works only with the right type. It is easy to read.
+- **Use \`reflect.DeepEqual(a, b)\` in tests.** This is easy to write. It is slower. It treats a \`nil\` slice as not equal to an empty \`[]string{}\`. \`nil\` means no value.
 
-> **Gotcha:** Blank fields named \`_\` are ignored during \`==\`, and two different struct types cannot be compared with \`==\` even if they have identical fields unless you convert one to the other first.
+> **Why it matters:** You can also use a comparable struct as a **map key**. A map key is the value you use to look up data in a map. For example, \`map[Point]string\` works with no extra code. This is useful for 2D grids, caches, and combined lookup keys such as \`struct{ Tenant, UserID string }\`. A cache stores data so you can get it fast later.
 
-Use \`==\` whenever all fields are comparable, and reach for a custom \`Equal\` method as soon as a slice or map enters the struct.`,
-    exercise: `You are writing a grid pathfinder and need to check if two coordinates represent the same cell.
+> **Gotcha:** \`==\` ignores blank fields named \`_\`. You cannot compare two different struct types with \`==\`. This is true even if the fields are identical. Convert one value to the other type first.
+
+Use \`==\` when all fields are comparable. Write an \`Equal\` method when a field is a slice or a map.`,
+    exercise: `Write this code:
 
 1. Define \`type Point struct{ X, Y int }\`.
 2. Create \`p1 := Point{1, 2}\` and \`p2 := Point{1, 2}\`.
@@ -403,12 +475,12 @@ Expected output:
 equal: true
 \`\`\``,
     hints: [
-      "Structs with only `int` fields can be compared directly using `==`.",
-      "Evaluate `p1 == p2` to get a `bool`.",
+      "Use `==`. A struct with only `int` fields can use `==`.",
+      "Use `p1 == p2`. This gives a `bool` value, which is `true` or `false`.",
       "Print the result with `fmt.Println(\"equal:\", p1 == p2)`.",
     ],
     keyTakeaway:
-      "Two structs of the same type can be compared with `==` and used as map keys if and only if every field inside them is comparable.",
+      "You can compare two structs of the same type with `==` and use them as map keys only if every field is comparable.",
     starterCode: `package main
 
 import "fmt"
@@ -442,7 +514,9 @@ func main() {
     slug: "struct-copying",
     explanationMarkdown: `# Struct Copying
 
-In many languages, assigning \`b = a\` on an object makes \`b\` point to the same object in memory, so editing \`b\` quietly changes \`a\`. In Go, structs are **values**, not references. Assigning \`b := a\` or passing \`a\` to a function makes an independent copy of every field.
+In Go, a struct is a **value**. A value is data stored in the variable itself.
+
+When you write \`b := a\`, Go copies the struct into \`b\`. When you pass \`a\` to a function, Go copies the struct into the function. The copy is separate. Changing \`b\` does not change \`a\`. This is different from some other languages. In those languages, \`b = a\` can make \`b\` point to the same object as \`a\`, so a change to \`b\` also changes \`a\`.
 
 \`\`\`go
 type Box struct{ Val int }
@@ -454,9 +528,9 @@ b.Val = 20 // only changes b
 fmt.Printf("a=%d b=%d\\n", a.Val, b.Val) // a=10 b=20
 \`\`\`
 
-## What actually gets copied
+## What gets copied
 
-Go performs a **shallow copy** of the struct's memory. Every field is copied byte for byte into the new struct:
+Go makes a **shallow copy**. A shallow copy copies the struct's fields as they are. It does not make deep copies of data that fields point to. Each field is copied into the new struct:
 
 | Field type | What \`b := a\` copies | Independent after copy? |
 | :--- | :--- | :--- |
@@ -465,11 +539,11 @@ Go performs a **shallow copy** of the struct's memory. Every field is copied byt
 | Fixed array \`[3]int\` | All elements of the array | Yes |
 | \`slice\`, \`map\`, \`*T\` | The header or pointer address | No (shares backing data) |
 
-For plain scalar fields like \`Val int\`, changing \`b.Val\` never touches \`a.Val\`.
+For a plain field such as \`Val int\`, changing \`b.Val\` never changes \`a.Val\`.
 
-## The shallow copy trap with slices and maps
+## Common mistake: slices and maps after a copy
 
-When a struct holds a slice, map, or pointer, copying the struct copies the reference inside that field, not the data it points to.
+If a struct holds a slice, map, or pointer, the copy shares the same data. A copy copies the reference inside the field. It does not copy the data the reference points to.
 
 \`\`\`go
 type Team struct {
@@ -481,18 +555,20 @@ t2 := t1
 t2.Members[0] = "Zoe" // also changes t1.Members[0]!
 \`\`\`
 
-> **Gotcha:** Assigning \`t2 := t1\` does not clone slices or maps inside the struct. If you need true isolation, write a \`Clone()\` method that allocates new slices with \`make\` and \`copy\`, or copies map entries in a loop.
+> **Gotcha:** \`t2 := t1\` does not copy the slices or maps inside the struct. If you need a fully separate copy, write a \`Clone()\` method. A \`Clone()\` method makes new slices with \`make\` and \`copy\`. It can also copy map entries in a loop.
 
-## When to copy vs. when to pass a pointer
+## When to copy and when to pass a pointer
 
-Copying small structs is cheap and prevents accidental bugs because callers cannot mutate your data. Once a struct grows large or holds fields that must not be copied (like \`sync.Mutex\`), pass a pointer \`*T\` instead.
+Copying a small struct is cheap. It is safe because code that gets the copy cannot change your original data.
 
-Treat struct assignment as a shallow copy: safe for plain values, shared for slices, maps, and pointers.`,
-    exercise: `You are testing a state snapshot helper and want to verify that copying a \`Box\` struct creates an independent copy for scalar fields.
+Pass a pointer \`*T\` instead when the struct is large. Also pass a pointer when the struct holds a field that must not be copied, such as \`sync.Mutex\`. A \`sync.Mutex\` controls which code can use shared data at one time.
+
+Struct assignment is a shallow copy. Plain values become separate. Slices, maps, and pointers still share the same data.`,
+    exercise: `Write this code. Show that copying a \`Box\` struct makes a separate copy for a plain field.
 
 1. Define \`type Box struct{ Val int }\`.
 2. Create \`a := Box{Val: 10}\` and copy it with \`b := a\`.
-3. Update \`b.Val = 20\`.
+3. Set \`b.Val = 20\`.
 4. Print both values in the format \`a=10 b=20\`.
 
 \`\`\`
@@ -500,12 +576,12 @@ Expected output:
 a=10 b=20
 \`\`\``,
     hints: [
-      "Assigning `b := a` copies the struct value into a separate variable `b`.",
-      "Set `b.Val = 20` and leave `a.Val` untouched.",
+      "Use `b := a`. This copies the struct value into a new variable `b`.",
+      "Set `b.Val = 20`. Do not change `a.Val`.",
       "Print both fields with `fmt.Printf(\"a=%d b=%d\\\\n\", a.Val, b.Val)`.",
     ],
     keyTakeaway:
-      "Struct assignment makes a shallow copy: scalar fields become independent, while slice, map, and pointer fields still point to the same backing data.",
+      "Struct assignment makes a shallow copy. Plain fields become separate. Slice, map, and pointer fields still point to the same data.",
     starterCode: `package main
 
 import "fmt"
@@ -541,7 +617,9 @@ func main() {
     slug: "methods",
     explanationMarkdown: `# Methods
 
-Free functions like \`Area(r)\` work fine until a package grows to twenty functions and you want callers to discover \`r.Area()\` through autocomplete. Go lets you attach functions directly to a type by adding a **receiver** parameter between \`func\` and the method name.
+A method is a function that is attached to a type. You call it on a value of that type, like \`r.Area()\`.
+
+Go attaches a function to a type with a **receiver**. A receiver is a parameter in brackets between \`func\` and the method name. It is the value the method works on.
 
 \`\`\`go
 type Rect struct{ W, H int }
@@ -554,20 +632,20 @@ r := Rect{W: 4, H: 5}
 fmt.Println(r.Area()) // 20
 \`\`\`
 
-## A method is just a function with a receiver
+## What a method is
 
-Under the hood, \`r.Area()\` is the same as a function that takes \`r\` as its first argument. Go simply moves that parameter in front of the method name and wraps it in parentheses:
+A method is a function with a receiver. \`r.Area()\` is the same as a function that takes \`r\` as its first argument. Go moves that parameter in front of the method name and puts it in parentheses:
 
 | Style | Declaration | Call site |
 | :--- | :--- | :--- |
 | Function | \`func Area(r Rect) int\` | \`Area(r)\` |
 | Method | \`func (r Rect) Area() int\` | \`r.Area()\` |
 
-Because the receiver is an ordinary parameter, Go does not use \`this\` or \`self\`. By convention, pick a short one- or two-letter name from the type itself, like \`r\` for \`Rect\` or \`c\` for \`Client\`.
+The receiver is a normal parameter. Go does not use \`this\` or \`self\`. Use a short name with one or two letters. Use a letter from the type name. For example, use \`r\` for \`Rect\` and \`c\` for \`Client\`.
 
-## Methods work on any local named type
+## Which types can have methods
 
-You do not need a struct to write a method. Any named type defined in the current package can have methods, including custom integer, string, or slice types:
+You do not need a struct to write a method. You can put methods on any named type defined in the current package. This includes custom \`int\`, \`string\`, and slice types:
 
 \`\`\`go
 type Celsius float64
@@ -577,17 +655,19 @@ func (c Celsius) ToFahrenheit() float64 {
 }
 \`\`\`
 
-> **Gotcha:** You can only declare methods on types defined in the same package. You cannot attach a method directly to \`int\`, \`string\`, or \`http.Request\` from another package. If you need custom behavior on an external type, define a new type like \`type MyInt int\` or embed it in a struct.
+> **Gotcha:** You can declare methods only on types defined in the same package. You cannot attach a method to \`int\`, \`string\`, or \`http.Request\` if that type is from another package. To add custom behavior to an external type, define a new type such as \`type MyInt int\`. Or embed the external type in a struct.
 
-## Why methods matter for interfaces
+## Methods and interfaces
 
-Methods are also how a type satisfies a Go interface. Once \`Rect\` has an \`Area() int\` method, it automatically satisfies any interface asking for \`Area() int\`, with no \`implements\` keyword needed.
+An interface is a list of methods a type must have. A type satisfies an interface when it has all the methods in that list.
 
-Keep method names short and clear, and attach a function as a method whenever the operation belongs to one primary type.`,
-    exercise: `You are building a layout engine that needs to calculate bounding box areas for UI rectangles.
+Once \`Rect\` has an \`Area() int\` method, \`Rect\` satisfies any interface that asks for \`Area() int\`. Go needs no \`implements\` keyword.
+
+Keep method names short and clear. Use a method when an operation belongs to one main type.`,
+    exercise: `Write this code:
 
 1. Define \`type Rect struct{ W, H int }\`.
-2. Attach a method \`Area() int\` to \`Rect\` that returns \`r.W * r.H\`.
+2. Add a method \`Area() int\` on \`Rect\`. Return \`r.W * r.H\`.
 3. In \`main\`, create \`r := Rect{W: 4, H: 5}\` and print \`Area: 20\`.
 
 \`\`\`
@@ -595,12 +675,12 @@ Expected output:
 Area: 20
 \`\`\``,
     hints: [
-      "Place the receiver `(r Rect)` between `func` and `Area()`.",
+      "Put the receiver `(r Rect)` between `func` and `Area()`.",
       "Return `r.W * r.H` from `Area()`.",
-      "Call `fmt.Println(\"Area:\", r.Area())` for `r := Rect{W: 4, H: 5}`.",
+      "Use `r := Rect{W: 4, H: 5}` and print with `fmt.Println(\"Area:\", r.Area())`.",
     ],
     keyTakeaway:
-      "A Go method is a function with a receiver between `func` and the method name, and it can be attached to any named type defined in the same package.",
+      "A Go method is a function with a receiver between `func` and the method name. You can add methods to any named type defined in the same package.",
     starterCode: `package main
 
 import "fmt"
@@ -640,7 +720,9 @@ func main() {
     slug: "value-receivers",
     explanationMarkdown: `# Value Receivers
 
-When you share a \`time.Time\` or a 2D coordinate across functions, you do not want a helper method to accidentally alter the original value. Go gives you **value receivers** \`(v Vec)\` for exactly that: the method receives its own copy of the struct, so the caller's copy cannot be touched.
+A value receiver is a receiver with no \`*\`. Example: \`(v Vec)\`.
+
+The method gets its own copy of the struct. A change inside the method does not change the caller's struct. Use a value receiver when a method must not alter the original value. This fits types such as \`time.Time\` or a 2D coordinate.
 
 \`\`\`go
 type Vec struct{ X, Y int }
@@ -650,11 +732,11 @@ func (v Vec) ScaleCopy(f int) Vec {
 }
 \`\`\`
 
-## How value receivers protect the caller
+## How a value receiver works
 
-Inside \`func (v Vec) ScaleCopy(f int) Vec\`, \`v\` is a brand-new copy of the struct passed by the caller. Even if you wrote \`v.X = 999\` inside that method, the caller's \`Vec\` would still have its original \`X\`.
+Inside \`func (v Vec) ScaleCopy(f int) Vec\`, \`v\` is a new copy of the caller's struct. If the method writes \`v.X = 999\`, the caller's \`Vec\` still keeps its old \`X\` value.
 
-This makes value receivers a natural fit for small, immutable value types like \`time.Time\`, points, colors, or money amounts. Methods on those types return a new value instead of mutating in place.
+Use value receivers for small types that do not change. Such types are \`time.Time\`, points, colors, and money amounts. Their methods return a new value. They do not change the original in place.
 
 ## Both values and pointers can call value-receiver methods
 
@@ -665,30 +747,31 @@ You can call a value-receiver method on either a value \`v\` or a pointer \`p\`.
 | \`(v Vec)\` | Works directly | Go dereferences \`(*p).ScaleCopy(3)\` | No |
 | \`(v *Vec)\` | Go takes address \`(&v).Scale(3)\` | Works directly | Yes |
 
-> **Gotcha:** If a struct contains a slice or map field, a value receiver still copies the struct header, not the underlying array or hash table. Modifying \`v.Items[0]\` inside a value-receiver method still mutates the caller's slice elements.
+> **Gotcha:** If a struct has a slice or map field, a value receiver still shares data. The copy gets the struct header, not the array under the slice or the hash table under the map. If the method changes \`v.Items[0]\`, it changes the caller's slice too.
 
-## Keep value receivers small
+## When to use a value receiver
 
-Every call to a value-receiver method copies the entire struct. For two or three \`int\` fields, copying is faster than chasing a pointer. For a struct with twenty fields or a large fixed array, copying on every call wastes memory bandwidth.
+Every call to a value-receiver method copies the whole struct. For two or three \`int\` fields, copying is fast. For a struct with twenty fields or a large fixed array, copying on every call wastes memory bandwidth. Memory bandwidth is how fast data moves in and out of memory.
 
-> **Rule of thumb:** Use a value receiver when the struct is small, immutable, and has no synchronization fields like \`sync.Mutex\`. Return a new struct instead of mutating.`,
-    exercise: `You are writing a geometry utility where vectors should behave like immutable values, returning a new vector instead of modifying the original.
+> **Rule of thumb:** Use a value receiver when the struct is small and does not change. Do not use one if the struct has a synchronization field such as \`sync.Mutex\`. Return a new struct. Do not change the original.`,
+    exercise: `Write this code. The method must return a new vector. It must not change the original vector.
 
 1. Define \`type Vec struct{ X, Y int }\`.
-2. Add a value-receiver method \`ScaleCopy(f int) Vec\` that returns \`Vec{X: v.X * f, Y: v.Y * f}\`.
-3. In \`main\`, create \`v := Vec{1, 2}\`, compute \`s := v.ScaleCopy(3)\`, and print both to verify \`v\` is unchanged.
+2. Add a value-receiver method \`ScaleCopy(f int) Vec\`. Return \`Vec{X: v.X * f, Y: v.Y * f}\`.
+3. In \`main\`, create \`v := Vec{1, 2}\`. Compute \`s := v.ScaleCopy(3)\`.
+4. Print both values. Show that \`v\` is unchanged.
 
 \`\`\`
 Expected output:
 orig=(1,2) scaled=(3,6)
 \`\`\``,
     hints: [
-      "A value receiver omits `*` before the type: `func (v Vec) ScaleCopy(f int) Vec`.",
-      "Inside `ScaleCopy`, return a new `Vec{X: v.X * f, Y: v.Y * f}` without changing `v`.",
-      "Call `s := v.ScaleCopy(3)` and print with `fmt.Printf(\"orig=(%d,%d) scaled=(%d,%d)\\\\n\", v.X, v.Y, s.X, s.Y)`.",
+      "Write the receiver with no `*`: `func (v Vec) ScaleCopy(f int) Vec`.",
+      "Return a new value: `Vec{X: v.X * f, Y: v.Y * f}`. Do not change `v`.",
+      "Use `s := v.ScaleCopy(3)` and print with `fmt.Printf(\"orig=(%d,%d) scaled=(%d,%d)\\\\n\", v.X, v.Y, s.X, s.Y)`.",
     ],
     keyTakeaway:
-      "A value receiver `(t T)` works on a copy of the struct, so it never mutates the caller's value and works on both values and pointers.",
+      "A value receiver `(t T)` works on a copy, so it does not change the caller's value. You can call it on a value or on a pointer.",
     starterCode: `package main
 
 import "fmt"
@@ -730,7 +813,9 @@ func main() {
     slug: "pointer-receivers-methods",
     explanationMarkdown: `# Pointer Receivers
 
-When a method needs to update a struct field - like incrementing a counter, resetting a buffer, or scaling a vector in place - a value receiver silently edits a throwaway copy. Your caller's struct stays unchanged. A **pointer receiver** \`(v *Vec)\` gives the method direct access to the original struct.
+A pointer receiver is a receiver with a \`*\` before the type, such as \`(v *Vec)\`. A pointer is a value that holds the address of another value.
+
+Use a pointer receiver when a method must change the original struct. Examples are adding to a counter, resetting a buffer, and scaling a vector in place. In place means you change the same value. A value receiver would change only a copy, so the caller's struct would stay the same.
 
 \`\`\`go
 type Vec struct{ X, Y int }
@@ -741,9 +826,9 @@ func (v *Vec) Scale(f int) {
 }
 \`\`\`
 
-## When to reach for a pointer receiver
+## When to use a pointer receiver
 
-Use \`(t *T)\` in two situations:
+Use \`(t *T)\` when one of these is true:
 
 | Reason | What happens without \`*\` | With \`(t *T)\` |
 | :--- | :--- | :--- |
@@ -751,11 +836,11 @@ Use \`(t *T)\` in two situations:
 | Large structs | Every method call copies all fields | Only an 8-byte pointer is passed |
 | Consistency | Some methods take \`T\`, others \`*T\` | Every method shares the same receiver type |
 
-You do not need to write \`(&v).Scale(4)\` at the call site. As long as \`v\` is an addressable variable, Go automatically takes its address for you when you write \`v.Scale(4)\`.
+You do not need to write \`(&v).Scale(4)\` at the call site. An addressable variable is a variable whose address Go can take. If \`v\` is addressable, Go takes its address for you when you write \`v.Scale(4)\`.
 
 ## Pointer receivers can be called on nil
 
-Because a pointer can be \`nil\`, a pointer-receiver method can be called on a \`nil\` pointer without panicking on the call itself. It only panics if the method dereferences a field on \`nil\`.
+A pointer can be \`nil\`. \`nil\` means no value. You can call a pointer-receiver method on a \`nil\` pointer. The call itself does not panic. It panics only if the method reads or writes a field on \`nil\`.
 
 \`\`\`go
 func (v *Vec) IsZero() bool {
@@ -766,17 +851,17 @@ func (v *Vec) IsZero() bool {
 }
 \`\`\`
 
-> **Gotcha:** If your method does not check \`v == nil\`, accessing \`v.X\` on a \`nil\` receiver causes a nil pointer dereference panic. Guard against \`nil\` when \`nil\` is a valid input, such as in linked lists or optional tree nodes.
+> **Gotcha:** If the method does not check \`v == nil\`, then \`v.X\` on a \`nil\` receiver causes a panic. This is called a nil pointer dereference. Dereference means follow a pointer to its value. Add a \`nil\` check when \`nil\` is a valid input, such as in linked lists or optional tree nodes.
 
-## Keep all receivers on a type consistent
+## Use one receiver type for a type
 
-If one method on a struct needs a pointer receiver, give the other methods on that struct pointer receivers too, even the read-only ones. Mixing \`(v Vec)\` and \`(v *Vec)\` surprises callers when they pass the struct to an interface.
+If one method needs a pointer receiver, give all other methods on that struct pointer receivers too. Do this even for methods that only read data. Do not mix \`(v Vec)\` and \`(v *Vec)\`. Mixed receivers cause problems when callers pass the struct to an interface.
 
-> **Rule of thumb:** Default to pointer receivers \`(t *T)\` for any struct that holds mutable state, synchronization primitives like \`sync.Mutex\`, or more than a few fields.`,
-    exercise: `You are writing a 2D physics helper where vectors are scaled in place to avoid extra allocations inside a tight loop.
+> **Rule of thumb:** Use pointer receivers \`(t *T)\` by default for a struct that holds mutable state, a synchronization tool such as \`sync.Mutex\`, or more than a few fields. Mutable means the data can be changed.`,
+    exercise: `Write this code. The method must scale the vector in place. It must not make a new vector.
 
 1. Define \`type Vec struct{ X, Y int }\`.
-2. Add a pointer-receiver method \`Scale(f int)\` on \`*Vec\` that multiplies both \`v.X\` and \`v.Y\` by \`f\`.
+2. Add a pointer-receiver method \`Scale(f int)\` on \`*Vec\`. Multiply both \`v.X\` and \`v.Y\` by \`f\`.
 3. In \`main\`, create \`v := Vec{2, 3}\`, call \`v.Scale(4)\`, and print \`(8,12)\`.
 
 \`\`\`
@@ -784,12 +869,12 @@ Expected output:
 (8,12)
 \`\`\``,
     hints: [
-      "A pointer receiver puts `*` before the type name: `func (v *Vec) Scale(f int)`.",
-      "Multiply both fields in place with `v.X *= f` and `v.Y *= f`.",
-      "Call `v.Scale(4)` on `v := Vec{2, 3}` and print with `fmt.Printf(\"(%d,%d)\\\\n\", v.X, v.Y)`.",
+      "Put `*` before the type name: `func (v *Vec) Scale(f int)`.",
+      "Change both fields in place with `v.X *= f` and `v.Y *= f`.",
+      "Use `v := Vec{2, 3}`, call `v.Scale(4)`, and print with `fmt.Printf(\"(%d,%d)\\\\n\", v.X, v.Y)`.",
     ],
     keyTakeaway:
-      "Use a pointer receiver `(t *T)` whenever a method mutates the receiver or works on a large struct, and keep receiver types consistent across a struct.",
+      "Use a pointer receiver `(t *T)` when a method changes the receiver or the struct is large. Use the same receiver type for all methods on a struct.",
     starterCode: `package main
 
 import "fmt"
@@ -833,7 +918,11 @@ func main() {
     slug: "method-sets",
     explanationMarkdown: `# Method Sets
 
-You write a method with a pointer receiver \`(w *Worker) Run()\`, then pass \`Worker{Name: "w1"}\` to a function expecting an interface. Suddenly the compiler rejects your code, even though \`w.Run()\` worked fine a line earlier. The reason is Go's **method set** rules.
+A method set is the set of methods a type can use. Go gives a value type and a pointer type different method sets.
+
+A value \`T\` has only the methods with value receivers, written \`(t T)\`. A pointer \`*T\` has both value-receiver methods and pointer-receiver methods, written \`(t *T)\`.
+
+This matters for interfaces. An interface is a list of methods a type must have. Example: you write \`(w *Worker) Run()\`. Go does not accept a plain \`Worker{Name: "w1"}\` value where an interface is expected. You must pass \`&Worker{Name: "w1"}\` instead. This is true even though \`w.Run()\` works on a variable.
 
 | Value type | Methods in its method set | Satisfies interface with \`(T)\`? | Satisfies interface with \`(*T)\`? |
 | :--- | :--- | :--- | :--- |
@@ -855,27 +944,27 @@ func (w *Worker) Run() {
 var r Runner = &Worker{Name: "w1"}    // works
 \`\`\`
 
-## Why direct calls work when interfaces fail
+## Why direct calls work but interfaces do not
 
-When you have an addressable variable \`w := Worker{Name: "w1"}\` and call \`w.Run()\`, Go silently rewrites it as \`(&w).Run()\`. That convenience only applies to direct method calls on addressable values.
+An addressable variable is a variable whose address Go can take. If you have \`w := Worker{Name: "w1"}\` and call \`w.Run()\`, Go changes the call to \`(&w).Run()\`. This works only for direct method calls on addressable values.
 
-When you assign \`Worker{}\` to an interface, the value inside the interface is not addressable. Go cannot take its address behind your back, and even if it could, mutating a copy inside an interface would throw away the changes you expected on the original struct.
+The value inside an interface is not addressable. If you assign \`Worker{}\` to an interface, Go cannot take its address. Even if Go could, a change to the copy inside the interface would not change your original struct.
 
-> **Why it matters:** If a type implements an interface using pointer receivers, callers must pass \`&MyType{}\` (a pointer), not \`MyType{}\` (a value). Otherwise the code will not compile.
+> **Why it matters:** If a type meets an interface only with pointer receivers, callers must pass \`&MyType{}\`. They must not pass \`MyType{}\`. The value form does not compile.
 
-## Why pointers get everything
+## Why a pointer has more methods
 
-A pointer \`*T\` can always be dereferenced to get a \`T\`. Because of that, Go gives \`*T\` all value-receiver methods in addition to all pointer-receiver methods.
+Go can dereference a pointer \`*T\` to get a \`T\`. Dereference means follow the pointer to its value. So \`*T\` has all value-receiver methods and all pointer-receiver methods.
 
-The reverse is not true: a \`T\` does not always have a stable memory address, so \`T\` only gets value-receiver methods.
+A value \`T\` does not always have a stable address in memory. So \`T\` has only value-receiver methods.
 
-> **Gotcha:** Do not mix value and pointer receivers on the same type unless you have a strong reason. If one method needs \`*T\` to mutate state, put \`*T\` on the rest too so callers never wonder whether to pass \`T\` or \`&T\`.
+> **Gotcha:** Do not mix value and pointer receivers on the same type without a strong reason. If one method needs \`*T\` to change state, use \`*T\` on the other methods too. Then callers always know to pass \`&T\`, not \`T\`.
 
-When you see a compiler error saying \`T does not implement Interface (method X has pointer receiver)\`, pass \`&value\` instead of \`value\`.`,
-    exercise: `You are building a job runner that executes any task implementing the \`Runner\` interface. Because \`Worker.Run\` uses a pointer receiver, you must store a pointer in the interface variable.
+If you see this error, \`T does not implement Interface (method X has pointer receiver)\`, pass \`&value\` instead of \`value\`.`,
+    exercise: `Write this code. \`Worker.Run\` uses a pointer receiver, so store a pointer in the interface variable.
 
 1. Define \`type Runner interface{ Run() }\` and \`type Worker struct{ Name string }\`.
-2. Implement \`func (w *Worker) Run()\` to print \`running:\` followed by \`w.Name\`.
+2. Write \`func (w *Worker) Run()\`. Print \`running:\` followed by \`w.Name\`.
 3. In \`main\`, assign \`&Worker{Name: "w1"}\` to \`var r Runner\` and call \`r.Run()\`.
 
 \`\`\`
@@ -883,12 +972,12 @@ Expected output:
 running: w1
 \`\`\``,
     hints: [
-      "Because `Run()` has a pointer receiver `*Worker`, only `*Worker` (not `Worker`) satisfies `Runner`.",
-      "Declare `var r Runner = &Worker{Name: \"w1\"}` to store a pointer in the interface.",
-      "Call `r.Run()` so `Worker.Run` prints `running: w1`.",
+      "Use a pointer receiver: `func (w *Worker) Run()`. Only `*Worker` meets `Runner`, not `Worker`.",
+      "Store a pointer in the interface with `var r Runner = &Worker{Name: \"w1\"}`.",
+      "Call `r.Run()`. It prints `running: w1`.",
     ],
     keyTakeaway:
-      "A value `T` only has value-receiver methods, while a pointer `*T` has both value and pointer-receiver methods. When an interface requires a pointer-receiver method, pass `&value`.",
+      "A value `T` has only value-receiver methods. A pointer `*T` has both. If an interface needs a pointer-receiver method, pass `&value`.",
     starterCode: `package main
 
 import "fmt"
@@ -930,7 +1019,9 @@ func main() {
     slug: "constructor-patterns",
     explanationMarkdown: `# Constructor Patterns
 
-Go has no \`constructor\` keyword and no \`class\` block to put one in. When a struct's zero value is unsafe or meaningless, like a network client with a \`0\` timeout or a cache with a \`nil\` map, you need a way to enforce defaults before anyone uses it. Go solves this with a plain package-level function named \`New<Type>\`.
+A constructor is a function that creates a value and sets up its fields. Go has no \`constructor\` keyword. Go functions named \`New<Type>\` do this job.
+
+Use a constructor function when the zero value is not ready to use. The zero value is the default value a field gets. For example, a client with a \`0\` timeout is not ready to use. A cache with a \`nil\` map is not ready to use. \`nil\` means no value. A constructor sets defaults and checks values before you use the struct.
 
 \`\`\`go
 type Client struct {
@@ -945,17 +1036,21 @@ func NewClient(timeout int) *Client {
 }
 \`\`\`
 
-## Why zero values are not always enough
+## When the zero value is not enough
 
-Go encourages you to design structs whose zero value is ready to use. A \`bytes.Buffer\` or \`sync.Mutex\` works without any setup.
+Design structs so the zero value is ready to use, if you can. For example, \`bytes.Buffer\` and \`sync.Mutex\` work with no setup.
 
-Many real types cannot work that way. A struct that holds a \`map\` panics if you write to it before calling \`make\`. A database pool needs a connection string. A client needs a sensible default timeout so callers do not accidentally wait forever.
+Some types cannot work that way:
 
-A constructor function gives you one place to initialize fields, apply defaults, and check invariants before handing the value back.
+- A struct with a \`map\` field panics if you write to the map before you call \`make\`. \`make\` creates a map or slice with space to hold values.
+- A database pool needs a connection string.
+- A client needs a sensible default timeout. Without one, callers can wait forever.
 
-## Naming constructors the Go way
+A constructor function is one place to set fields, apply defaults, and check invariants. An invariant is a rule that must always be true for the value.
 
-Go uses a few predictable naming patterns depending on how many types live in the package:
+## How to name a constructor
+
+Use a name from this table. Pick the name by how many types the package exports:
 
 | Pattern | When to use it | Example |
 | :--- | :--- | :--- |
@@ -963,13 +1058,13 @@ Go uses a few predictable naming patterns depending on how many types live in th
 | \`New(...)\` | Package has one main type | \`http.NewRequest(...)\`, \`errors.New(...)\` |
 | \`NewType(...) (*Type, error)\` | Construction can fail | \`NewConfig(path)\` |
 
-Most constructors return a pointer \`*Type\`. That avoids copying the struct on return and signals that callers will share or mutate the instance through pointer-receiver methods.
+Most constructors return a pointer \`*Type\`. This avoids copying the struct when the function returns it. It also shows that callers will share the value or change it with pointer-receiver methods.
 
-> **Gotcha:** Constructors are a convention, not a compiler lock. Someone in the same package (or outside it, if the struct is exported) can still write \`Client{}\` directly. If you must prevent that, make the struct unexported or hide its fields behind methods.
+> **Gotcha:** A constructor is a convention, not a lock the compiler enforces. Code in the same package can still write \`Client{}\` directly. Code in other packages can do this too if the struct is exported. To prevent direct use, make the struct unexported, which means its name starts with a lowercase letter. Or hide its fields and allow access only through methods.
 
-## When a constructor should return an error
+## When to return an error from a constructor
 
-Do not panic inside a constructor when a caller passes bad input. Return \`(*Type, error)\` instead so the caller can handle the failure cleanly.
+Do not panic when a caller passes bad input. Panic means the program stops at once. Return \`(*Type, error)\` instead. Then the caller can handle the failure.
 
 \`\`\`go
 func NewPort(n int) (int, error) {
@@ -980,13 +1075,13 @@ func NewPort(n int) (int, error) {
 }
 \`\`\`
 
-If bad input has a safe fallback, like a missing timeout defaulting to \`30\`, clamp it in the constructor and skip the \`error\` return.
+If bad input has a safe fallback, use the fallback. For example, a missing timeout can become \`30\`. Set it to \`30\` in the constructor. Do not return an \`error\` in this case.
 
-> **Rule of thumb:** If the zero value of a struct works fine on its own, skip the constructor. Add \`NewX\` only when callers need validation, defaults, or initialized maps and channels.`,
-    exercise: `You are writing an HTTP client wrapper for a backend service. If a caller passes \`0\` or a negative timeout, the client should fall back to a safe 30-second default instead of waiting forever.
+> **Rule of thumb:** If the zero value works on its own, do not write a constructor. Write \`NewX\` only when callers need checks, defaults, or maps and channels that are already created.`,
+    exercise: `Write this code. If the caller passes \`0\` or a negative timeout, use \`30\` as the timeout.
 
 1. Define a \`Client\` struct with a \`Timeout int\` field.
-2. Write \`NewClient(timeout int) *Client\` so that any \`timeout <= 0\` is replaced with \`30\`.
+2. Write \`NewClient(timeout int) *Client\`. Replace any \`timeout <= 0\` with \`30\`.
 3. Return \`&Client{Timeout: timeout}\` from \`NewClient\`.
 4. In \`main\`, call \`NewClient(0)\` and print \`timeout=30\`.
 
@@ -995,12 +1090,12 @@ Expected output:
 timeout=30
 \`\`\``,
     hints: [
-      "A Go constructor is a regular function named `NewClient` that returns `*Client`.",
-      "Inside `NewClient`, check `if timeout <= 0 { timeout = 30 }` before returning `&Client{Timeout: timeout}`.",
-      "Call `c := NewClient(0)` and print with `fmt.Printf(\"timeout=%d\\\\n\", c.Timeout)`.",
+      "Write a regular function named `NewClient`. Return `*Client` from it.",
+      "Inside `NewClient`, write `if timeout <= 0 { timeout = 30 }`. Then return `&Client{Timeout: timeout}`.",
+      "Use `c := NewClient(0)` and print with `fmt.Printf(\"timeout=%d\\\\n\", c.Timeout)`.",
     ],
     keyTakeaway:
-      "Go uses `NewType(...)` functions instead of special constructor syntax. Only write one when a struct's zero value is not ready to use on its own.",
+      "Go uses `NewType(...)` functions instead of special constructor syntax. Write one only when the zero value is not ready to use.",
     starterCode: `package main
 
 import "fmt"

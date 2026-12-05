@@ -8,7 +8,11 @@ export const MODULE_18_LESSONS: Lesson[] = [
     slug: "time-and-space-complexity",
     explanationMarkdown: `# Time and Space Complexity
 
-Your endpoint works fine in local testing with 50 rows. Then production sends 500,000 rows, CPU pins at 100%, and requests time out. Measuring **time complexity** and **space complexity** lets you spot that wall before you deploy.
+**Time complexity** is how the number of operations grows when the input size grows. **Space complexity** is how the extra memory use grows when the input size grows.
+
+With 50 rows, code can look fine in a test. With 500,000 rows in production, CPU can reach 100% and requests can time out. You measure time complexity and space complexity before you deploy. They show this problem early.
+
+\`N\` is the input size.
 
 \`\`\`go
 // O(N) time, O(1) space: work grows with N
@@ -21,31 +25,31 @@ for i := 1; i <= n; i++ {
 sum = n * (n + 1) / 2
 \`\`\`
 
-## Why operation count beats wall-clock time
+## What time and space complexity count
 
-Benchmarks on your laptop depend on CPU speed, background load, and Go's garbage collector. Complexity ignores machine details and counts how operations scale as the input size \`N\` grows.
+A benchmark on your laptop depends on CPU speed, background load, and Go's garbage collector. Complexity does not use machine details. It counts how operations grow as the input size \`N\` grows.
 
-If an algorithm takes 100 steps for 10 items and 10,000 steps for 100 items, doubling the input quadruples the work. That growth rate matters far more than shaving 5 nanoseconds off a loop body.
+If an algorithm takes 100 steps for 10 items and 10,000 steps for 100 items, work grows much faster than input size. Doubling the input can quadruple the work. The growth rate matters more than saving 5 nanoseconds in a loop body.
 
 | Measure | What it tracks | Typical Go trigger |
 | :--- | :--- | :--- |
 | Time complexity | Operations as \`N\` grows | Nested \`for\` loops, repeated scans |
-| Space complexity | Extra memory beyond the input | \`make([]int, n)\`, growing maps, deep recursion |
+| Space complexity | Extra memory past the input | \`make([]int, n)\`, growing maps, deep recursion |
 
-## Space complexity is the hidden bill
+## What space complexity is
 
-Time gets all the attention, but extra allocations hurt Go services too. Every slice or map you allocate inside a hot handler puts pressure on the garbage collector.
+Extra allocations hurt Go services too. Every slice or map you allocate inside a handler that runs many times puts pressure on the garbage collector.
 
-Auxiliary space counts only the extra memory your algorithm allocates, not the input itself. Modifying a slice in place uses O(1) auxiliary space. Copying it into a new slice uses O(N) auxiliary space.
+Auxiliary space is the extra memory your algorithm allocates. It does not count the input itself. If you change a slice in place, auxiliary space is O(1). If you copy it to a new slice, auxiliary space is O(N). In place means you change the input slice itself. You do not make a new slice.
 
-> **Why it matters:** A fast O(N) algorithm that allocates a giant temporary map on every request can still cause latency spikes when the garbage collector runs.
+> **Why it matters:** An O(N) algorithm can be fast. If it allocates a large temporary map on every request, the garbage collector can still cause latency spikes. A latency spike is a sudden slow response.
 
-## Trade time for space intentionally
+## When to use more space to save time
 
-Sometimes spending O(N) memory is the right trade. Replacing a nested O(N^2) loop with a \`map[int]int\` lookup costs O(N) space and saves minutes of CPU time.
+Sometimes you should use O(N) memory to save time. If you replace a nested O(N^2) loop with a \`map[int]int\` lookup, space is O(N). You save minutes of CPU time.
 
-Other times, a closed-form math formula or an in-place swap gives you both O(1) time and O(1) space. Always ask whether you can drop a loop or reuse the input slice before allocating more memory.`,
-    exercise: `A billing job needs the sum of invoice sequence numbers from \`1\` to \`n\`. Running a loop for huge values of \`n\` wastes CPU cycles when a direct formula exists.
+Other times, a direct math formula or an in-place swap gives you O(1) time and O(1) space. A direct math formula is also called a closed-form formula. Before you allocate more memory, ask: can I drop a loop? Can I reuse the input slice?`,
+    exercise: `Write code to compute the sum of invoice sequence numbers from \`1\` to \`n\`. Do not use a loop. A loop wastes CPU cycles for huge values of \`n\` when a direct formula exists.
 
 1. Write \`sumToN(n int) int\` using Gauss's formula \`n * (n + 1) / 2\`.
 2. Call \`sumToN(100)\` inside \`main\`.
@@ -56,12 +60,12 @@ Expected output:
 5050
 \`\`\``,
     hints: [
-      "Think about how to compute the sum of 1 to N without a loop.",
+      "Use Gauss's formula. Do not use a loop.",
       "Gauss's formula for the sum of the first N integers is `n * (n + 1) / 2`.",
       "Return `n * (n + 1) / 2` from `sumToN` and call `fmt.Println(sumToN(100))`.",
     ],
     keyTakeaway:
-      "Measure how both operations and extra allocations grow with N, and replace loops with constant-time formulas when one exists.",
+      "Count how operations and extra memory grow with N, and use an O(1) formula instead of a loop when a formula exists.",
     starterCode: `package main
 
 import "fmt"
@@ -91,7 +95,7 @@ func main() {
     slug: "big-o-notation",
     explanationMarkdown: `# Big O Notation
 
-When someone asks if a query will survive Black Friday traffic, you need a shared language for worst-case growth. **Big O notation** describes the upper bound of how an algorithm scales as input size \`N\` becomes large.
+**Big O notation** describes the upper bound of how an algorithm grows as input size \`N\` becomes large. Upper bound means the worst-case growth. You use Big O notation to say if a query can handle large traffic, such as Black Friday traffic.
 
 | Big O | Name | Example in Go | Ops at N = 100,000 |
 | :--- | :--- | :--- | :--- |
@@ -101,9 +105,9 @@ When someone asks if a query will survive Black Friday traffic, you need a share
 | O(N log N) | Linearithmic | \`slices.Sort\` | ~1,700,000 |
 | O(N^2) | Quadratic | Nested \`for\` loops | 10,000,000,000 |
 
-## Drop constants and smaller terms
+## How to simplify Big O
 
-Big O cares about the dominant term as \`N\` grows huge. A loop that does 3 operations per item is still O(N), not O(3N). A function that runs an O(N) pass followed by an O(N^2) pass is O(N^2), because \`N^2\` dwarfs \`N\` at scale.
+Big O keeps the dominant term as \`N\` grows huge. Dominant term means the part that grows fastest. A loop that does 3 operations per item is O(N). It is not O(3N). A function that runs an O(N) pass and then an O(N^2) pass is O(N^2). At large \`N\`, \`N^2\` is much larger than \`N\`.
 
 \`\`\`go
 // O(N) + O(N^2) simplifies to O(N^2)
@@ -117,16 +121,16 @@ for i := range items {
 }
 \`\`\`
 
-## Why O(log N) feels instant
+## What O(log N) means
 
-Halving the search space on each step shrinks massive inputs fast. Going from 1,000 items to 1,000,000 items only adds about 10 extra steps.
+O(log N) means you cut the search space in half at each step. Large inputs shrink fast. Going from 1,000 items to 1,000,000 items adds only about 10 extra steps.
 
-> **Rule of thumb:** If your Go service handles more than 10,000 items per request, an O(N^2) loop will likely blow your latency budget. Look for O(N log N) sorting or O(N) hashing instead.
+> **Rule of thumb:** If your Go service handles more than 10,000 items per request, an O(N^2) loop will likely use too much time. Use O(N log N) sorting or O(N) hashing instead. Hashing means using a map to look up a value by key.
 
-## Watch out for hidden loops
+## Common mistake: loops in helper calls
 
-Not every loop looks like \`for\`. Calling \`strings.Contains\` or \`slices.Contains\` inside a loop over \`N\` items can quietly turn your code into O(N^2). Always check the complexity of standard library helpers you call inside loops.`,
-    exercise: `You are sizing a binary-search index for a catalog of \`1024\` products and want to see how many halvings it takes to narrow down to a single item.
+Not every loop looks like \`for\`. If you call \`strings.Contains\` or \`slices.Contains\` inside a loop over \`N\` items, your code can become O(N^2). Check the complexity of standard library helpers you call inside loops.`,
+    exercise: `Count how many times you must halve \`1024\` to get to \`1\`. This is the number of steps for a binary-search index with \`1024\` products.
 
 1. Start with \`n := 1024\` and \`steps := 0\`.
 2. Loop while \`n > 1\`, dividing \`n\` by \`2\` and incrementing \`steps\`.
@@ -137,12 +141,12 @@ Expected output:
 steps: 10
 \`\`\``,
     hints: [
-      "Logarithmic time repeatedly cuts the problem size in half until only 1 element remains.",
+      "Use a loop. Cut `n` in half each time until `n` is 1.",
       "Use a `for n > 1` loop with `n /= 2` and `steps++`.",
       "Print the result with `fmt.Println(\"steps:\", steps)`.",
     ],
     keyTakeaway:
-      "Big O captures the dominant growth rate: O(log N) scales to millions effortlessly, while O(N^2) stalls around N = 10,000.",
+      "Big O shows the dominant growth rate: O(log N) works with millions of items, but O(N^2) struggles at about N = 10,000.",
     starterCode: `package main
 
 import "fmt"
@@ -178,7 +182,9 @@ func main() {
     slug: "dsa-arrays",
     explanationMarkdown: `# Arrays
 
-Storing a list of numbers in a contiguous block of memory gives you instant access to any index and lets the CPU prefetch nearby elements into cache. In Go, both fixed arrays and slices sit on top of contiguous backing arrays.
+An array stores values side by side in one block of memory. This is contiguous memory. You can read any index at once. The CPU can also preload nearby values into cache. Cache is fast memory near the CPU.
+
+In Go, a fixed array and a slice both use a contiguous backing array. A backing array is the array that holds the slice values.
 
 \`\`\`go
 s := []int{10, 20, 30, 40}
@@ -191,7 +197,7 @@ s[0], s[3] = s[3], s[0]
 
 ## Why contiguous memory is fast
 
-Because elements sit side by side in memory, computing the address of \`s[i]\` is a single addition. You do not follow pointers from node to node. Modern CPUs also load entire cache lines at once, so scanning a slice sequentially is much faster than traversing linked nodes.
+Values sit side by side in memory. To find \`s[i]\`, the computer does one addition. You do not follow a pointer from node to node. A modern CPU also loads a full cache line at once. A cache line is a block of nearby memory. So scanning a slice in order is much faster than following linked nodes.
 
 | Operation | Slice cost | Notes |
 | :--- | :--- | :--- |
@@ -200,16 +206,16 @@ Because elements sit side by side in memory, computing the address of \`s[i]\` i
 | Insert or delete at front | O(N) | Must shift later elements |
 | Reverse in place | O(N) time, O(1) space | Swap from both ends |
 
-## Reverse without allocating a copy
+## How to reverse a slice in place
 
-A common beginner mistake is creating a second slice and copying elements backward. That wastes O(N) memory. Instead, keep one index \`l\` at the start and one index \`r\` at the end, swap \`s[l]\` and \`s[r]\`, and move them toward the middle.
+Common mistake: create a second slice and copy values backward. That wastes O(N) memory. Instead, keep one index \`l\` at the start and one index \`r\` at the end. Swap \`s[l]\` and \`s[r]\`. Move both indexes toward the middle.
 
-> **Gotcha:** Reversing or mutating a slice in place changes the underlying array for any other slice variable sharing that backing array. Copy first with \`slices.Clone\` if callers still need the original order.
+> **Gotcha:** If you reverse or change a slice in place, you also change the backing array for any other slice variable that uses the same backing array. Use \`slices.Clone\` to copy first if callers still need the original order.
 
-## When slices slow down
+## When to use slices with care
 
-Inserting or removing from the middle or front of a slice requires shifting every trailing element. If you do that inside a loop, your code degrades to O(N^2). Keep mutations at the end or use in-place swaps whenever possible.`,
-    exercise: `A log processor needs to flip a small batch of event IDs \`[]int{1, 2, 3, 4}\` into reverse order without allocating extra memory.
+If you insert or remove in the middle or at the front of a slice, you must shift every value after it. If you do that inside a loop, your code becomes O(N^2). Change values at the end when you can. Use in-place swaps when you can.`,
+    exercise: `Reverse the event IDs \`[]int{1, 2, 3, 4}\` in place. Do not allocate extra memory.
 
 1. Initialize \`s := []int{1, 2, 3, 4}\`.
 2. Use two indices \`l = 0\` and \`r = len(s) - 1\` to swap elements while \`l < r\`.
@@ -220,12 +226,12 @@ Expected output:
 [4 3 2 1]
 \`\`\``,
     hints: [
-      "Swap elements from both ends moving inward until the two indices meet.",
-      "In Go you can swap two slice elements in one line: `s[l], s[r] = s[r], s[l]`.",
+      "Swap values from both ends. Move inward until the two indexes meet.",
+      "In Go, swap two slice values in one line: `s[l], s[r] = s[r], s[l]`.",
       "Use `for l, r := 0, len(s)-1; l < r; l, r = l+1, r-1` and print `s`.",
     ],
     keyTakeaway:
-      "Contiguous slices give O(1) random access, and in-place swaps let you reorder elements in O(1) extra space.",
+      "A contiguous slice gives O(1) access by index, and in-place swaps reorder values with O(1) extra space.",
     starterCode: `package main
 
 import "fmt"
@@ -259,16 +265,18 @@ func main() {
     slug: "dsa-strings",
     explanationMarkdown: `# Strings
 
-String algorithms like anagram checks, palindrome tests, and character counting show up constantly in parsers and validators. If you reach for a \`map[byte]int\` every time, you pay for heap allocations and hashing on every character.
+String problems include anagram checks, palindrome tests, and character counting. You often use them in parsers and validators. A parser reads text and checks its form. A validator checks if data is correct.
+
+If you use a \`map[byte]int\` for every character, you pay for heap allocations and hashing each time. Heap allocation means Go puts data in heap memory and the garbage collector must clean it later. Hashing means computing a map key position from the value.
 
 \`\`\`go
 var freq [26]int
 freq['c'-'a']++ // index 2 becomes 1
 \`\`\`
 
-## Fixed arrays beat maps for ASCII
+## When to use a fixed array for ASCII
 
-When your input only contains lowercase ASCII letters \`'a'\` through \`'z'\`, a fixed \`[26]int\` array lives on the stack. Indexing \`freq[ch - 'a']\` takes one subtraction and one memory read, with zero heap allocation.
+ASCII is the set of English letters, digits, and symbols with one byte each. If input has only lowercase letters \`'a'\` through \`'z'\`, use a fixed \`[26]int\` array. It lives on the stack. Stack memory is short-term memory that Go cleans up when a function ends. \`freq[ch - 'a']\` does one subtraction and one memory read. Heap allocation is zero.
 
 | Approach | Space | Heap allocs | Comparable with \`==\` |
 | :--- | :--- | :--- | :--- |
@@ -276,18 +284,18 @@ When your input only contains lowercase ASCII letters \`'a'\` through \`'z'\`, a
 | \`[256]int\` array | 256 ints on stack | 0 | Yes |
 | \`map[rune]int\` | Dynamic buckets | 1+ | No |
 
-## Compare two strings in one pass
+## How to check two strings in one pass
 
-To check whether two strings are anagrams, first check \`len(a) != len(b)\`. If the lengths match, loop once: increment \`freq[a[i]-'a']\` and decrement \`freq[b[i]-'a']\`.
+An anagram is a word made from the same letters as another word, in a different order. To check for anagrams, first check \`len(a) != len(b)\`. If lengths match, loop once. Increment \`freq[a[i]-'a']\` and decrement \`freq[b[i]-'a']\`.
 
-At the end, every letter that appeared the same number of times cancels out to zero. Because Go arrays are value types, you can check \`freq == [26]int{}\` directly without writing another loop.
+At the end, each count is zero if both strings have the same letter count. Go arrays are value types. So you can check \`freq == [26]int{}\` directly. You do not need another loop.
 
-> **Gotcha:** Byte indexing \`s[i]\` assumes single-byte ASCII characters. If your input contains multi-byte Unicode text like emojis or accented letters, range over \`rune\` values and use a \`map[rune]int\` instead.
+> **Gotcha:** Byte indexing \`s[i]\` assumes single-byte ASCII characters. If input has multi-byte Unicode text, such as emojis or accented letters, loop over \`rune\` values and use a \`map[rune]int\` instead. A rune is one Unicode character, saved as a number.
 
-## Strings are immutable in Go
+## Strings do not change in place in Go
 
-You cannot modify \`s[i]\` in place. When an algorithm builds or mutates a string character by character, convert it to \`[]byte\` or \`[]rune\`, do the work in place, and convert back once at the end.`,
-    exercise: `A search normalizer needs to verify whether two lowercase ASCII words, \`"listen"\` and \`"silent"\`, are anagrams.
+Go strings are immutable. Immutable means you cannot change \`s[i]\` in place. If an algorithm builds or changes a string character by character, convert it to \`[]byte\` or \`[]rune\`. Do the work there. Convert back once at the end.`,
+    exercise: `Write code to check if the lowercase ASCII words \`"listen"\` and \`"silent"\` are anagrams.
 
 1. Write \`isAnagram(a, b string) bool\` that returns \`false\` immediately if \`len(a) != len(b)\`.
 2. Use \`var freq [26]int\`, incrementing \`freq[a[i]-'a']\` and decrementing \`freq[b[i]-'a']\` in one loop.
@@ -298,12 +306,12 @@ Expected output:
 true
 \`\`\``,
     hints: [
-      "Two strings are anagrams if they have the exact same character counts.",
-      "Map lowercase letters `'a'..'z'` to indices `0..25` using `ch - 'a'`.",
-      "Increment `freq[a[i]-'a']++`, decrement `freq[b[i]-'a']--`, and return `freq == [26]int{}`.",
+      "Use a `[26]int` array. Two strings are anagrams if all letter counts are the same.",
+      "Map lowercase letters `'a'..'z'` to indexes `0..25` with `ch - 'a'`.",
+      "Run `freq[a[i]-'a']++` and `freq[b[i]-'a']--` in one loop. Return `freq == [26]int{}`.",
     ],
     keyTakeaway:
-      "For lowercase ASCII string problems, a stack-allocated `[26]int` array beats a map in speed and can be compared directly with `==`.",
+      "For lowercase ASCII problems, a stack `[26]int` array is faster than a map and you can compare it with `==`.",
     starterCode: `package main
 
 import "fmt"
@@ -353,7 +361,9 @@ func main() {
     slug: "dsa-hash-maps",
     explanationMarkdown: `# Hash Maps
 
-Suppose you need to find two transactions in a slice that add up to a target total. Checking every pair with nested loops takes O(N^2) time and chokes on large batches. Go's built-in \`map[K]V\` lets you trade O(N) memory for O(1) average lookup time.
+A hash map stores key-value pairs. A key is the value you search by. Go's map type is \`map[K]V\`. \`K\` is the key type and \`V\` is the value type.
+
+Use a map to find two values in a slice that add up to a target total. Checking every pair with nested loops takes O(N^2) time. It fails on large batches. A map uses O(N) memory. In return, lookup takes O(1) time on average.
 
 \`\`\`go
 seen := make(map[int]int, len(nums))
@@ -365,11 +375,11 @@ for i, n := range nums {
 }
 \`\`\`
 
-## Look back instead of looking ahead
+## How to use a map for two values that add up
 
-For each element \`n\`, you already know the exact partner you need: \`target - n\`. By storing each visited value and its index in \`seen\`, you only scan the slice once.
+For each element \`n\`, you know the partner you need: \`target - n\`. Store each visited value and its index in \`seen\`. Then you scan the slice only once.
 
-Always use the two-value lookup \`j, ok := seen[key]\`. If you omit \`ok\`, a missing key returns \`0\`, which is indistinguishable from index \`0\` in your slice.
+Always use the two-value lookup \`j, ok := seen[key]\`. If you omit \`ok\`, a missing key returns \`0\`. You cannot tell that apart from index \`0\` in your slice.
 
 | Operation | Average time | Worst-case note |
 | :--- | :--- | :--- |
@@ -377,12 +387,12 @@ Always use the two-value lookup \`j, ok := seen[key]\`. If you omit \`ok\`, a mi
 | \`v, ok := m[k]\` | O(1) | Safe when key is missing |
 | \`delete(m, k)\` | O(1) | No-op if key is absent |
 
-> **Gotcha:** Pre-size your map with \`make(map[int]int, len(nums))\` when you know the approximate item count. Without a size hint, Go repeatedly grows and rehashes buckets as the map expands.
+> **Gotcha:** Give the map a starting size with \`make(map[int]int, len(nums))\` when you know the approximate item count. Without a size hint, Go grows the map many times. It also rehashes buckets as the map expands. Rehash means it computes new positions for keys in larger buckets.
 
-## Store before or after checking?
+## Common mistake: insert before you check
 
-In Two-Sum, check \`seen[target-n]\` *before* inserting \`seen[n] = i\`. If you insert first and \`target\` is \`8\` while \`n\` is \`4\`, the element would falsely match itself. Check first, insert second, and you never pair an index with itself.`,
-    exercise: `A reconciliation script needs to find the indices of two amounts in \`[]int{2, 7, 11, 15}\` that sum to \`9\`.
+In Two-Sum, check \`seen[target-n]\` before you insert \`seen[n] = i\`. If you insert first and \`target\` is \`8\` while \`n\` is \`4\`, the element matches itself. That is wrong. Check first. Insert second. Then an index never pairs with itself.`,
+    exercise: `Find the indexes of two amounts in \`[]int{2, 7, 11, 15}\` that sum to \`9\`.
 
 1. Create \`seen := make(map[int]int, len(nums))\` inside \`twoSum\`.
 2. Loop over \`nums\`: if \`target - n\` is already in \`seen\`, return \`j, i\`.
@@ -393,12 +403,12 @@ Expected output:
 0 1
 \`\`\``,
     hints: [
-      "Store each number's index in a map so you can look up its complement in O(1) time.",
-      "Use the comma-ok idiom: `if j, ok := seen[target-n]; ok { return j, i }`.",
-      "Insert `seen[n] = i` after the check, then print `twoSum([]int{2, 7, 11, 15}, 9)`.",
+      "Use a map. Store each number and its index. The complement is `target - n`.",
+      "Use `if j, ok := seen[target-n]; ok { return j, i }` to look up the complement in O(1) time.",
+      "Insert `seen[n] = i` after the check. Print `twoSum([]int{2, 7, 11, 15}, 9)`.",
     ],
     keyTakeaway:
-      "A `map[K]V` turns O(N^2) pair searches into O(N) single-pass lookups when you check for the complement before inserting.",
+      "A `map[K]V` changes an O(N^2) pair search to one O(N) pass if you check for the complement before you insert.",
     starterCode: `package main
 
 import "fmt"
@@ -446,7 +456,9 @@ func main() {
     slug: "dsa-hash-sets",
     explanationMarkdown: `# Hash Sets
 
-Go does not have a dedicated \`set\` type in the standard library. When you need to deduplicate user IDs or track visited nodes in O(1) time, you build a set using a \`map\`.
+A set is a collection that stores each value once. Go does not have a dedicated \`set\` type in the standard library. You build a set with a \`map\`.
+
+Use a set to remove duplicate user IDs. Use a set to track visited nodes. Membership check takes O(1) time. Membership check means: is this value in the set?
 
 \`\`\`go
 set := make(map[int]struct{}, len(nums))
@@ -456,27 +468,27 @@ if _, ok := set[42]; ok {
 }
 \`\`\`
 
-## Why struct{} beats bool
+## When to use struct{} instead of bool
 
-You can write \`map[int]bool\`, and it works. However, every \`bool\` value takes 1 byte of storage in the map bucket. An empty struct \`struct{}{}\` occupies **0 bytes**.
+You can write \`map[int]bool\`. It works. But each \`bool\` value takes 1 byte of storage in the map bucket. An empty struct \`struct{}{}\` takes **0 bytes**.
 
 | Set type | Value size | Membership check | Readability |
 | :--- | :--- | :--- | :--- |
 | \`map[T]struct{}\` | 0 bytes | \`_, ok := s[x]\` | Idiomatic Go |
 | \`map[T]bool\` | 1 byte | \`s[x]\` | Slightly shorter |
 
-When a set holds millions of keys, saving that extra value storage reduces memory usage and keeps the map compact.
+If a set holds millions of keys, 0-byte values use less memory. The map stays smaller.
 
-> **Rule of thumb:** Use \`map[T]struct{}\` for large sets or library code where memory matters. Use \`map[T]bool\` only when you also want \`if visited[x]\` to read naturally in small scripts.
+> **Rule of thumb:** Use \`map[T]struct{}\` for large sets and for library code where memory matters. Use \`map[T]bool\` only in small scripts if you want \`if visited[x]\` to read in a natural way.
 
-## Membership tests must use ok
+## How to check membership with ok
 
-With \`map[T]struct{}\`, you cannot write \`if set[n]\` because the value is an empty struct, not a boolean. You always check \`if _, ok := set[n]; ok\`. That explicit comma-ok check also signals to readers that the map is being used strictly as a set.
+With \`map[T]struct{}\`, you cannot write \`if set[n]\`. The value is an empty struct, not a boolean. Always check \`if _, ok := set[n]; ok\`. This check also shows readers that you use the map only as a set.
 
-## Nil maps panic on write
+## Common mistake: write to a nil map
 
-Declaring \`var set map[int]struct{}\` creates a nil map. Reading from a nil map is safe and returns \`ok = false\`, but writing \`set[n] = struct{}{}\` panics at runtime. Always initialize with \`make\` before inserting.`,
-    exercise: `An ingestion pipeline needs to reject batches that contain duplicate record IDs. Check \`[]int{1, 2, 3, 2}\` using a zero-byte hash set.
+\`var set map[int]struct{}\` creates a nil map. Nil means no map exists yet. Reading from a nil map is safe. It returns \`ok = false\`. Writing \`set[n] = struct{}{}\` panics at runtime. Panic means the program crashes with an error. Always initialize with \`make\` before you insert.`,
+    exercise: `Check if \`[]int{1, 2, 3, 2}\` has a duplicate record ID. Use a hash set with 0-byte values.
 
 1. Write \`hasDup(nums []int) bool\` using \`set := make(map[int]struct{}, len(nums))\`.
 2. Return \`true\` as soon as \`_, ok := set[n]; ok\` is true; otherwise insert \`set[n] = struct{}{}\`.
@@ -487,12 +499,12 @@ Expected output:
 dup=true
 \`\`\``,
     hints: [
-      "Track seen numbers in a Go set and return true the first time a number repeats.",
-      "Declare `set := make(map[int]struct{}, len(nums))` and check `if _, ok := set[n]; ok`.",
-      "Insert `set[n] = struct{}{}` for new items and print with `fmt.Printf(\"dup=%v\\n\", hasDup([]int{1, 2, 3, 2}))`.",
+      "Use a `map[int]struct{}` set. Return `true` the first time a number repeats.",
+      "Create `set := make(map[int]struct{}, len(nums))`. Check `if _, ok := set[n]; ok`.",
+      "Insert `set[n] = struct{}{}` for new items. Print with `fmt.Printf(\"dup=%v\\n\", hasDup([]int{1, 2, 3, 2}))`.",
     ],
     keyTakeaway:
-      "Use `map[T]struct{}` for O(1) hash sets in Go because `struct{}{}` adds zero bytes per entry.",
+      "Use `map[T]struct{}` for an O(1) hash set in Go, because `struct{}{}` adds zero bytes for each entry.",
     starterCode: `package main
 
 import "fmt"
@@ -540,7 +552,9 @@ func main() {
     slug: "linked-lists",
     explanationMarkdown: `# Linked Lists
 
-Slices are great until you need frequent O(1) insertions or removals in the middle of a sequence without shifting elements. A **singly linked list** stores each value in a heap-allocated node that points to the next node.
+A **singly linked list** stores each value in a node. A node is one item in the list. Each node points to the next node. Nodes use heap memory.
+
+Use a linked list when you insert or remove in the middle often and you must do it in O(1) time without shifting values. A slice must shift values in that case.
 
 \`\`\`go
 type Node struct {
@@ -549,9 +563,9 @@ type Node struct {
 }
 \`\`\`
 
-## How pointer reversal works
+## How to reverse a linked list
 
-Reversing a linked list in place means flipping every \`Next\` arrow to point backward. You only need three pointers: \`prev\`, \`curr\`, and \`next\`.
+To reverse a linked list in place, flip each \`Next\` pointer to point backward. A pointer is a variable that holds the address of a node. You need three pointers: \`prev\`, \`curr\`, and \`next\`.
 
 | Step | Action | Why |
 | :--- | :--- | :--- |
@@ -561,16 +575,16 @@ Reversing a linked list in place means flipping every \`Next\` arrow to point ba
 
 When \`curr\` becomes \`nil\`, \`prev\` points to the new head of the reversed list.
 
-> **Gotcha:** If you overwrite \`curr.Next = prev\` before saving \`curr.Next\`, you lose the rest of the list forever. Always save \`next\` first.
+> **Gotcha:** Save \`curr.Next\` in \`next\` before you write \`curr.Next = prev\`. If you overwrite \`curr.Next\` first, you lose the rest of the list.
 
-## Dummy heads eliminate edge cases
+## What a dummy head is
 
-When building or filtering a linked list, handling an empty list or changing the head node often creates messy \`if head == nil\` branches. Creating a stack-allocated \`dummy := &Node{}\` lets you append every kept node to \`tail.Next\` uniformly, then return \`dummy.Next\` at the end.
+When you build or filter a linked list, an empty list or a new head node creates extra \`if head == nil\` checks. To avoid them, create \`dummy := &Node{}\`. Append each kept node to \`tail.Next\` in the same way. Return \`dummy.Next\` at the end. \`dummy\` is a fake first node that makes the code simpler.
 
-## Linked lists vs. slices in Go
+## When to use linked lists in Go
 
-In production Go, prefer slices unless you specifically need O(1) splicing with an existing node pointer. Linked lists chase pointers across heap allocations, which hurts CPU cache locality.`,
-    exercise: `Aundo stack stores actions as a singly linked list \`1 -> 2 -> 3\` and needs to flip the chain to replay them in reverse order.
+In production Go code, use slices first. Use a linked list only if you need O(1) splicing with an existing node pointer. Splicing means you cut and join the list at a node you already have. Linked lists follow pointers across heap allocations. This hurts CPU cache locality. Locality means nearby values stay in fast cache memory.`,
+    exercise: `Reverse the singly linked list \`1 -> 2 -> 3\` in place.
 
 1. Define \`Node\` with \`Val int\` and \`Next *Node\`.
 2. Implement \`reverseList(head *Node) *Node\` using \`prev\`, \`curr\`, and \`next\`.
@@ -581,12 +595,12 @@ Expected output:
 3 2 1 
 \`\`\``,
     hints: [
-      "Walk the list once, flipping each node's `Next` pointer to the previous node.",
-      "Start with `var prev *Node` and loop `for curr := head; curr != nil;`.",
-      "Inside the loop: `next := curr.Next`, `curr.Next = prev`, `prev = curr`, `curr = next`, then return `prev`.",
+      "Use three pointers: `prev`, `curr`, and `next`. Flip each node's `Next` pointer backward.",
+      "Start with `var prev *Node`. Loop with `for curr := head; curr != nil;`.",
+      "In the loop, write `next := curr.Next`, `curr.Next = prev`, `prev = curr`, `curr = next`. Return `prev`.",
     ],
     keyTakeaway:
-      "Save `curr.Next` before flipping `curr.Next = prev` to reverse any singly linked list in O(N) time and O(1) space.",
+      "Save `curr.Next` in `next` before you write `curr.Next = prev`; this reverses a singly linked list in O(N) time and O(1) space.",
     starterCode: `package main
 
 import "fmt"
@@ -652,7 +666,9 @@ func main() {
     slug: "stacks",
     explanationMarkdown: `# Stacks
 
-Parsing nested parentheses, evaluating expressions, and undoing edits all share the same rule: the last item you added is the first one you take out. That Last-In, First-Out (LIFO) order is a **stack**.
+A **stack** is a collection where the last item you add is the first item you take out. This is Last-In, First-Out, or LIFO.
+
+You use a stack to parse nested parentheses. You use a stack to evaluate expressions. You use a stack to undo edits. Push means add an item. Pop means remove the top item. Peek means look at the top item without removing it.
 
 \`\`\`go
 var st []int
@@ -661,9 +677,9 @@ top := st[len(st)-1]        // peek: 30
 st = st[:len(st)-1]         // pop
 \`\`\`
 
-## Slices are already stacks
+## How to use a slice as a stack
 
-You do not need a wrapper struct or linked list for a stack in Go. \`append\` pushes onto the end in O(1) amortized time. Reslicing \`st[:len(st)-1]\` pops from the end in O(1) time without shifting any elements.
+In Go, you do not need a wrapper struct or a linked list for a stack. Use a slice. \`append\` pushes onto the end. This takes O(1) amortized time. Amortized means the average cost is O(1), even if one push sometimes costs more. \`st[:len(st)-1]\` pops from the end in O(1) time. It shifts no elements.
 
 | Stack operation | Go slice expression | Complexity |
 | :--- | :--- | :--- |
@@ -672,16 +688,16 @@ You do not need a wrapper struct or linked list for a stack in Go. \`append\` pu
 | Pop top | \`st = st[:len(st)-1]\` | O(1) |
 | Is empty | \`len(st) == 0\` | O(1) |
 
-## Always guard against empty pops
+## Common mistake: pop from an empty stack
 
-Indexing \`st[len(st)-1]\` when \`st\` is empty panics with an index-out-of-range error. Before peeking or popping, always check \`if len(st) == 0\`.
+If \`st\` is empty, \`st[len(st)-1]\` panics with an index-out-of-range error. Before you peek or pop, always check \`if len(st) == 0\`.
 
-> **Gotcha:** If your stack holds pointers or structs containing pointers, \`st = st[:len(st)-1]\` leaves the popped element sitting in the backing array. Set \`st[len(st)-1] = nil\` (or the zero value) before shrinking so the garbage collector can reclaim it.
+> **Gotcha:** If your stack holds pointers, or structs that hold pointers, \`st = st[:len(st)-1]\` leaves the popped value in the backing array. Set \`st[len(st)-1] = nil\` (or the zero value) before you shrink the slice. Then the garbage collector can reclaim that memory.
 
-## When a stack beats recursion
+## When to use a stack instead of recursion
 
-Every recursive function uses the call stack implicitly. If your input tree or graph is very deep, recursion can overflow the stack or hurt performance. Replacing recursion with an explicit \`[]Node\` slice stack gives you full control over memory.`,
-    exercise: `A calculator engine pushes operands onto an evaluation stack and pops the top value for the next operation.
+Every recursive function uses the call stack. Call stack means the memory Go uses for active function calls. If your input tree or graph is very deep, recursion can overflow the stack or slow your code. Use an explicit \`[]Node\` slice stack instead. Then you control the memory yourself.`,
+    exercise: `Push operands onto a stack. Pop the top value.
 
 1. Start with \`var st []int\` and push \`10\`, \`20\`, and \`30\`.
 2. Pop the top element into \`popped\` and shrink the slice.
@@ -692,12 +708,12 @@ Expected output:
 pop=30 top=20
 \`\`\``,
     hints: [
-      "A slice acts as a LIFO stack when you push and pop from the end.",
-      "Push with `append(st, 10, 20, 30)` and read the top with `st[len(st)-1]`.",
-      "Pop using `popped := st[len(st)-1]; st = st[:len(st)-1]` and print `st[len(st)-1]` as `top`.",
+      "Use a slice as a LIFO stack. Push and pop at the end.",
+      "Push with `append(st, 10, 20, 30)`. Read the top with `st[len(st)-1]`.",
+      "Write `popped := st[len(st)-1]; st = st[:len(st)-1]`. Print `st[len(st)-1]` as `top`.",
     ],
     keyTakeaway:
-      "A Go slice with `append` and `st[:len(st)-1]` gives you a fast, zero-overhead LIFO stack.",
+      "Use a Go slice with `append` and `st[:len(st)-1]` as a fast LIFO stack with no extra wrapper.",
     starterCode: `package main
 
 import "fmt"
@@ -729,10 +745,32 @@ func main() {
     moduleId: "18-dsa-using-go",
     title: "Queues",
     slug: "queues",
-    explanationMarkdown: `# Queues\n\nA FIFO **queue** pushes with \`append(q, x)\` and pops from the front with \`x := q[0]; q = q[1:]\` (for long-running queues, use a ring buffer or \`container/list\` so the backing array doesn't grow forever).`,
-    exercise: `Enqueue \`"a", "b"\`, dequeue the first item, and print \`front=a rem=1\`.`,
-    hints: ["Enqueue with `append`.", "Dequeue `front := q[0]; q = q[1:]`."],
-    keyTakeaway: "Slice queues are simple for bounded BFS; use a ring buffer for unbounded long-lived queues.",
+    explanationMarkdown: `# Queues
+
+A **queue** is a collection where the first item you add is the first item you take out. This is FIFO. FIFO means First In, First Out.
+
+## How to use a queue
+
+Push with \`append(q, x)\`. Push means add an item at the back. Enqueue also means add at the back.
+
+Take from the front with \`x := q[0]; q = q[1:]\`. Take from the front is also called dequeue. Dequeue means remove the front item.
+
+## When to use a ring buffer
+
+For a queue that runs for a long time, do not keep reslicing one slice. The backing array grows forever. Use a ring buffer or \`container/list\` instead. A ring buffer is a fixed-size array that reuses old space. \`container/list\` is a Go standard library list.
+
+A slice queue is simple for a bounded queue. Bounded means the size has a limit. BFS is breadth-first search. It visits nodes level by level. Use a ring buffer for a queue with no size limit that lives for a long time.`,
+    exercise: `Enqueue \`"a", "b"\`. Dequeue the first item. Print the result.
+
+1. Start with \`q := []string{"a", "b"}\`.
+2. Write \`front := q[0]\` and \`q = q[1:]\`.
+3. Print \`front=a rem=1\` with \`fmt.Printf("front=%s rem=%d\\n", front, len(q))\`.`,
+    hints: [
+      "Use a slice. Enqueue with `append`.",
+      "Dequeue with `front := q[0]; q = q[1:]`.",
+      "Print with `fmt.Printf(\"front=%s rem=%d\\n\", front, len(q))`.",
+    ],
+    keyTakeaway: "A slice queue is simple for a bounded BFS queue; use a ring buffer for a queue with no size limit that runs for a long time.",
     starterCode: `package main
 
 import "fmt"
@@ -762,10 +800,29 @@ func main() {
     moduleId: "18-dsa-using-go",
     title: "Deques",
     slug: "deques",
-    explanationMarkdown: `# Deques\n\nA **double-ended queue (deque)** supports O(1) push/pop at both front and back—ideal for monotonic sliding-window maximums and \`container/list\` in Go's standard library.`,
-    exercise: `Use \`container/list\` as a deque: \`PushFront(1)\`, \`PushBack(2)\`, and print front and back values.`,
-    hints: ["Import `\"container/list\"`.", "Call `d.PushFront(1)` and `d.PushBack(2)`.", "Print `d.Front().Value` and `d.Back().Value`."],
-    keyTakeaway: "`container/list` provides an O(1) doubly-linked deque in the Go standard library.",
+    explanationMarkdown: `# Deques
+
+A **deque** is a double-ended queue. Double-ended means you can add or remove at both ends. You support O(1) push and pop at the front and at the back. Push means add an item. Pop means remove an item.
+
+## How to use a deque in Go
+
+Use \`container/list\` from Go's standard library. \`container/list\` is a doubly-linked list. Doubly-linked means each node points to the node before it and the node after it. It gives you O(1) push and pop at both ends.
+
+## When to use a deque
+
+Use a deque for monotonic sliding-window maximum problems. Monotonic means the values stay in one order, smallest to largest or largest to smallest. A sliding window is a part of an array that moves along the array. The maximum is the largest value in the window.`,
+    exercise: `Use \`container/list\` as a deque. Add items at the front and back. Print the front and back values.
+
+1. Import \`"container/list"\` and \`"fmt"\`.
+2. Create \`d := list.New()\`.
+3. Call \`d.PushFront(1)\` and \`d.PushBack(2)\`.
+4. Print \`d.Front().Value\` and \`d.Back().Value\`.`,
+    hints: [
+      "Import `\"container/list\"`. Create the deque with `d := list.New()`.",
+      "Add with `d.PushFront(1)` and `d.PushBack(2)`.",
+      "Print with `fmt.Println(d.Front().Value, d.Back().Value)`.",
+    ],
+    keyTakeaway: "`container/list` gives you a deque with O(1) push and pop at both ends in the Go standard library.",
     starterCode: `package main
 
 import (
@@ -801,10 +858,28 @@ func main() {
     moduleId: "18-dsa-using-go",
     title: "Recursion",
     slug: "recursion",
-    explanationMarkdown: `# Recursion\n\nRecursion breaks a problem into smaller self-similar subproblems down to a base case.`,
-    exercise: `Compute \`fib(7)\` recursively (\`13\`).`,
-    hints: ["Base case: `if n <= 1 { return n }`.", "Return `fib(n-1) + fib(n-2)`."],
-    keyTakeaway: "Always pair recursion with memoization when subproblems overlap (like Fibonacci).",
+    explanationMarkdown: `# Recursion
+
+**Recursion** is when a function calls itself. The function solves a problem by solving smaller forms of the same problem. A smaller form is a subproblem.
+
+## How recursion works
+
+Recursion breaks a problem into smaller subproblems. Each subproblem has the same form as the first problem. You continue until you reach a base case. A base case is the smallest problem. You answer it directly, with no more calls.
+
+## When to use memoization
+
+Use memoization when subproblems overlap. Memoization means you save each result. Then you reuse the saved result. Fibonacci problems overlap. In Fibonacci, \`fib(n-1)\` and \`fib(n-2)\` solve the same smaller problems again and again.`,
+    exercise: `Compute \`fib(7)\` with recursion. The result is \`13\`.
+
+1. Write the base case first: \`if n <= 1 { return n }\`.
+2. Return \`fib(n-1) + fib(n-2)\` for all other values.
+3. Print \`fib(7)\` with \`fmt.Println\`.`,
+    hints: [
+      "Use recursion. A function calls itself with a smaller value.",
+      "Write the base case first: `if n <= 1 { return n }`.",
+      "Return `fib(n-1) + fib(n-2)`. Print `fib(7)` with `fmt.Println(fib(7))`.",
+    ],
+    keyTakeaway: "Use memoization with recursion when subproblems overlap, as in Fibonacci; memoization saves each result and reuses it.",
     starterCode: `package main
 
 import "fmt"
@@ -842,10 +917,32 @@ func main() {
     moduleId: "18-dsa-using-go",
     title: "Backtracking",
     slug: "backtracking",
-    explanationMarkdown: `# Backtracking\n\n**Backtracking** explores decision trees recursively: *choose -> explore -> unchoose (pop)*.`,
-    exercise: `Generate all subsets of \`[]int{1, 2}\` using backtracking and print the subset count (\`4\`).`,
-    hints: ["Append `nums[i]`, recurse `i+1`, then pop `curr = curr[:len(curr)-1]`."],
-    keyTakeaway: "Backtracking's choose-recurse-unchoose template solves subsets, permutations, and constraint puzzles.",
+    explanationMarkdown: `# Backtracking
+
+**Backtracking** is a way to explore choices with recursion. A decision tree shows all choices. Each level of the tree is one choice.
+
+## How to use backtracking
+
+Use three steps: choose, explore, unchoose.
+
+1. Choose: add one item to the current list.
+2. Explore: call the function again with the next index.
+3. Unchoose: remove the item from the current list. Remove is also called pop.
+
+## When to use backtracking
+
+Use backtracking to solve subsets, permutations, and constraint puzzles. A subset is a list made from some items of the input. A permutation is one order of all items. A constraint puzzle is a problem with rules that each answer must follow.`,
+    exercise: `Generate all subsets of \`[]int{1, 2}\` with backtracking. Print the subset count, \`4\`.
+
+1. Write a recursive function \`bt(i int)\`.
+2. At each step, choose \`nums[i]\`, explore with \`i+1\`, then unchoose it.
+3. Count one subset when \`i == len(nums)\`. Print the count with \`fmt.Println("subsets:", count)\`.`,
+    hints: [
+      "Use backtracking: choose an item, explore the next index, then unchoose the item.",
+      "Append `nums[i]`. Recurse with `i+1`. Then pop with `curr = curr[:len(curr)-1]`.",
+      "When `i == len(nums)`, add 1 to the count. Print with `fmt.Println(\"subsets:\", count)`.",
+    ],
+    keyTakeaway: "Backtracking uses choose, explore, then unchoose to solve subsets, permutations, and constraint puzzles.",
     starterCode: `package main
 
 import "fmt"
@@ -893,10 +990,26 @@ func main() {
     moduleId: "18-dsa-using-go",
     title: "Binary search",
     slug: "binary-search",
-    explanationMarkdown: `# Binary search\n\nBinary search finds a target in a sorted slice in **O(log N)** time using \`mid := l + (r-l)/2\` (avoiding overflow) or \`slices.BinarySearch\`.`,
-    exercise: `Find the index of \`30\` in \`[]int{10, 20, 30, 40}\` using binary search.`,
-    hints: ["Use `l, r := 0, len(a)-1` and `mid := l + (r-l)/2`."],
-    keyTakeaway: "Use `slices.BinarySearch` in production, and `l + (r-l)/2` when implementing custom binary search.",
+    explanationMarkdown: `# Binary search
+
+**Binary search** finds a target value in a sorted slice. Time is **O(log N)**. Sorted means the values are in order, smallest to largest.
+
+## How to use binary search
+
+Write \`mid := l + (r-l)/2\` to find the middle index. \`l\` is the left index. \`r\` is the right index. \`mid\` is the middle index. This form avoids overflow. Overflow means the number grows too large for its type.
+
+Or use \`slices.BinarySearch\` from the standard library. It does binary search for you.`,
+    exercise: `Find the index of \`30\` in \`[]int{10, 20, 30, 40}\` with binary search.
+
+1. Write \`bsearch(a []int, target int) int\`.
+2. Start with \`l, r := 0, len(a)-1\`. Set \`mid := l + (r-l)/2\` in the loop.
+3. Print the index of \`30\` with \`fmt.Println\`.`,
+    hints: [
+      "Use `l, r := 0, len(a)-1`. The slice must be sorted.",
+      "Set `mid := l + (r-l)/2`. If `a[mid] == target`, return `mid`.",
+      "If `a[mid] < target`, write `l = mid + 1`. Else write `r = mid - 1`. Return `-1` if not found.",
+    ],
+    keyTakeaway: "Use `slices.BinarySearch` in production code; when you write your own binary search, use `l + (r-l)/2` for the middle index.",
     starterCode: `package main
 
 import "fmt"
@@ -952,10 +1065,28 @@ func main() {
     moduleId: "18-dsa-using-go",
     title: "Sorting algorithms",
     slug: "sorting-algorithms",
-    explanationMarkdown: `# Sorting algorithms\n\nGo's \`slices.Sort\` uses **pdqsort** (pattern-defeating quicksort)—an O(N log N) hybrid of quicksort, heapsort, and insertion sort.`,
-    exercise: `Implement insertion sort on \`[]int{4, 1, 3, 2}\` and print \`[1 2 3 4]\`.`,
-    hints: ["Shift elements greater than `key` right and insert `key`."],
-    keyTakeaway: "Use `slices.Sort` / `slices.SortStableFunc` in production; know quicksort/mergesort/insertion sort fundamentals.",
+    explanationMarkdown: `# Sorting algorithms
+
+A sorting algorithm puts values in order. Go's \`slices.Sort\` uses **pdqsort**. Pdqsort means pattern-defeating quicksort. Quicksort is a sorting method that picks a pivot value and sorts values on each side of it. Pivot means the value you compare against.
+
+## What slices.Sort does
+
+\`slices.Sort\` sorts in O(N log N) time. It is a hybrid. Hybrid means it mixes methods. Pdqsort mixes quicksort, heapsort, and insertion sort. Heapsort sorts with a heap. Insertion sort sorts by inserting each value into its place.
+
+## When to use which sort
+
+Use \`slices.Sort\` or \`slices.SortStableFunc\` in production code. Production code means code that users run. \`SortStableFunc\` keeps equal values in their first order. Learn the basic ideas of quicksort, mergesort, and insertion sort. Mergesort sorts by splitting the slice in half, sorting each half, then merging the halves.`,
+    exercise: `Write insertion sort for \`[]int{4, 1, 3, 2}\`. Print \`[1 2 3 4]\`.
+
+1. Start at the second item. Save it as \`key\`.
+2. Shift each item greater than \`key\` one place to the right.
+3. Insert \`key\` in the gap. Print the sorted slice with \`fmt.Println(a)\`.`,
+    hints: [
+      "Use insertion sort. Save each item as `key`, starting from the second item.",
+      "Shift each item greater than `key` one place to the right.",
+      "Write `a[j+1] = key` to insert `key`. Print with `fmt.Println(a)`.",
+    ],
+    keyTakeaway: "Use `slices.Sort` or `slices.SortStableFunc` in production code, and learn quicksort, mergesort, and insertion sort.",
     starterCode: `package main
 
 import "fmt"
@@ -999,10 +1130,30 @@ func main() {
     moduleId: "18-dsa-using-go",
     title: "Two pointers",
     slug: "two-pointers",
-    explanationMarkdown: `# Two pointers\n\nThe **two-pointer** technique scans a sorted array from both ends (\`l++\` / \`r--\`) in O(N) time and O(1) space.`,
-    exercise: `Find if two numbers in sorted \`[]int{1, 3, 4, 8}\` sum to \`11\` using two pointers.`,
-    hints: ["Start `l, r := 0, len(a)-1`.", "Move `l++` if sum < target, `r--` if sum > target."],
-    keyTakeaway: "Two pointers eliminate nested loops on sorted arrays and palindromes in O(1) space.",
+    explanationMarkdown: `# Two pointers
+
+The **two-pointer** technique uses two indexes in one array. A pointer here is an index variable. One pointer starts at the left end. One pointer starts at the right end.
+
+## How to use two pointers
+
+Write \`l, r := 0, len(a)-1\`. \`l\` is the left index. \`r\` is the right index. Move \`l++\` to go right. Move \`r--\` to go left. \`l++\` adds 1 to \`l\`. \`r--\` subtracts 1 from \`r\`.
+
+Two pointers scan a sorted array in O(N) time and O(1) space. Sorted means the values are in order. O(1) space means you use a fixed amount of extra memory.
+
+## When to use two pointers
+
+Use two pointers on sorted arrays and on palindromes. A palindrome reads the same forward and backward, such as "racecar". Two pointers remove the need for nested loops. A nested loop is a loop inside another loop.`,
+    exercise: `Check if two numbers in the sorted slice \`[]int{1, 3, 4, 8}\` sum to \`11\`. Use two pointers.
+
+1. Write \`l, r := 0, len(a)-1\` and \`target := 11\`.
+2. While \`l < r\`, add \`a[l] + a[r]\`. If the sum is less than \`target\`, write \`l++\`. If the sum is greater than \`target\`, write \`r--\`.
+3. Print \`found:\` and the result with \`fmt.Println("found:", found)\`.`,
+    hints: [
+      "Start with `l, r := 0, len(a)-1`. The slice is sorted.",
+      "Write `s := a[l] + a[r]`. Move `l++` if `s < target`. Move `r--` if `s > target`.",
+      "If `s == target`, write `found = true` and `break`. Print `found:` with `fmt.Println(\"found:\", found)`.",
+    ],
+    keyTakeaway: "Two pointers use O(1) extra space and remove nested loops for sorted arrays and palindromes.",
     starterCode: `package main
 
 import "fmt"
@@ -1056,10 +1207,28 @@ func main() {
     moduleId: "18-dsa-using-go",
     title: "Sliding window",
     slug: "sliding-window",
-    explanationMarkdown: `# Sliding window\n\n**Sliding window** maintains a contiguous subarray \`[l..r]\` in O(N) by adding the entering element and subtracting the leaving element.`,
-    exercise: `Find the maximum sum of any 2 consecutive elements in \`[]int{2, 1, 5, 1, 3}\` (\`6\`).`,
-    hints: ["Add `a[i]` and subtract `a[i-k]` once `i >= k`.", "Track `best`."],
-    keyTakeaway: "Sliding window turns O(N*K) subarray problems into O(N) single-pass scans.",
+    explanationMarkdown: `# Sliding window
+
+**Sliding window** keeps a window of nearby items in an array. A window is a contiguous subarray \`[l..r]\`. Contiguous means the items sit side by side, with no gaps. \`l\` is the left index. \`r\` is the right index.
+
+## How to use a sliding window
+
+Move the window along the array in O(N) time. Add the element that enters the window. Subtract the element that leaves the window. \`N\` is the number of items.
+
+## When to use a sliding window
+
+Use a sliding window for subarray problems. A subarray is a part of an array. A single pass means you scan the array once. Sliding window changes an O(N*K) problem to an O(N) problem. \`K\` is the window size.`,
+    exercise: `Find the maximum sum of any 2 consecutive elements in \`[]int{2, 1, 5, 1, 3}\`. The answer is \`6\`.
+
+1. Write \`a, k := []int{2, 1, 5, 1, 3}, 2\` and \`win, best := 0, 0\`.
+2. For each item, add \`a[i]\` to \`win\`. If \`i >= k\`, subtract \`a[i-k]\` from \`win\`.
+3. If \`i >= k-1\` and \`win > best\`, write \`best = win\`. Print \`max:\` and \`best\`.`,
+    hints: [
+      "Use a sliding window with `k := 2`. Track the window sum in `win` and the best sum in `best`.",
+      "Add `a[i]` to `win`. Subtract `a[i-k]` once `i >= k`.",
+      "Write `if i >= k-1 && win > best { best = win }`. Print with `fmt.Println(\"max:\", best)`.",
+    ],
+    keyTakeaway: "A sliding window scans the array once in O(N) time instead of O(N*K) time for subarray problems.",
     starterCode: `package main
 
 import "fmt"
@@ -1105,10 +1274,28 @@ func main() {
     moduleId: "18-dsa-using-go",
     title: "Prefix sums",
     slug: "prefix-sums",
-    explanationMarkdown: `# Prefix sums\n\nA **prefix sum** array \`pre[i+1] = pre[i] + a[i]\` answers any range sum \`sum(l..r)\` in **O(1)** time via \`pre[r+1] - pre[l]\`.`,
-    exercise: `Build prefix sums for \`[]int{2, 4, 6, 8}\` and query range \`[1..2]\` (\`10\`).`,
-    hints: ["Allocate `pre := make([]int, len(a)+1)`.", "Return `pre[3] - pre[1]`."],
-    keyTakeaway: "Precompute prefix sums once in O(N) to answer unlimited range-sum queries in O(1).",
+    explanationMarkdown: `# Prefix sums
+
+A **prefix sum** array stores running totals. Each new item adds to the total so far. \`pre[i+1] = pre[i] + a[i]\` fills the array. \`a[i]\` is one item in the input. \`pre[i]\` is the total of all items before \`a[i]\`.
+
+## How to build prefix sums
+
+Make \`pre\` one item longer than the input. Write \`pre := make([]int, len(a)+1)\`. The extra item at the start is \`0\`. Then loop over the input. For each item, write \`pre[i+1] = pre[i] + v\`. \`v\` is the current item. Building \`pre\` takes O(N) time. \`N\` is the number of items in the input.
+
+## How to get a range sum
+
+A range sum \`sum(l..r)\` is the sum of items from index \`l\` to index \`r\`, including both ends. Get it with \`pre[r+1] - pre[l]\`. You subtract the total before the range. What is left is the sum of the range. This takes **O(1)** time. O(1) means the work does not grow when the range gets longer. You can answer any number of range-sum questions this way, after you build \`pre\` once.`,
+    exercise: `Build prefix sums for \`[]int{2, 4, 6, 8}\`. Then get the sum of range \`[1..2]\`. The answer is \`10\`.
+
+1. Write \`a := []int{2, 4, 6, 8}\` and \`pre := make([]int, len(a)+1)\`.
+2. Loop with \`for i, v := range a\`. Write \`pre[i+1] = pre[i] + v\` in the loop.
+3. Print \`pre[3] - pre[1]\` with \`fmt.Println\`.`,
+    hints: [
+      "Use a prefix sum array `pre`. Make it one item longer than the input.",
+      "Allocate it with `pre := make([]int, len(a)+1)`. Fill it in a loop over `a`.",
+      "Write `pre[i+1] = pre[i] + v` in the loop. Print `pre[3]-pre[1]`, which is `10`.",
+    ],
+    keyTakeaway: "Build prefix sums once in O(N) time. Then each range sum takes O(1) time with `pre[r+1] - pre[l]`.",
     starterCode: `package main
 
 import "fmt"
@@ -1142,10 +1329,32 @@ func main() {
     moduleId: "18-dsa-using-go",
     title: "Hashing",
     slug: "hashing",
-    explanationMarkdown: `# Hashing\n\n\`hash/fnv\` provides fast non-cryptographic FNV-1a hashes for bucketing, consistent hashing, and bloom filters.`,
-    exercise: `Hash \`"levelupgo"\` using \`fnv.New32a()\` and print \`hash!=0: true\`.`,
-    hints: ["Import `\"hash/fnv\"`.", "Write bytes to `h := fnv.New32a()` and call `h.Sum32()`."],
-    keyTakeaway: "Use `hash/fnv` for fast hash partitioning and `crypto/sha256` for cryptographic integrity.",
+    explanationMarkdown: `# Hashing
+
+A **hash** is a number you get from data. The same data always gives the same hash number. Different data usually gives a different hash number.
+
+## How to hash in Go
+
+\`hash/fnv\` gives you fast FNV-1a hashes. FNV-1a is the name of one hash method. These hashes are **non-cryptographic**. Non-cryptographic means they are not made to be safe against attacks. They are fast, and that is enough for many jobs.
+
+Create a hash with \`fnv.New32a()\`. Write your data to it as bytes. Bytes are the raw numbers that make up the data. Then call \`Sum32()\` to get the hash as a 32-bit number.
+
+## When to use a hash
+
+Use \`hash/fnv\` for bucketing. Bucketing means you put each item in a group based on its hash. Use it also for consistent hashing and for bloom filters. A bloom filter is a data structure that tests if an item was seen before. It can say "maybe seen" or "definitely not seen".
+
+Use \`crypto/sha256\` when you need cryptographic integrity. Cryptographic integrity means you need to prove the data did not change, and an attacker cannot easily fake the hash.`,
+    exercise: `Hash \`"levelupgo"\` with \`fnv.New32a()\`. Print \`hash!=0:true\`.
+
+1. Import \`"fmt"\` and \`"hash/fnv"\`.
+2. Write \`h := fnv.New32a()\`. Write the bytes with \`h.Write([]byte("levelupgo"))\`.
+3. Print \`h.Sum32() != 0\` with \`fmt.Printf("hash!=0:%v\\n", ...)\`.`,
+    hints: [
+      "Use the `hash/fnv` package. Import `\"hash/fnv\"`.",
+      "Create the hash with `h := fnv.New32a()`. Write bytes to it with `h.Write([]byte(\"levelupgo\"))`.",
+      "Call `h.Sum32()`. Print `h.Sum32() != 0` with `fmt.Printf(\"hash!=0:%v\\n\", h.Sum32() != 0)`.",
+    ],
+    keyTakeaway: "Use `hash/fnv` for fast hash partitioning. Use `crypto/sha256` for cryptographic integrity.",
     starterCode: `package main
 
 import (
@@ -1179,10 +1388,35 @@ func main() {
     moduleId: "18-dsa-using-go",
     title: "Trees",
     slug: "trees",
-    explanationMarkdown: `# Trees\n\nA binary tree node holds \`Val\`, \`Left\`, and \`Right\`. Recursive traversals (preorder, inorder, postorder) visit every node in O(N) time.`,
-    exercise: `Compute the maximum depth of a 3-node binary tree (\`2\`).`,
-    hints: ["Return `0` if `n == nil`.", "Return `1 + max(depth(n.Left), depth(n.Right))`."],
-    keyTakeaway: "Most binary tree problems decompose cleanly into recursive divide-and-conquer on `Left` and `Right`.",
+    explanationMarkdown: `# Trees
+
+A **binary tree** is a tree where each node has at most two children. A node holds \`Val\`, \`Left\`, and \`Right\`. \`Val\` is the value in the node. \`Left\` points to the left child. \`Right\` points to the right child. A child pointer can be \`nil\`, which means there is no child on that side.
+
+## How to traverse a tree
+
+A **traversal** visits every node. You can visit nodes in preorder, inorder, or postorder. The order changes where you handle the current node:
+
+- Preorder: handle the node first, then go left, then go right.
+- Inorder: go left first, then handle the node, then go right.
+- Postorder: go left first, then go right, then handle the node.
+
+Each traversal visits every node once. All three take O(N) time. \`N\` is the number of nodes.
+
+## How recursion works on a tree
+
+Most binary tree problems split into the same problem on \`Left\` and on \`Right\`. You solve the left part, solve the right part, then combine the two results. This is divide-and-conquer. Divide-and-conquer means you split a problem into smaller parts, solve each part, then join the answers.`,
+    exercise: `Compute the maximum depth of a 3-node binary tree. The depth is \`2\`. Depth is the number of nodes on the longest path from the root to a leaf. The root is the top node. A leaf is a node with no children.
+
+1. Write \`TreeNode\` with \`Val int\` and \`Left, Right *TreeNode\`.
+2. Write \`depth(n *TreeNode) int\`. Return \`0\` if \`n == nil\`.
+3. For other nodes, return \`1 + max(depth(n.Left), depth(n.Right))\`.
+4. Build a root with value \`1\` and two children with values \`2\` and \`3\`. Print \`depth(root)\`.`,
+    hints: [
+      "Use recursion. A function that calls itself handles the left and right children.",
+      "Return `0` if `n == nil`. That is the empty tree case.",
+      "Write `return 1 + max(depth(n.Left), depth(n.Right))`.",
+    ],
+    keyTakeaway: "Split most binary tree problems into the left child and the right child. Solve each part with the same function, then combine the results.",
     starterCode: `package main
 
 import "fmt"
@@ -1232,10 +1466,31 @@ func main() {
     moduleId: "18-dsa-using-go",
     title: "Binary search trees",
     slug: "binary-search-trees",
-    explanationMarkdown: `# Binary search trees\n\nIn a **BST**, all left descendants are \`< node.Val\` and all right descendants are \`> node.Val\`—making search O(H) and inorder traversal sorted.`,
-    exercise: `Search a BST for \`7\` and print \`found=true\`.`,
-    hints: ["Go left if `target < n.Val`, right if `target > n.Val`."],
-    keyTakeaway: "Inorder traversal of a valid BST always yields elements in ascending sorted order.",
+    explanationMarkdown: `# Binary search trees
+
+A **binary search tree (BST)** is a binary tree with one order rule. All nodes in the left part are \`< node.Val\`. All nodes in the right part are \`> node.Val\`. A descendant is a node below the current node. \`node.Val\` is the value in the current node.
+
+## How to search a BST
+
+Start at the root. The root is the top node. Compare the target with \`n.Val\`. If they are equal, you found the value. If the target is smaller, go to the left child. If the target is larger, go to the right child. Repeat until you find the value or you reach \`nil\`. \`nil\` means you went past the last node, so the value is not in the tree.
+
+Search takes O(H) time. \`H\` is the height of the tree. Height is the number of levels on the longest path from the root to a leaf.
+
+## What inorder traversal gives you
+
+Inorder traversal means: go left, handle the node, then go right. On a valid BST, inorder traversal gives values in ascending sorted order. Ascending means smallest first, then larger, then largest.`,
+    exercise: `Search a BST for \`7\`. Print \`found=true\`.
+
+1. Write a \`BST\` type with \`Val int\` and \`Left, Right *BST\`.
+2. Write \`contains(n *BST, t int) bool\`. Loop while \`n != nil\`.
+3. Return \`true\` if \`t == n.Val\`. If \`t < n.Val\`, set \`n = n.Left\`. Else set \`n = n.Right\`.
+4. Build the tree with root \`5\`, left child \`2\`, and right child \`7\`. Print \`contains(root, 7)\`.`,
+    hints: [
+      "Use the BST order rule. Go left if the target is smaller. Go right if the target is larger.",
+      "Loop while `n != nil`. Write `if t < n.Val { n = n.Left } else { n = n.Right }`.",
+      "Write `if t == n.Val { return true }` first. Set `n = n.Left` for `target < n.Val`, and `n = n.Right` for `target > n.Val`.",
+    ],
+    keyTakeaway: "Inorder traversal of a valid BST always gives values in ascending sorted order.",
     starterCode: `package main
 
 import "fmt"
@@ -1299,10 +1554,33 @@ func main() {
     moduleId: "18-dsa-using-go",
     title: "Binary heaps",
     slug: "binary-heaps",
-    explanationMarkdown: `# Binary heaps\n\n\`container/heap\` provides an O(log N) min-heap or max-heap over any slice implementing \`heap.Interface\` (\`Len\`, \`Less\`, \`Swap\`, \`Push\`, \`Pop\`).`,
-    exercise: `Push \`5, 1, 3\` into an \`IntHeap\` using \`container/heap\` and pop the minimum (\`1\`).`,
-    hints: ["Call `heap.Init(&h)` and `heap.Pop(&h)`."],
-    keyTakeaway: "Implement the 5 methods of `heap.Interface` to get an O(log N) min/max heap in Go.",
+    explanationMarkdown: `# Binary heaps
+
+A **binary heap** stores items so the smallest or the largest item is easy to get first. A **min-heap** puts the smallest item first. A **max-heap** puts the largest item first. **Push** means add an item. **Pop** means remove and return the first item.
+
+## How to use a heap in Go
+
+\`container/heap\` gives you a min-heap or a max-heap over any slice. A slice is Go's list type. Your slice type must implement \`heap.Interface\`. That means you write five methods: \`Len\`, \`Less\`, \`Swap\`, \`Push\`, and \`Pop\`.
+
+- \`Len\` returns the number of items.
+- \`Less(i, j)\` returns \`true\` if item \`i\` should come before item \`j\`.
+- \`Swap(i, j)\` swaps items \`i\` and \`j\`.
+- \`Push(x)\` adds an item.
+- \`Pop()\` removes and returns an item.
+
+Push and pop take O(log N) time. \`N\` is the number of items. \`log N\` grows slowly when \`N\` grows.`,
+    exercise: `Push \`5, 1, 3\` into an \`IntHeap\`. Pop the minimum. The minimum is \`1\`.
+
+1. Write \`type IntHeap []int\`. Write the five methods of \`heap.Interface\` on it.
+2. In \`Less\`, write \`return h[i] < h[j]\` for a min-heap.
+3. Write \`h := &IntHeap{5, 1, 3}\`. Call \`heap.Init(h)\`.
+4. Print \`heap.Pop(h)\`.`,
+    hints: [
+      "Use `container/heap`. Implement the 5 methods of `heap.Interface` on `IntHeap`.",
+      "Write `Less` with `h[i] < h[j]` so the smallest item comes first.",
+      "Write `heap.Init(h)`. Then write `fmt.Println(\"min:\", heap.Pop(h))`.",
+    ],
+    keyTakeaway: "Implement the 5 methods of `heap.Interface`. Then you get a min-heap or max-heap with O(log N) push and pop in Go.",
     starterCode: `package main
 
 import (
@@ -1362,10 +1640,29 @@ func main() {
     moduleId: "18-dsa-using-go",
     title: "Priority queues",
     slug: "priority-queues",
-    explanationMarkdown: `# Priority queues\n\nA **priority queue** wraps \`container/heap\` with \`{Value, Priority}\` items so the highest-priority (or lowest-cost) task is always dequeued first.`,
-    exercise: `Pop tasks by lowest priority number from a priority queue and print \`jobA\`.`,
-    hints: ["Compare `pq[i].Prio < pq[j].Prio` in `Less`."],
-    keyTakeaway: "Priority queues built on `container/heap` power job schedulers, rate limiters, and Dijkstra's algorithm.",
+    explanationMarkdown: `# Priority queues
+
+A **priority queue** removes items in priority order, not in arrival order. Priority is a number you give each item. **Dequeue** means remove an item from the queue. The item with the highest priority, or the lowest cost, is dequeued first.
+
+## How to build a priority queue in Go
+
+A priority queue wraps \`container/heap\`. Each item holds a value and a priority, written as \`{Value, Priority}\`. \`Less\` decides the order. \`Less\` compares the priority numbers. Smaller priority number means the item comes out first in this lesson.
+
+## When to use a priority queue
+
+Use a priority queue for job schedulers. A job is a task to run. Use it also for rate limiters and for Dijkstra's algorithm. A rate limiter controls how many requests run at one time.`,
+    exercise: `Build a priority queue with \`jobB\` at priority \`5\` and \`jobA\` at priority \`1\`. Pop one item and print \`jobA\`. \`jobA\` has the lowest priority number. It comes out first.
+
+1. Write \`Item\` with \`Name string\` and \`Prio int\`. Write \`type PQ []Item\`.
+2. Write the five methods of \`heap.Interface\` on \`PQ\`. In \`Less\`, compare \`p[i].Prio < p[j].Prio\`.
+3. Write \`pq := &PQ{{"jobB", 5}, {"jobA", 1}}\`. Call \`heap.Init(pq)\`.
+4. Print \`heap.Pop(pq).(Item).Name\`.`,
+    hints: [
+      "Use `container/heap` to build the priority queue.",
+      "Compare priorities in `Less`. Write `p[i].Prio < p[j].Prio` so the lowest number comes first.",
+      "Write `heap.Init(pq)`. Print with `fmt.Println(heap.Pop(pq).(Item).Name)`.",
+    ],
+    keyTakeaway: "Priority queues built on `container/heap` run job schedulers, rate limiters, and Dijkstra's algorithm. The first item out has the highest priority or the lowest cost.",
     starterCode: `package main
 
 import (
@@ -1433,10 +1730,29 @@ func main() {
     moduleId: "18-dsa-using-go",
     title: "Tries",
     slug: "tries",
-    explanationMarkdown: `# Tries\n\nA **Trie (prefix tree)** stores strings character-by-character so prefix autocomplete and dictionary lookups run in **O(L)** time (independent of dictionary size).`,
-    exercise: `Insert \`"golang"\` into a Trie and verify \`StartsWith("go") == true\`.`,
-    hints: ["Each `TrieNode` holds `children [26]*TrieNode` and `end bool`."],
-    keyTakeaway: "Tries give O(word length) prefix lookups—ideal for autocomplete and IP/URL routing tables.",
+    explanationMarkdown: `# Tries
+
+A **Trie (prefix tree)** stores strings character by character. A **prefix** is the start of a string. For example, \`"go"\` is a prefix of \`"golang"\`. Each character is one step down the tree.
+
+## How a trie stores strings
+
+Each node holds child nodes for the next character. A node also has an \`end\` marker. The marker shows that a full word ends at that node. To insert a word, follow one node per character. Make a new node if the child does not exist yet.
+
+## When to use a trie
+
+Use a trie for prefix autocomplete. Autocomplete means the program suggests words as the user types. To find suggestions, follow the prefix characters down the tree. Also use a trie for dictionary lookups. A lookup takes **O(L)** time. \`L\` is the length of the word or prefix. The time does not depend on how many words are in the dictionary.`,
+    exercise: `Insert \`"golang"\` into a trie. Verify that \`StartsWith("go")\` is \`true\`.
+
+1. Write \`type Trie struct\` with \`ch [26]*Trie\` and \`end bool\`. \`ch\` holds the child for each letter \`a\` to \`z\`.
+2. Write \`Insert(w string)\`. For each character, use \`idx := w[i] - 'a'\` to get the child slot. Make the child if it is \`nil\`. Move to the child. At the end, set \`cur.end = true\`.
+3. Write \`StartsWith(p string)\`. Follow the prefix characters. Return \`false\` if a child is \`nil\`. Else return \`true\`.
+4. Insert \`"golang"\`. Print \`StartsWith("go")\`.`,
+    hints: [
+      "Each node holds `children [26]*TrieNode` and `end bool`. In the code here, the type is `Trie` with `ch [26]*Trie` and `end bool`.",
+      "Use `idx := w[i] - 'a'` for the child slot. Make `cur.ch[idx] = &Trie{}` if it is `nil`, then move with `cur = cur.ch[idx]`.",
+      "Set `cur.end = true` after the loop in `Insert`. In `StartsWith`, return `false` if `cur.ch[idx] == nil`.",
+    ],
+    keyTakeaway: "A trie looks up a prefix in O(word length) time, no matter how many words the dictionary holds. Use it for autocomplete and for IP/URL routing tables.",
     starterCode: `package main
 
 import "fmt"
@@ -1522,10 +1838,27 @@ func main() {
     moduleId: "18-dsa-using-go",
     title: "Graphs",
     slug: "graphs",
-    explanationMarkdown: `# Graphs\n\nIn Go, sparse graphs are represented cleanly as **adjacency lists** (\`map[int][]int\` or \`[][]int\`).`,
-    exercise: `Build an adjacency list for \`0 -> [1, 2]\` and print the neighbor count of node \`0\`.`,
-    hints: ["Use `adj := map[int][]int{0: {1, 2}}`.", "Print `len(adj[0])`."],
-    keyTakeaway: "Adjacency lists use O(V + E) space and are the standard graph representation in Go.",
+    explanationMarkdown: `# Graphs
+
+A **graph** is a set of nodes with edges between them. A node is one item in the graph. An edge is a connection from one node to another. Write \`0 -> 1\` to mean an edge from node \`0\` to node \`1\`. A **neighbor** is a node with an edge from the current node.
+
+## How to store a graph in Go
+
+A **sparse** graph has few edges. Sparse means most possible edges are not there. Store a sparse graph as an **adjacency list**. An adjacency list gives each node a list of its neighbors.
+
+In Go, write an adjacency list as \`map[int][]int\` or as \`[][]int\`. A map goes from a node number to its neighbor list. A slice of slices does the same thing, in node order. \`adj[0]\` is the neighbor list for node \`0\`. Its length, \`len(adj[0])\`, is the neighbor count.
+
+Adjacency lists use O(V + E) space. \`V\` is the number of nodes. \`E\` is the number of edges.`,
+    exercise: `Build an adjacency list for \`0 -> [1, 2]\`. Print the neighbor count of node \`0\`. The count is \`2\`.
+
+1. Write \`adj := map[int][]int{0: {1, 2}}\`.
+2. Print \`len(adj[0])\` with \`fmt.Println\`.`,
+    hints: [
+      "Use an adjacency list. Store the neighbors of node `0` in a map.",
+      "Write `adj := map[int][]int{0: {1, 2}}`.",
+      "Print `len(adj[0])` with `fmt.Println(\"neighbors:\", len(adj[0]))`.",
+    ],
+    keyTakeaway: "Adjacency lists use O(V + E) space. They are the standard way to store a graph in Go.",
     starterCode: `package main
 
 import "fmt"
@@ -1551,10 +1884,36 @@ func main() {
     moduleId: "18-dsa-using-go",
     title: "BFS",
     slug: "bfs",
-    explanationMarkdown: `# BFS\n\n**Breadth-First Search** uses a FIFO queue and \`visited\` set to explore nodes level-by-level—finding the shortest path in unweighted graphs.`,
-    exercise: `Run BFS from node \`0\` on \`0 -> 1 -> 2\` and print the visited count \`3\`.`,
-    hints: ["Mark `visited[0] = true` when enqueuing (not when dequeuing!)."],
-    keyTakeaway: "Mark nodes visited *upon enqueuing* in BFS so duplicate nodes aren't pushed into the queue.",
+    explanationMarkdown: `# BFS
+
+**Breadth-First Search (BFS)** explores a graph level by level. A level is one step further from the start node. BFS first visits all nodes at distance \`1\`, then all nodes at distance \`2\`, and so on.
+
+## How BFS works
+
+BFS uses a **FIFO queue**. FIFO means first in, first out: the node that enters the queue first leaves first. Enqueue means add a node to the queue. Dequeue means remove the front node from the queue.
+
+BFS also uses a \`visited\` set. Visited means the node is already in the queue or already done. Start by enqueuing the start node. Then take the front node out. Add each unvisited neighbor to the queue. Continue until the queue is empty.
+
+## When to use BFS
+
+Use BFS to find the shortest path in an unweighted graph. Unweighted means every edge has the same cost, usually \`1\`. Because BFS goes level by level, it reaches each node by a shortest path first.
+
+## Common mistake
+
+Mark a node visited when you enqueue it. Do not wait until you dequeue it. If you wait, the same node can enter the queue more than once.`,
+    exercise: `Run BFS from node \`0\` on \`0 -> 1 -> 2\`. Print the visited count. The count is \`3\`.
+
+1. Write \`adj := map[int][]int{0: {1}, 1: {2}}\`. Write the queue as \`q := []int{0}\`.
+2. Write \`vis := map[int]bool{0: true}\`. Mark node \`0\` visited when you enqueue it.
+3. Loop while the queue is not empty. Take \`u := q[0]\` and set \`q = q[1:]\`.
+4. For each neighbor \`v\`: if \`!vis[v]\`, set \`vis[v] = true\` and append \`v\` to \`q\`.
+5. Print \`len(vis)\`.`,
+    hints: [
+      "Use a FIFO queue and a `visited` set. Mark node `0` visited at the start.",
+      "Write `vis := map[int]bool{0: true}` and `q := []int{0}`. Mark `visited[0] = true` when enqueuing, not when dequeuing.",
+      "For each neighbor, write `if !vis[v] { vis[v] = true; q = append(q, v) }`.",
+    ],
+    keyTakeaway: "In BFS, mark a node visited when you enqueue it. This stops duplicate nodes from entering the queue.",
     starterCode: `package main
 
 import "fmt"
@@ -1604,10 +1963,33 @@ func main() {
     moduleId: "18-dsa-using-go",
     title: "DFS",
     slug: "dfs",
-    explanationMarkdown: `# DFS\n\n**Depth-First Search** explores as deep as possible along each branch before backtracking—great for cycle detection, connected components, and topological sort.`,
-    exercise: `Run recursive DFS from node \`0\` on \`0 -> [1, 2]\` and print \`visited=3\`.`,
-    hints: ["Check `if vis[u] { return }`.", "Set `vis[u] = true` and recurse on `adj[u]`."],
-    keyTakeaway: "DFS uses recursion (or an explicit slice stack) in O(V + E) time.",
+    explanationMarkdown: `# DFS
+
+**Depth-First Search (DFS)** explores as deep as possible along each branch. A branch is one path of edges from the start node. DFS keeps going deeper until it cannot go further. Then it **backtracks**. Backtracking means it returns to an earlier node and tries the next branch.
+
+## How DFS works
+
+DFS uses recursion, or it uses an explicit stack. Recursion means a function calls itself. A stack is a slice where you add and remove items at the end. The code in this lesson uses recursion.
+
+Mark each node visited before you go to its neighbors. If you reach a visited node again, return at once. This stops the search from looping forever.
+
+DFS takes O(V + E) time. \`V\` is the number of nodes. \`E\` is the number of edges.
+
+## When to use DFS
+
+Use DFS for cycle detection. A cycle is a path that comes back to a node already on the path. Use DFS also for connected components and for topological sort. A connected component is a group of nodes that are connected to each other.`,
+    exercise: `Run recursive DFS from node \`0\` on \`0 -> [1, 2]\`. Print \`visited=3\`.
+
+1. Write \`adj := map[int][]int{0: {1, 2}}\` and \`vis := map[int]bool{}\`.
+2. Write a recursive function \`dfs(u int)\`. First check \`if vis[u] { return }\`.
+3. Set \`vis[u] = true\`. Then call \`dfs(v)\` for each neighbor \`v\` in \`adj[u]\`.
+4. Call \`dfs(0)\`. Print \`len(vis)\`.`,
+    hints: [
+      "Use recursion. The function calls itself on each neighbor.",
+      "Check `if vis[u] { return }` first. Then set `vis[u] = true` and recurse on `adj[u]`.",
+      "Write `for _, v := range adj[u] { dfs(v) }`. Print with `fmt.Printf(\"visited=%d\\n\", len(vis))`.",
+    ],
+    keyTakeaway: "DFS uses recursion, or an explicit slice stack. It visits each node and edge once, in O(V + E) time.",
     starterCode: `package main
 
 import "fmt"
@@ -1657,9 +2039,38 @@ func main() {
     moduleId: "18-dsa-using-go",
     title: "Topological sorting",
     slug: "topological-sorting",
-    explanationMarkdown: `# Topological sorting\n\n**Kahn's algorithm** orders a Directed Acyclic Graph (DAG) by repeatedly dequeuing nodes with \`inDegree == 0\`—used in build systems and package dependency resolution.`,
-    exercise: `Topologically sort \`0 -> 1 -> 2\` using Kahn's algorithm and print \`[0 1 2]\`.`,
-    hints: ["Compute `indeg` for each node.", "Push `indeg == 0` nodes into queue, decrement neighbor `indeg` on pop."],
+    explanationMarkdown: `# Topological sorting
+
+**Topological sorting** puts the nodes of a directed graph in order. In this order, each node comes before the nodes it points to. A **Directed Acyclic Graph (DAG)** is a directed graph with no cycles. Directed means each edge points one way, written \`0 -> 1\`. Acyclic means no path comes back to its start node.
+
+## How Kahn's algorithm works
+
+**Kahn's algorithm** orders a DAG in steps:
+
+1. Compute \`indeg\` for each node. \`indeg\` is the in-degree: the number of edges that point to the node.
+2. Put every node with \`indeg == 0\` in a queue. Dequeue means remove the front node from the queue.
+3. Add the dequeued node to the output order.
+4. For each neighbor, subtract \`1\` from its \`indeg\`. If \`indeg\` becomes \`0\`, put the neighbor in the queue.
+5. Repeat until the queue is empty.
+
+## When to use topological sort
+
+Use it in build systems and in package dependency resolution. A build system runs steps in an order where each step runs after the steps it depends on. Package dependency resolution picks an install order for packages the same way.
+
+## How to check for a cycle
+
+If Kahn's algorithm outputs fewer than \`V\` nodes, the graph has a cycle. \`V\` is the number of nodes. A cycle means a dependency loop: node A needs node B, and node B needs node A, directly or through other nodes.`,
+    exercise: `Sort \`0 -> 1 -> 2\` with Kahn's algorithm. Print \`[0 1 2]\`.
+
+1. Write \`adj := [][]int{{1}, {2}, {}}\` and \`indeg := []int{0, 1, 1}\`.
+2. Write \`q := []int{0}\` for nodes with \`indeg == 0\`.
+3. Loop while the queue is not empty. Take the front node \`u\`, put it in \`order\`. For each neighbor \`v\`, write \`indeg[v]--\`.
+4. If \`indeg[v] == 0\`, append \`v\` to \`q\`. Print \`order\`.`,
+    hints: [
+      "Kahn's algorithm uses `indeg` for each node. Compute `indeg` for each node first.",
+      "Put nodes with `indeg == 0` in the queue. When you pop a node, decrement the `indeg` of each neighbor.",
+      "Write `q := []int{0}`. On pop, write `indeg[v]--` and append `v` to `q` if `indeg[v] == 0`.",
+    ],
     keyTakeaway: "If Kahn's algorithm outputs fewer than `V` nodes, the graph contains a dependency cycle.",
     starterCode: `package main
 
@@ -1714,10 +2125,34 @@ func main() {
     moduleId: "18-dsa-using-go",
     title: "Dijkstra's algorithm",
     slug: "dijkstras-algorithm",
-    explanationMarkdown: `# Dijkstra's algorithm\n\nDijkstra finds shortest paths from a source in a graph with **non-negative edge weights** in O((V + E) log V) using a min-heap.`,
-    exercise: `Compute shortest distance from \`0\` to \`2\` via \`0->1 (2)\`, \`1->2 (3)\`, \`0->2 (10)\` (\`5\`).`,
-    hints: ["Relax edges `if dist[u]+w < dist[v] { dist[v] = dist[u]+w }`."],
-    keyTakeaway: "Dijkstra greedily finalizes the closest unvisited vertex; never use it with negative edge weights.",
+    explanationMarkdown: `# Dijkstra's algorithm
+
+**Dijkstra's algorithm** finds shortest paths from a source node. The source is the start node. A path is a chain of edges from the source to another node. The shortest path has the smallest total cost.
+
+## How Dijkstra's algorithm works
+
+Each edge has a weight. The weight is the cost of that edge. Write \`0->1 (2)\` to mean an edge from \`0\` to \`1\` with weight \`2\`. Dijkstra's algorithm needs **non-negative** edge weights. Non-negative means each weight is \`0\` or more. No weight is below \`0\`.
+
+The algorithm keeps a distance for each node. \`dist[v]\` is the best distance found so far to node \`v\`. At each step, take the closest unvisited node. Mark it used. Then relax its edges. To relax an edge means: check if going through the current node gives a shorter distance. If \`dist[u]+w < dist[v]\`, set \`dist[v] = dist[u]+w\`. \`w\` is the edge weight.
+
+Dijkstra's algorithm takes O((V + E) log V) time when it uses a **min-heap**. A min-heap gives you the smallest distance first. \`V\` is the number of nodes. \`E\` is the number of edges.
+
+## Common mistake
+
+Never use Dijkstra's algorithm with negative edge weights. A negative weight is a cost below \`0\`. With negative weights, the closest unvisited node is not always final. The answer can be wrong.`,
+    exercise: `Compute the shortest distance from \`0\` to \`2\`. The edges are \`0->1 (2)\`, \`1->2 (3)\`, and \`0->2 (10)\`. The shortest distance is \`5\`.
+
+1. Write \`dist := []int{0, inf, inf}\` with \`inf = 1 << 30\`. \`inf\` means a very large number: no path found yet.
+2. Write \`used := make([]bool, 3)\` to mark finished nodes.
+3. Repeat \`3\` times. Find the closest unused node \`u\`. Set \`used[u] = true\`.
+4. For each edge \`e\` from \`u\`, relax it: if \`dist[u]+e.w < dist[e.to]\`, set \`dist[e.to] = dist[u] + e.w\`.
+5. Print \`dist[2]\`.`,
+    hints: [
+      "Keep a `dist` value for each node. At each step, take the closest unused node.",
+      "Relax each edge from that node. Check if the new distance is smaller than the stored distance.",
+      "Write `if dist[u]+w < dist[v] { dist[v] = dist[u]+w }`. In the code, use `dist[u]+e.w` and `dist[e.to]`.",
+    ],
+    keyTakeaway: "Dijkstra's algorithm finalizes the closest unvisited node at each step. Never use it with negative edge weights.",
     starterCode: `package main
 
 import "fmt"
@@ -1781,10 +2216,37 @@ func main() {
     moduleId: "18-dsa-using-go",
     title: "Dynamic programming",
     slug: "dynamic-programming",
-    explanationMarkdown: `# Dynamic programming\n\n**Dynamic programming (DP)** caches overlapping subproblem results (top-down memoization or bottom-up tabulation) to turn exponential recursion into polynomial time.`,
-    exercise: `Solve Climbing Stairs for \`n = 5\` (\`8\` ways) using bottom-up DP in O(1) space.`,
-    hints: ["Initialize `a, b := 1, 1`.", "Update `a, b = b, a+b` in a loop."],
-    keyTakeaway: "Bottom-up DP often reduces both time to O(N) and space to O(1).",
+    explanationMarkdown: `# Dynamic programming
+
+**Dynamic programming (DP)** saves the results of smaller problems. A **subproblem** is a smaller form of the main problem. Overlapping subproblems means the same subproblem comes up again and again.
+
+## How DP saves work
+
+Without saving, recursion solves the same subproblem many times. The number of calls grows very fast. This is exponential time. Exponential means the work grows by multiplying, not by adding.
+
+DP saves each result, then reuses the saved result. This turns exponential recursion into polynomial time. Polynomial time means the work grows like \`N\`, \`N\` squared, and similar forms. It is far slower growth than exponential.
+
+There are two ways to save results:
+
+- **Top-down memoization:** solve the main problem first. When a subproblem comes up, save its result in a table. Next time, reuse the saved result.
+- **Bottom-up tabulation:** solve the smallest subproblems first. Fill a table in order, from small to large. Each new answer uses answers already in the table.
+
+## When to use DP
+
+Use DP when subproblems overlap. Bottom-up DP often reduces time to O(N) and space to O(1). O(1) space means the extra memory does not grow with the input.`,
+    exercise: `Solve Climbing Stairs for \`n = 5\` with bottom-up DP. The answer is \`8\` ways. Use O(1) space.
+
+Climbing Stairs counts the ways to climb \`n\` stairs. Each step moves up \`1\` or \`2\` stairs.
+
+1. Write \`a, b := 1, 1\`. \`b\` holds the current answer.
+2. Loop with \`for i := 2; i <= 5; i++\`. In the loop, write \`a, b = b, a+b\`.
+3. Print \`b\`.`,
+    hints: [
+      "Use bottom-up DP. Keep only the last two values, so space stays O(1).",
+      "Initialize `a, b := 1, 1`.",
+      "Update `a, b = b, a+b` in a loop from `2` to `5`. Print `b` with `fmt.Println(\"ways:\", b)`.",
+    ],
+    keyTakeaway: "Bottom-up DP often reduces time to O(N) and space to O(1). Save each result once, then reuse it.",
     starterCode: `package main
 
 import "fmt"
@@ -1816,10 +2278,34 @@ func main() {
     moduleId: "18-dsa-using-go",
     title: "Greedy algorithms",
     slug: "greedy-algorithms",
-    explanationMarkdown: `# Greedy algorithms\n\n**Greedy algorithms** make the locally optimal choice at each step (e.g., sorting intervals by end time to schedule the maximum non-overlapping meetings).`,
-    exercise: `Select the minimum coins from \`[25, 10, 5, 1]\` to make \`41\` cents (\`4\` coins: 25+10+5+1).`,
-    hints: ["Take `amount / c` coins for each coin from largest to smallest."],
-    keyTakeaway: "Greedy works when a problem has optimal substructure and the greedy-choice property (always verify with a counterexample!).",
+    explanationMarkdown: `# Greedy algorithms
+
+A **greedy algorithm** makes the best choice at each step. It does not look ahead. **Locally optimal** means best right here, at this one step. It may or may not be best for the whole problem.
+
+## Example: scheduling meetings
+
+Sort intervals by end time. Then take each meeting that does not overlap with the last meeting you took. An interval is a start time and an end time. Non-overlapping means the meetings do not share any time. This greedy choice gives the maximum number of non-overlapping meetings.
+
+## When a greedy algorithm works
+
+Greedy works when a problem has two properties:
+
+- **Optimal substructure:** the best overall answer contains the best answers for its smaller parts.
+- **Greedy-choice property:** the best choice at the first step is part of the best overall answer.
+
+Always verify a greedy algorithm with a counterexample. A counterexample is one case where the greedy choice gives the wrong answer. If you find one, greedy does not work for that problem.`,
+    exercise: `Use the fewest coins from \`[25, 10, 5, 1]\` to make \`41\` cents. The answer is \`4\` coins: \`25+10+5+1\`.
+
+1. Write \`amount, count := 41, 0\`.
+2. Loop over the coins from largest to smallest: \`[]int{25, 10, 5, 1}\`.
+3. For each coin \`c\`, add \`amount / c\` to \`count\`. Then write \`amount %= c\` to keep the amount left.
+4. Print \`count\`.`,
+    hints: [
+      "Use a greedy algorithm. Take as many large coins as you can, then move to smaller coins.",
+      "For each coin `c` from largest to smallest, take `amount / c` coins.",
+      "Write `count += amount / c` and then `amount %= c`. Print with `fmt.Println(\"coins:\", count)`.",
+    ],
+    keyTakeaway: "Greedy works when a problem has optimal substructure and the greedy-choice property. Always verify with a counterexample.",
     starterCode: `package main
 
 import "fmt"
@@ -1853,10 +2339,35 @@ func main() {
     moduleId: "18-dsa-using-go",
     title: "Union Find / Disjoint Set Union",
     slug: "union-find-disjoint-set-union",
-    explanationMarkdown: `# Union Find / Disjoint Set Union\n\n**Union-Find (DSU)** tracks connected components with **path compression** and **union by rank** in nearly O(1) amortized time per operation (\`α(N)\`).`,
-    exercise: `Union \`(0, 1)\` and \`(1, 2)\` in a 4-node DSU and verify \`find(0) == find(2)\`.`,
-    hints: ["Initialize `parent[i] = i`.", "Use path compression `parent[x] = find(parent[x])`."],
-    keyTakeaway: "Union-Find is the fastest structure for dynamic connectivity and Kruskal's MST.",
+    explanationMarkdown: `# Union Find / Disjoint Set Union
+
+**Union-Find (DSU)** tracks connected components. A **connected component** is a group of nodes that are connected to each other, directly or through other nodes. **Union** means join two components into one. **Find** means: which component is this node in?
+
+## How Union-Find works
+
+Each node starts in its own component. \`parent[i] = i\` sets that up. The parent of a node is the next node on the path to the component's root. The root is the top node of the component. The root's parent is itself.
+
+\`find(x)\` follows parent links to the root. **Path compression** makes later finds faster. When you find the root, you point each node on the path straight to the root. The code writes this as \`parent[x] = find(parent[x])\`.
+
+**Union by rank** keeps trees shallow. A shallow tree has few levels, so \`find\` is fast. Rank is a number that tracks the size or height of a tree. Union joins the smaller tree under the larger one.
+
+Each operation takes nearly O(1) **amortized** time. Amortized means the average cost over many operations is nearly O(1), even if one operation costs more. The exact cost is \`α(N)\`. \`α(N)\` grows extremely slowly. \`N\` is the number of nodes.
+
+## When to use Union-Find
+
+Use Union-Find for dynamic connectivity. Dynamic means the connections change over time: edges appear, and you must answer "are these two nodes connected now?" Also use it for Kruskal's MST. An MST is a minimum spanning tree: a set of edges that connects all nodes with the smallest total weight and no cycles.`,
+    exercise: `In a 4-node DSU, union \`(0, 1)\` and \`(1, 2)\`. Verify that \`find(0) == find(2)\`. Print \`connected=true\`.
+
+1. Write \`p := []int{0, 1, 2, 3}\`. Each node is its own parent at the start.
+2. Write \`find(x int) int\`. If \`p[x] != x\`, set \`p[x] = find(p[x])\`. Return \`p[x]\`. This is path compression.
+3. Write \`union(a, b int)\`. Set \`p[find(a)] = find(b)\`.
+4. Call \`union(0, 1)\` and \`union(1, 2)\`. Print \`find(0) == find(2)\`.`,
+    hints: [
+      "Use Union-Find. Start with each node in its own component.",
+      "Initialize `parent[i] = i` for each node. In the code, write `p := []int{0, 1, 2, 3}`.",
+      "Use path compression with `parent[x] = find(parent[x])`. In the code, write `p[x] = find(p[x])`.",
+    ],
+    keyTakeaway: "Union-Find is the fastest structure for dynamic connectivity and Kruskal's MST, at nearly O(1) amortized time per operation.",
     starterCode: `package main
 
 import "fmt"
@@ -1902,12 +2413,31 @@ func main() {
     moduleId: "18-dsa-using-go",
     title: "Bit manipulation",
     slug: "bit-manipulation",
-    explanationMarkdown: `# Bit manipulation\n\nClassic bit tricks in Go (\`math/bits\` also ships hardware-accelerated \`OnesCount\`, \`TrailingZeros\`, \`LeadingZeros\`):
-- \`n & (n - 1)\` clears the lowest set bit (and tests power-of-two!)
-- \`a ^ a == 0\` cancels duplicate pairs in XOR`,
-    exercise: `Find the single unique number in \`[]int{4, 1, 2, 1, 2}\` using XOR (\`4\`).`,
-    hints: ["XOR every number into `res := 0` (`res ^= n`)."],
-    keyTakeaway: "Use `math/bits` for portable, CPU-intrinsic bit operations and XOR for O(1)-space pair cancellation.",
+    explanationMarkdown: `# Bit manipulation
+
+**Bit manipulation** means you work with the individual bits of a number. A bit is one \`0\` or \`1\` inside a number. In Go, \`&\` is AND, \`|\` is OR, \`^\` is XOR, and \`~\` is NOT. Each operator works bit by bit on two numbers.
+
+## Common bit tricks
+
+- \`n & (n - 1)\` clears the lowest set bit. The lowest set bit is the rightmost \`1\` in the number. Clearing means setting that bit to \`0\`. You can also use this to test if \`n\` is a power of two. A power of two is \`1, 2, 4, 8, 16, ...\`. If \`n & (n-1) == 0\`, then \`n\` is a power of two.
+- \`a ^ a == 0\` is always \`true\`, for any \`a\`. XOR cancels duplicate pairs. Two equal numbers XOR to \`0\`. So if every number appears twice except one, XOR of all numbers gives the single number.
+
+## How to use math/bits
+
+\`math/bits\` ships \`OnesCount\`, \`TrailingZeros\`, and \`LeadingZeros\`. These functions are **hardware-accelerated**. Hardware-accelerated means the CPU (the main chip) does the work with a built-in instruction. \`OnesCount\` counts the \`1\` bits. \`TrailingZeros\` counts the \`0\` bits at the low end. \`LeadingZeros\` counts the \`0\` bits at the high end.`,
+    exercise: `Find the single unique number in \`[]int{4, 1, 2, 1, 2}\` using XOR. The answer is \`4\`.
+
+In this list, every number appears twice except \`4\`. Pairs cancel out in XOR. Only \`4\` is left.
+
+1. Write \`res := 0\`.
+2. Loop over \`[]int{4, 1, 2, 1, 2}\`. For each \`n\`, write \`res ^= n\`.
+3. Print \`res\`.`,
+    hints: [
+      "Use XOR. Duplicate pairs cancel, so only the single number is left.",
+      "Start with `res := 0`. XOR every number into it.",
+      "Write `res ^= n` for each `n`. Print with `fmt.Println(\"single:\", res)`.",
+    ],
+    keyTakeaway: "Use `math/bits` for portable bit operations that run as CPU instructions. Use XOR for O(1)-space pair cancellation.",
     starterCode: `package main
 
 import "fmt"

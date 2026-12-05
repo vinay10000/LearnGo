@@ -8,9 +8,9 @@ export const MODULE_07_LESSONS: Lesson[] = [
     slug: "introduction-to-pointers",
     explanationMarkdown: `# Introduction to Pointers
 
-A function needs to change a value that belongs to its caller. You pass the value in, the function changes its copy, and the caller sees nothing. That is how Go works by default, and most of the time it is exactly what you want. The day it is not, you need a pointer.
+A pointer is a variable that holds a memory address. The address is where another value is stored. You use the pointer to read or write that value.
 
-A pointer is a variable that holds a memory address. That is the whole idea. The address tells you where another value sits, and Go lets you read and write that value through it.
+By default, a function gets a copy of a value. If the function changes its copy, the caller does not see the change. A pointer lets the function change the original value.
 
 | Symbol | Name | What it does | Example |
 | :--- | :--- | :--- | :--- |
@@ -28,56 +28,56 @@ fmt.Println(*p)  // 42
 fmt.Println(x)   // 99
 \`\`\`
 
-## A pointer is a second name for the same value
+## What a pointer does
 
-\`x\` and \`p\` are two different variables. \`x\` holds 42. \`p\` holds the address where 42 lives. When you write \`*p = 99\`, you are not changing \`p\`. You are walking to the address \`p\` holds and changing the value stored there.
+\`x\` holds 42. \`p\` holds the address of \`x\`. When you write \`*p = 99\`, you change the value at that address. You do not change \`p\` itself.
 
-That is why the change shows up in \`x\`. There is only one 42 in memory, and both names lead to it.
+The change shows in \`x\` because \`p\` points to \`x\`.
 
 \`\`\`go
 fmt.Println(p)  // 0xc000012345, some address
 fmt.Println(&p) // the address of the pointer itself
 \`\`\`
 
-Reading \`&p\` gives you a pointer to a pointer. It is legal, and you almost never need it. The important part is that a pointer is a normal value: you can copy it, pass it to a function, and return it.
+\`&p\` is the address of the pointer itself. It gives you a pointer to a pointer. You rarely need it. A pointer is a normal value. You can copy it, pass it to a function, and return it.
 
-## Go has no pointer arithmetic
+## Go does not allow pointer arithmetic
 
-In C you can add to a pointer to walk through an array. Go forbids that. \`p++\` does not compile, and you cannot index off a pointer. Every pointer must point at a real value of the right type.
+In C, you can add to a pointer to move through an array. Go does not allow this. \`p++\` does not compile. You cannot use a pointer to index into values. Every pointer must point at a real value of the right type.
 
-That one restriction removes most of the memory bugs pointers are known for. You cannot drift past the end of a buffer by accident, because the language will not let you move the pointer at all.
+This prevents a pointer from moving past the end of a buffer by mistake.
 
-## When a pointer earns its place
+## When to use a pointer
 
 - The function must change the caller's value.
-- The value is a large struct and copying it on every call is wasteful.
+- The value is a large struct. Copying it on every call copies a lot of data.
 - The value is optional, and \`nil\` means "not set".
 
-For a small read-only number, pass the value. A pointer there adds a layer of indirection and buys you nothing in return.
+For a small read-only number, pass the value. A pointer adds a level of indirection and gives no benefit.
 
-> **Gotcha:** a pointer that points at nothing is \`nil\`. Reading \`*p\` when \`p\` is \`nil\` panics at runtime, and the message is \`invalid memory address or nil pointer dereference\`.
+> **Gotcha:** A pointer that points at nothing is \`nil\`. \`*p\` when \`p\` is \`nil\` panics at runtime. The message is \`invalid memory address or nil pointer dereference\`.
 
-Dereferencing is the tool. It is safe when you know the pointer holds a real address, and it is a crash when you do not. Check for \`nil\` at the edge where the pointer enters your code, then use it freely after that.`,
-    exercise: `A config loader starts with a default timeout of \`42\` seconds. Another part of the program has to raise it to \`99\`, and it must change the existing value instead of returning a new one.
+Dereferencing is safe when the pointer holds a real address. It crashes when it does not. Check for \`nil\` where the pointer enters your code. Then use the pointer.`,
+    exercise: `Write code that changes \`x\` through a pointer.
 
 1. Start with \`x := 42\`.
-2. Take its address into a pointer called \`p\`.
+2. Write \`p := &x\` to take the address of \`x\`.
 3. Write \`99\` through the pointer with \`*p = 99\`.
 4. Print \`x\` with \`fmt.Printf("x=%d\\n", x)\`.
 
-Do not assign to \`x\` a second time. The only write to the value goes through \`p\`. If the program prints 99, the pointer did its job.
+Do not assign to \`x\` a second time. The only write to the value goes through \`p\`.
 
 \`\`\`
 Expected output:
 x=99
 \`\`\``,
     hints: [
-      "A pointer holds an address. The `&` operator gives you the address of an existing variable.",
-      "Write `p := &x` to point at `x`, then `*p = 99` to store through the pointer.",
-      "Print the original variable, not the pointer. The star is for reading the value, so `fmt.Printf(\"x=%d\\n\", x)`.",
+      "Use `&x` to get the address of `x`. Store it in `p` with `p := &x`.",
+      "Write `*p = 99` to write 99 through the pointer.",
+      "`fmt.Printf(\"x=%d\\n\", x)` prints the value of `x`.",
     ],
     keyTakeaway:
-      "A pointer stores an address, and `*p` reads or writes the value at that address. Go gives you that power while refusing pointer arithmetic.",
+      "A pointer stores an address, and `*p` reads or writes the value at that address.",
     starterCode: `package main
 
 import "fmt"
@@ -111,9 +111,9 @@ func main() {
     slug: "pointer-declaration",
     explanationMarkdown: `# Pointer Declaration
 
-Declaring an int gives you zero. Declaring a string gives you an empty string. Declaring a pointer gives you \`nil\`, and \`nil\` is not a value you can use. It is the absence of one.
+A pointer declaration creates a pointer variable. The zero value of a pointer is \`nil\`. \`nil\` means the pointer does not point at any value yet.
 
-That difference catches people early. A fresh pointer is not ready. It is an empty slot waiting for an address.
+An \`int\` starts at 0. A \`string\` starts as an empty string. A pointer starts as \`nil\`. You cannot read or write through a \`nil\` pointer.
 
 | Declaration | Type | Starting value |
 | :--- | :--- | :--- |
@@ -131,9 +131,9 @@ p = &v            // now p points at v
 fmt.Println(*p)   // 7
 \`\`\`
 
-## The star belongs to the type
+## What \`*T\` means
 
-\`*int\` is one thing in your head: "pointer to int". The star is not multiplication, and it does not stick to the variable name. \`var p *int\` and \`var q *int\` declare two values of the same type.
+\`*int\` is one type. It means pointer to int. The star is part of the type. It is not multiplication. It does not stick to the variable name. \`var p *int\` and \`var q *int\` declare two values of the same type.
 
 You can also write the type without a variable:
 
@@ -143,11 +143,11 @@ q := new(int)       // a pointer to a zeroed int, never nil
 fmt.Println(*q)     // 0
 \`\`\`
 
-\`new(int)\` allocates the int for you and hands back its address. That is the difference between a pointer that points at nothing and one that points at a real zero.
+\`new(int)\` creates a new \`int\` and returns its address. The pointer is not \`nil\`. It points at an \`int\` with the value 0.
 
-## The zero value is nil, so guard it
+## Common mistake: using a nil pointer
 
-A nil pointer is not an error by itself. It is a normal zero value, the same way 0 is a normal zero for an int. The error is dereferencing it before it points anywhere.
+A \`nil\` pointer is a normal zero value. It is not an error by itself. 0 is the zero value for \`int\`. \`nil\` is the zero value for a pointer. The error is dereferencing a \`nil\` pointer.
 
 \`\`\`go
 var p *int
@@ -158,25 +158,25 @@ if p != nil {
 }
 \`\`\`
 
-This is why functions that can fail often return a pointer. A \`*User\` that is \`nil\` means "no user found", and the caller has to check.
+Functions that can fail often return a pointer. A \`*User\` that is \`nil\` means "no user found". The caller must check for \`nil\`.
 
-## Declaration style
+## How to declare a pointer
 
-Inside a function, \`p := &v\` is the normal form. You declare and point in one line, and the type is inferred as \`*int\` from \`v\`.
+Inside a function, \`p := &v\` is the normal form. You declare \`p\` and point it at \`v\` in one line. Go infers the type \`*int\` from \`v\`.
 
-Use \`var p *int\` when you need the variable to exist before you know what it will point at. It is common when a value gets filled in later by a loop or a decoder. At package level you must use \`var\`, because the short form only works inside a function.
+Use \`var p *int\` when the variable must exist before you know what it will point at. Use it when a value is filled in later by a loop or a decoder. At package level you must use \`var\`. The short form \`:= \` only works inside a function.
 
-> **Gotcha:** \`var p *int\` followed by \`*p = 5\` compiles and then panics. There is no int behind the pointer yet. Allocate one first with \`p = new(int)\` or point it at an existing variable.
+> **Gotcha:** \`var p *int\` followed by \`*p = 5\` compiles and then panics. There is no \`int\` behind the pointer yet. Create one first with \`p = new(int)\`, or point \`p\` at an existing variable.
 
-Read a declaration from the variable outward: \`p\` is a pointer to an int. Once you can say that sentence, the syntax stops looking strange.`,
-    exercise: `A settings loader receives an optional limit. Before it reads the limit, it checks whether one was supplied at all.
+Read a declaration like this: \`p\` is a pointer to an \`int\`.`,
+    exercise: `Write code that declares a pointer, checks for \`nil\`, and then points it at a value.
 
 1. Declare \`var p *int\`. It starts as \`nil\`.
 2. Print the check for nil exactly as \`isNil: true\`.
-3. Create \`v := 7\` and point \`p\` at it.
+3. Create \`v := 7\` and point \`p\` at it with \`p = &v\`.
 4. Print the value behind the pointer as \`val: 7\`.
 
-Both lines use \`fmt.Println\` with the label followed by the value, so the output has one line per check.
+Use \`fmt.Println\` for both lines. Put the label first, then the value.
 
 \`\`\`
 Expected output:
@@ -184,12 +184,12 @@ isNil: true
 val: 7
 \`\`\``,
     hints: [
-      "The zero value of every pointer type is `nil`. An uninitialized `var p *int` is not a pointer to zero, it points at nothing.",
-      "Compare with `p == nil`, then assign an address with `p = &v` and read it back with `*p`.",
-      "Print both labels with `fmt.Println(\"isNil:\", p == nil)` and `fmt.Println(\"val:\", *p)`.",
+      "The zero value of a pointer is `nil`. `var p *int` starts as `nil`.",
+      "Check with `p == nil`. Point at a value with `p = &v`. Read it with `*p`.",
+      "`fmt.Println(\"isNil:\", p == nil)` and `fmt.Println(\"val:\", *p)`.",
     ],
     keyTakeaway:
-      "`*T` is the type of a pointer to `T`, and its zero value is `nil`. A nil pointer is not an error until you dereference it.",
+      "`*T` is the type of a pointer to `T`, and its zero value is `nil`.",
     starterCode: `package main
 
 import "fmt"
@@ -225,7 +225,7 @@ func main() {
     slug: "address-operator",
     explanationMarkdown: `# Address Operator (&)
 
-You have a name in a variable and a function that needs to change it. Passing the string gives the function a copy. To hand over the location instead, you need the address, and \`&\` is how you ask for it.
+The \`&\` operator gives you the address of a variable. The result is a pointer. A function that must change the original value takes the pointer instead of a copy.
 
 | Expression | Result | Allowed |
 | :--- | :--- | :--- |
@@ -243,9 +243,9 @@ fmt.Println(ptr)   // 0xc000010250
 fmt.Println(*ptr)  // Gopher
 \`\`\`
 
-## & gives you a pointer, not a copy
+## What the address operator returns
 
-The type \`&\` produces matches the thing you point at. Take the address of a \`string\` and you get a \`*string\`. Take the address of an \`int\` and you get a \`*int\`. There is no separate conversion step.
+\`&\` returns a pointer to the value you point at. The address of a \`string\` is a \`*string\`. The address of an \`int\` is a \`*int\`. You do not need a conversion.
 
 \`\`\`go
 count := 3
@@ -253,9 +253,9 @@ p := &count
 fmt.Printf("%T\\n", p) // *int
 \`\`\`
 
-That pointer now shares the variable. Writing \`*p = 10\` changes \`count\`, because there is only one int and both names reach it.
+The pointer points at the variable. \`*p = 10\` changes \`count\`, because there is only one \`int\` and both \`p\` and \`count\` reach it.
 
-## Composite literals already have a home
+## How to take the address of a struct literal
 
 Go lets you take the address of a struct literal directly:
 
@@ -263,13 +263,13 @@ Go lets you take the address of a struct literal directly:
 user := &User{Name: "Ada", Role: "guest"}
 \`\`\`
 
-This allocates the struct and returns a pointer to it in one line. It is the normal way to build a struct pointer, and it beats writing \`var u User\` and then \`&u\` unless you need the value form for something else.
+This creates the struct and returns a pointer to it in one line. It is the normal way to create a struct pointer. Use it instead of \`var u User\` and then \`&u\`, unless you need the value form for something else.
 
-## Some expressions do not have an address
+## Values that have no address
 
-A constant has no home in memory, so \`&42\` cannot compile. The value exists only in the instruction that uses it.
+A constant has no address in memory, so \`&42\` does not compile.
 
-Map entries are the other common surprise. A map can grow and move its storage, so Go will not hand you a stable address for one entry. Copy the value out, change it, and put it back:
+Map entries also have no address. A map can grow and move its storage. Copy the value out, change it, and put it back:
 
 \`\`\`go
 m := map[string]int{"a": 1}
@@ -278,31 +278,31 @@ v++
 m["a"] = v
 \`\`\`
 
-Slice elements are fine: \`&s[0]\` is legal, because the backing array of a slice does not move in the same way.
+Slice elements do have an address. \`&s[0]\` is legal, because the backing array of a slice does not move in the same way.
 
-## Do not print the address when you want the value
+## Common mistake: printing the address instead of the value
 
-\`fmt.Println(ptr)\` prints a hex address like \`0xc000010250\`. That number means nothing to a reader and changes on every run. When you want the content, dereference it: \`fmt.Println(*ptr)\`.
+\`fmt.Println(ptr)\` prints a hex address like \`0xc000010250\`. The address changes on every run. To print the value, dereference the pointer: \`fmt.Println(*ptr)\`.
 
-> **Gotcha:** the address of a local variable is still valid after the function returns. Go moves that variable to the heap when it has to, so \`&\` never leaves you with a pointer to a dead stack frame.
+> **Gotcha:** The address of a local variable is still valid after the function returns. Go moves that variable to the heap when it has to. \`&\` never leaves you with a pointer to a dead stack frame.
 
-Use \`&\` when a function needs to change the original, or when copying the value is too expensive. Otherwise pass the value and keep the code simple.`,
-    exercise: `You are writing a small debug helper. It has to show the type of the pointer that wraps a string, plus the string itself.
+Use \`&\` when a function must change the original, or when copying the value is too expensive. Otherwise pass the value.`,
+    exercise: `Write code that takes the address of a string and prints the pointer type and the string.
 
 1. Create \`name := "Gopher"\`.
 2. Take its address with \`&\` and store it in \`ptr\`.
-3. Print the pointer's type with \`%T\` and the string with \`%s\`, separated by a single space.
+3. Print the pointer type with \`%T\` and the string with \`%s\`, separated by a single space.
 
-The type Go reports for a pointer to a string is \`*string\`. The expected line shows both parts.
+The type of a pointer to a string is \`*string\`.
 
 \`\`\`
 Expected output:
 *string Gopher
 \`\`\``,
     hints: [
-      "`&name` produces a pointer whose type matches the variable. For a string that type is `*string`.",
-      "Store it first with `ptr := &name`, then read the value back with `*ptr`.",
-      "Use `fmt.Printf(\"%T %s\\n\", ptr, *ptr)` so the type and the value share one line.",
+      "Use `&name` to get the address. The type is `*string`.",
+      "Store it with `ptr := &name`. Read the value with `*ptr`.",
+      "`fmt.Printf(\"%T %s\\n\", ptr, *ptr)` prints the type and the value on one line.",
     ],
     keyTakeaway:
       "`&x` produces a `*T` that points at `x`. You can take the address of variables and composite literals, but not of constants or map entries.",
@@ -337,7 +337,7 @@ func main() {
     slug: "dereferencing",
     explanationMarkdown: `# Dereferencing
 
-A pointer on its own is a number that happens to be an address. Printing it gives you something like \`0xc000012345\`, which tells you nothing about the data. Dereferencing is how you get from the address back to the value.
+Dereferencing means using \`*p\` to read or write the value at the address in \`p\`. \`p\` alone is the address. \`*p\` is the value at that address.
 
 | Code | What happens |
 | :--- | :--- |
@@ -356,37 +356,37 @@ fmt.Println(*p) // 10
 fmt.Println(x)  // 20
 \`\`\`
 
-## The star reads and the star writes
+## How \`*p\` reads and writes
 
-On the right side of \`=\`, \`*p\` is a value. On the left side, it is a destination. The same three characters do both jobs, and Go knows which one you mean from the position.
+On the right side of \`=\`, \`*p\` is a value to read. On the left side, \`*p\` is the place to write. Go knows which one you mean from the position.
 
 \`\`\`go
 total := *p + 5 // read
 *p = total      // write
 \`\`\`
 
-Notice that \`*p\` is not a copy of \`x\` that you can modify in place. It is a live view. Any write through it is a write to \`x\`.
+\`*p\` is not a copy of \`x\`. It is the value itself. A write through \`*p\` writes to \`x\`.
 
-## A swap without a temporary variable
+## How to swap two values
 
-Go evaluates the right side of an assignment before it writes anything. That makes this swap work:
+Go reads the right side of an assignment before it writes anything. That makes this swap work:
 
 \`\`\`go
 *x, *y = *y, *x
 \`\`\`
 
-Both values are read first, then both are stored. No temporary variable, no half-swapped state. The same rule is why \`a, b = b, a\` works for plain variables.
+Go reads both values first, then writes both values. You need no temporary variable. The same rule makes \`a, b = b, a\` work for plain variables.
 
-If you wrote it as two separate lines, you would lose one value:
+If you write two separate lines, you lose one value:
 
 \`\`\`go
 *x = *y // x is now 20
 *y = *x // y is now 20 too, and 10 is gone
 \`\`\`
 
-## Check for nil before you dereference
+## Common mistake: dereferencing a nil pointer
 
-A nil pointer has no value behind it. Reading through it panics, and there is no recovery unless you call \`recover\`, which you should not build a design around.
+A nil pointer has no value behind it. Reading through it panics.
 
 \`\`\`go
 var p *int
@@ -397,11 +397,11 @@ if p != nil {
 }
 \`\`\`
 
-The check belongs where the pointer enters your code: a function argument, a struct field, a value from a map. Once you have proven it is not nil, use it normally.
+Check for \`nil\` where the pointer enters your code: a function argument, a struct field, a value from a map. After the check, use the pointer normally.
 
-## Dereferencing is how functions change your data
+## How functions change your data
 
-Inside a function, \`*x\` is the caller's variable. Writing to it changes what the caller sees. That is the whole reason to pass a pointer.
+Inside a function, \`*x\` is the caller's variable. Writing to it changes what the caller sees. That is why you pass a pointer.
 
 \`\`\`go
 func reset(n *int) {
@@ -409,29 +409,29 @@ func reset(n *int) {
 }
 \`\`\`
 
-> **Gotcha:** \`*p++\` is legal and does not increment the pointer. Go parses it as \`(*p)++\`, so it increments the value behind the pointer. There is no pointer arithmetic to increment anyway, which is why this reading is the only one available.
+> **Gotcha:** \`*p++\` is legal and does not increment the pointer. Go parses it as \`(*p)++\`, so it increments the value behind the pointer. Go has no pointer arithmetic, so this is the only reading.
 
-Dereference when you need the value. Keep the pointer itself for passing around, and keep the star for the moment you actually read or write.`,
-    exercise: `Two counters were loaded in the wrong order and a helper has to swap them in place. The helper takes pointers, so it changes the caller's variables instead of local copies.
+Use \`*p\` when you need the value. Keep the pointer itself when you pass it around.`,
+    exercise: `Write a function that swaps two \`int\` values through pointers.
 
 1. Write \`func swap(x, y *int)\`.
 2. Inside it, swap the two values with one assignment: \`*x, *y = *y, *x\`.
 3. In \`main\`, create \`a, b := 10, 20\` and call \`swap(&a, &b)\`.
 4. Print both with \`fmt.Printf\` as \`a=20 b=10\`.
 
-The single assignment matters. Two separate assignments would lose one of the values.
+Use one assignment. Two separate assignments lose one value.
 
 \`\`\`
 Expected output:
 a=20 b=10
 \`\`\``,
     hints: [
-      "A function cannot change an `int` argument, but it can change the value a `*int` points at.",
-      "Dereference both sides of the assignment so you are swapping the values, not the pointers: `*x, *y = *y, *x`.",
-      "Pass addresses at the call site with `swap(&a, &b)`, then print `a=20 b=10`.",
+      "A function cannot change an `int` argument. It can change the value a `*int` points at.",
+      "Dereference both sides: `*x, *y = *y, *x`.",
+      "`swap(&a, &b)` passes the addresses. Print with `fmt.Printf(\"a=%d b=%d\\n\", a, b)`.",
     ],
     keyTakeaway:
-      "Dereferencing with `*p` reads or writes the value behind a pointer. Go evaluates the right side first, so `*x, *y = *y, *x` is a safe swap.",
+      "Dereferencing with `*p` reads or writes the value behind a pointer, so `*x, *y = *y, *x` swaps two values safely.",
     starterCode: `package main
 
 import "fmt"
@@ -471,7 +471,7 @@ func main() {
     slug: "nil-pointers",
     explanationMarkdown: `# Nil Pointers
 
-The program compiles. The tests pass on your machine. Then a request arrives without an optional field, the pointer is \`nil\`, and the server dies with \`invalid memory address or nil pointer dereference\`. Nothing in the type system warned you, because \`*int\` can always be nil.
+A nil pointer is a pointer that does not point at any value. Its value is \`nil\`. Reading or writing through a nil pointer panics with \`invalid memory address or nil pointer dereference\`.
 
 | Expression | When \`p\` is nil | Safe? |
 | :--- | :--- | :--- |
@@ -490,7 +490,7 @@ p = &v
 fmt.Println(*p)       // 15
 \`\`\`
 
-## nil is not zero
+## nil is different from zero
 
 A nil pointer and a pointer to zero are different things.
 
@@ -499,11 +499,11 @@ var a *int      // nil, points at nothing
 b := new(int)   // points at an int that holds 0
 \`\`\`
 
-\`*a\` panics. \`*b\` prints 0. If "missing" and "zero" mean different things in your domain, the pointer is the type that can tell them apart. A \`*int\` field can say "the client did not send a limit", while a plain \`int\` cannot. The same distinction shows up when decoding JSON: a missing key and a key set to 0 look identical in an \`int\` field, but not in a \`*int\`.
+\`*a\` panics. \`*b\` prints 0. Use a pointer when "missing" and "zero" mean different things. A \`*int\` field can mean "no limit was sent". A plain \`int\` field cannot show this difference. The same difference matters in JSON: a missing key and a key set to 0 look the same in an \`int\` field, but different in a \`*int\` field.
 
-## Guard at the edge, then trust the value
+## How to check for nil
 
-Check once, at the boundary where the pointer enters your code. Do not sprinkle nil checks through every function.
+Check once, where the pointer enters your code. Do not add nil checks in every function.
 
 \`\`\`go
 func applyLimit(limit *int) int {
@@ -514,11 +514,11 @@ func applyLimit(limit *int) int {
 }
 \`\`\`
 
-After the guard, the value is safe to use. The function above returns early, so the rest of the body never sees a nil pointer. That pattern reads better than a nest of \`if\` blocks. Pick the default once, in one place, and the rest of the function stays flat.
+After the check, the value is safe to use. The function returns early for \`nil\`, so the rest of the function never sees a nil pointer. Choose the default value in one place.
 
-## Return nil on purpose
+## When to return nil
 
-A lookup function often returns a pointer so that nil carries meaning:
+A lookup function often returns a pointer so that \`nil\` has a meaning:
 
 \`\`\`go
 func find(id int) *User {
@@ -529,31 +529,29 @@ func find(id int) *User {
 }
 \`\`\`
 
-The caller has to decide what "not found" means. That is better than returning a zero \`User\` and hoping nobody mistakes it for a real record. The check is forced into the open, so a missing value cannot slip through by accident.
+The caller must decide what "not found" means. Do not return a zero \`User\` and hope it is not mistaken for a real record. The nil check forces the caller to handle the missing value.
 
-> **Gotcha:** \`p != nil && *p > 0\` is safe only in that order. \`&&\` short-circuits, so the dereference never runs when \`p\` is nil. Swap the order and the check does nothing, because the panic happens first.
+> **Gotcha:** \`p != nil && *p > 0\` is safe only in this order. \`&&\` stops at the first false value. So the dereference does not run when \`p\` is nil. If you swap the order, the panic happens first.
 
-A nil pointer is a normal state, not a bug. The bug is using one without asking whether it is there.`,
-    exercise: `An optional setting arrives as a pointer. Missing means "use the default", which is \`0\` for this helper. Present means "use the number that was sent".
+A nil pointer is a normal state. The bug is using it without checking whether it is nil.`,
+    exercise: `Write a function that reads a pointer safely. If the pointer is nil, return 0. If it is not nil, return the value behind it.
 
 1. Write \`func safeDeref(p *int) int\`.
 2. If \`p == nil\`, return \`0\`.
 3. Otherwise return \`*p\`.
 4. In \`main\`, create \`v := 15\` and print \`safeDeref(nil)\` and \`safeDeref(&v)\` on one line with \`fmt.Println\`.
 
-The first call exercises the nil branch. The second reads a real value.
-
 \`\`\`
 Expected output:
 0 15
 \`\`\``,
     hints: [
-      "A pointer argument can be `nil`. Check it before you read through it, and decide what the missing case should return.",
-      "Use an early return: `if p == nil { return 0 }`, then `return *p` after it.",
-      "Call it twice from `main` with `fmt.Println(safeDeref(nil), safeDeref(&v))`.",
+      "Check `p == nil` before you read through `p`. Return 0 for the nil case.",
+      "`if p == nil { return 0 }`, then `return *p`.",
+      "`fmt.Println(safeDeref(nil), safeDeref(&v))` prints both results.",
     ],
     keyTakeaway:
-      "Guard optional pointers at the edge with `if p == nil`. After the guard, dereferencing is safe, and `nil` can carry a real meaning like \"not set\".",
+      "Check `if p == nil` where the pointer enters your code, then dereference it safely.",
     starterCode: `package main
 
 import "fmt"
@@ -597,7 +595,7 @@ func main() {
     slug: "pointers-in-functions",
     explanationMarkdown: `# Pointers in Functions
 
-Go passes every argument by value. The function gets a copy, changes the copy, and the original is untouched. That is a feature until the day you need the change to stick. Then you pass a pointer.
+Go passes every argument by value. A function gets a copy of each argument. If the function changes its copy, the original does not change. Pass a pointer when the function must change the original value.
 
 | Call | The function receives | Caller sees the change? |
 | :--- | :--- | :--- |
@@ -616,11 +614,11 @@ bump(count)
 fmt.Println(count) // 0, the copy changed
 \`\`\`
 
-That result is correct Go, and it surprises people who expect \`bump\` to work in place. It cannot, because \`n\` is a different variable.
+This result is normal Go. \`bump\` cannot change \`count\`, because \`n\` is a different variable.
 
-## The address is what gets copied
+## What a pointer argument copies
 
-Passing a pointer does not stop the copying. It changes what is copied: one address instead of the whole value.
+Passing a pointer still copies a value. It copies the address instead of the whole value.
 
 \`\`\`go
 func increment(n *int) {
@@ -632,43 +630,41 @@ increment(&count)
 fmt.Println(count) // 1
 \`\`\`
 
-The function still gets a copy. The copy happens to be the address of \`count\`, and writing through an address reaches the original. That is the whole trick, and it is worth saying plainly: Go has no pass by reference. It has pass by value, plus pointers.
+The function gets a copy of the address of \`count\`. Writing through that address changes \`count\`. Go has no pass by reference. It has pass by value, plus pointers.
 
-## *n++ is not what it looks like
+## What \`*n++\` means
 
-Newcomers read \`*n++\` as "increment the pointer". Go parses it as \`(*n)++\`, so it increments the value behind the pointer. There is no pointer arithmetic, so the other reading does not exist.
+\`*n++\` does not increment the pointer. Go parses it as \`(*n)++\`, so it increments the value behind the pointer. Go has no pointer arithmetic.
 
-It compiles and does the right thing, but it reads badly. Most teams write \`*n = *n + 1\` or \`(*n)++\` when the code is going to be reviewed. Clear beats clever.
+It works, but it is hard to read. Write \`*n = *n + 1\` or \`(*n)++\` when other people will read the code.
 
-## Copying a large struct is real work
+## When copying a large struct costs time
 
-A struct with a few fields is cheap to copy. A struct with a megabyte of data is not. When a function only needs to read such a value, a pointer avoids the copy and the memory traffic.
+A struct with a few fields is cheap to copy. A struct with a megabyte of data is not cheap to copy. When a function only reads such a value, a pointer avoids the copy.
 
-But do not reach for a pointer just to look efficient. Small values copy fast, and copies are safe: no aliasing, no shared state, no races. Start with values, and switch when you have a reason.
+Do not use a pointer only to save time. Small values copy fast. Copies are safe: no shared state, no data races. Start with values. Switch to a pointer when you have a reason.
 
-> **Gotcha:** a pointer argument means the function can change your value. If you pass a pointer to data another goroutine is reading, you now have a data race. Mutation needs a lock or a single owner, and that cost is part of the decision.
+> **Gotcha:** A pointer argument means the function can change your value. If you pass a pointer to data another goroutine is reading, you have a data race. Changing shared data needs a lock or a single owner.
 
-Pass a pointer when the function must write, or when the value is large enough that copying it hurts. Pass a value for everything else.`,
-    exercise: `A retry counter lives in \`main\` and a helper is responsible for moving it forward. The helper must change the caller's counter, not a copy.
+Pass a pointer when the function must write, or when the value is large and copying it costs too much. Pass a value for everything else.`,
+    exercise: `Write a function that increases a counter in \`main\` by one each time it is called.
 
 1. Write \`func increment(n *int)\`.
 2. Inside it, add one to the pointed-to value with \`*n++\`.
 3. In \`main\`, create \`count := 0\` and call \`increment(&count)\` twice.
 4. Print the result as \`count=2\`.
 
-If the helper took a plain \`int\`, the printed value would still be 0.
-
 \`\`\`
 Expected output:
 count=2
 \`\`\``,
     hints: [
-      "A plain `int` argument is a copy. A `*int` argument is a copy of an address, and the address still leads back to the caller's variable.",
-      "Declare the parameter as `n *int`, then write through it with `*n++`, which Go reads as `(*n)++`.",
-      "Call `increment(&count)` twice, then print with `fmt.Printf(\"count=%d\\n\", count)`.",
+      "Use `n *int` as the parameter type. The function gets a copy of the address.",
+      "`*n++` means `(*n)++`. It adds one to the value behind the pointer.",
+      "`increment(&count)` twice, then `fmt.Printf(\"count=%d\\n\", count)`.",
     ],
     keyTakeaway:
-      "Go always passes by value. Passing a `*T` copies the address, which lets the function change the original without copying the whole value.",
+      "Go passes arguments by value, so passing a `*T` copies the address and lets the function change the original.",
     starterCode: `package main
 
 import "fmt"
@@ -710,7 +706,7 @@ func main() {
     slug: "pointers-to-structs",
     explanationMarkdown: `# Pointers to Structs
 
-A struct grows. Start with a name and a role, add an email, an address, a slice of sessions, and suddenly every function call copies all of it. A pointer fixes the copying and, as a bonus, keeps the field syntax readable.
+A pointer to a struct holds the address of the struct. Use it to avoid copying the struct on every function call. You still write \`u.Name\` to read or write a field.
 
 | You write | Go runs |
 | :--- | :--- |
@@ -730,26 +726,26 @@ u.Role = "admin"
 fmt.Println(u.Name, u.Role) // Ada admin
 \`\`\`
 
-## The dot does the dereference
+## How field access works on a struct pointer
 
-Go lets you write \`u.Role\` on a \`*User\` and quietly inserts the dereference. You never have to write \`(*u).Role\` unless you want to be explicit.
+Go lets you write \`u.Role\` on a \`*User\`. Go inserts the dereference for you. You do not need to write \`(*u).Role\`.
 
-This is not magic. It is a rule in the language: field access on a struct pointer automatically dereferences. It works for reads and writes, and it works for nested fields like \`u.Address.City\`.
+Field access on a struct pointer always dereferences. This works for reads and writes. It also works for nested fields like \`u.Address.City\`.
 
-## &User{...} builds and points in one line
+## How to create a struct pointer
 
-The usual way to get a struct pointer is a composite literal with \`&\` in front. It allocates the struct, fills the fields you named, and returns the address.
+The normal way is a composite literal with \`&\` in front. It creates the struct, fills the fields you named, and returns the address.
 
 \`\`\`go
 u := &User{Name: "Ada"} // *User
 v := User{Name: "Ada"}  // User
 \`\`\`
 
-Both are valid. The first is what you pass to a function that needs to mutate, or store in a slice of pointers. The second is what you use when the value is small and read-only.
+Both forms are valid. Use the pointer form when a function must change the struct, or when you store it in a slice of pointers. Use the value form when the struct is small and read-only.
 
-## A nil struct pointer still panics
+## Common mistake: using a nil struct pointer
 
-Auto-dereference only helps when the pointer points somewhere. A nil \`*User\` has no fields to read.
+Field access works only when the pointer points at a struct. A nil \`*User\` has no fields to read.
 
 \`\`\`go
 var u *User
@@ -759,35 +755,33 @@ u = &User{}
 fmt.Println(u.Name) // empty string, no panic
 \`\`\`
 
-The second line prints an empty string, which is the zero value of the field. That is a real value, not a crash. The difference is whether the struct exists.
+The second line prints an empty string. That is the zero value of the field. The struct exists, so there is no panic.
 
-## Methods and struct pointers
+## Methods on struct pointers
 
-A method with a pointer receiver needs a \`*User\`, and Go will take the address of an addressable variable for you. That is the next lesson. For now, remember that \`u.Role\` works the same whether \`u\` is a value or a pointer.
+A method with a pointer receiver needs a \`*User\`. Go takes the address of an addressable variable for you. That is the next lesson. For now, remember that \`u.Role\` works the same whether \`u\` is a value or a pointer.
 
-> **Gotcha:** printing a struct pointer shows the address with an \`&\` in front, like \`&{Ada admin}\`. Printing the value shows \`{Ada admin}\`. If the output looks like it has an extra symbol, you are probably printing the pointer, not the struct.
+> **Gotcha:** Printing a struct pointer shows \`&{Ada admin}\`. Printing the value shows \`{Ada admin}\`. If the output has an extra \`&\`, you are printing the pointer, not the struct.
 
-Use struct pointers when you need to mutate, when the struct is large, or when \`nil\` is a meaningful state. Otherwise the value form keeps things simpler.`,
-    exercise: `You are loading a user record and then promoting them. The record is passed around as a pointer so the promotion changes the one copy everyone shares.
+Use a struct pointer when you must change the struct, when the struct is large, or when \`nil\` is a meaningful state. Otherwise use the value form.`,
+    exercise: `Write code that creates a user as a pointer and changes a field through the pointer.
 
 1. Define \`type User struct\` with \`Name\` and \`Role\` string fields.
 2. Create \`u := &User{Name: "Ada", Role: "guest"}\`.
 3. Change the role with \`u.Role = "admin"\`. Do not write \`(*u).Role\`.
 4. Print \`u.Name\` and \`u.Role\` as \`Ada: admin\`.
 
-The field update goes through the pointer, so no reassignment of \`u\` is needed.
-
 \`\`\`
 Expected output:
 Ada: admin
 \`\`\``,
     hints: [
-      "Field access on a struct pointer auto-dereferences. `u.Role` is shorthand for `(*u).Role`.",
-      "Build the struct with `&User{Name: \"Ada\", Role: \"guest\"}` so `u` is a `*User`.",
-      "Assign `u.Role = \"admin\"` directly, then print with `fmt.Printf(\"%s: %s\\n\", u.Name, u.Role)`.",
+      "Field access on a struct pointer dereferences for you. `u.Role` means `(*u).Role`.",
+      "Use `&User{Name: \"Ada\", Role: \"guest\"}` so `u` is a `*User`.",
+      "`u.Role = \"admin\"`, then `fmt.Printf(\"%s: %s\\n\", u.Name, u.Role)`.",
     ],
     keyTakeaway:
-      "Go auto-dereferences struct pointers on field access, so write `u.Field` and never `(*u).Field`. A nil struct pointer still panics on access.",
+      "Go dereferences struct pointers on field access, so write `u.Field` and a nil struct pointer still panics on access.",
     starterCode: `package main
 
 import "fmt"
@@ -829,7 +823,7 @@ func main() {
     slug: "pointer-vs-value-semantics",
     explanationMarkdown: `# Pointer vs Value Semantics
 
-Two functions, one line of body each, same shape. One changes your struct and one does not. The difference is not in the body. It is in the signature, and it decides what the caller sees.
+Value semantics means a function gets a copy of a value. Pointer semantics means a function gets the address of a value. The function signature decides which one you use, and it decides whether the caller sees changes.
 
 | | Value \`T\` | Pointer \`*T\` |
 | :--- | :--- | :--- |
@@ -853,41 +847,39 @@ renameByPointer(&it)
 fmt.Println(it.Name) // mutated
 \`\`\`
 
-## A copy is a feature
+## What value semantics gives you
 
-When a function takes a value, the caller keeps its own data. Nothing the function does can damage it. That makes reasoning easy: the only things that change are the things returned.
+When a function takes a value, the caller keeps its own data. Nothing the function does can change it. Only returned values change what the caller sees.
 
-This is also what makes values safe to share between goroutines. Each goroutine that receives a value gets its own copy, so there is nothing to race over.
+Values are also safe to share between goroutines. Each goroutine gets its own copy, so two goroutines do not race on the same value.
 
-## Mutation is a promise
+## What pointer semantics means
 
-A pointer argument tells the reader "this call may change your value". That is useful, and it should be obvious at the call site. \`renameByPointer(&it)\` shows the \`&\`, so the reader knows something is being handed over.
+A pointer argument tells the reader that the call may change your value. The call site shows this clearly. \`renameByPointer(&it)\` shows the \`&\`, so the reader knows an address is passed.
 
-The risk is aliasing. Two parts of the program now hold the same address. If one writes while the other reads, you have a data race unless you add a lock.
+The risk is aliasing. Aliasing means two parts of the program hold the same address. If one writes while the other reads, you have a data race unless you add a lock.
 
-> **Why it matters:** the signature tells the caller whether their data can change under them. Get it wrong and the bug shows up far from the call, when two parts of the program share one value and neither expects it.
+> **Why it matters:** The signature tells the caller whether their data can change. If you choose wrong, the bug appears far from the call, when two parts of the program share one value.
 
-## Optional values need a pointer
+## When to use a pointer for optional values
 
-A \`*string\` field can be \`nil\`, which says "not set". A \`string\` field cannot. It is always there, and its zero value is an empty string. If those two states mean different things to you, the pointer is the honest type.
+A \`*string\` field can be \`nil\`, which means "not set". A \`string\` field cannot be \`nil\`. It is always there, and its zero value is an empty string. If those two states mean different things, use the pointer type.
 
-The same trick works for numbers. \`*int\` can distinguish 0 from missing. A plain \`int\` cannot.
+The same applies to numbers. \`*int\` can show 0 and missing as different values. A plain \`int\` cannot.
 
-## Pick one style per type
+## Common mistake: mixing value and pointer parameters
 
-Do not mix. If some functions take \`Item\` and others take \`*Item\`, every caller has to remember which is which. Choose value semantics for small read-only types, pointer semantics for types that have identity or need mutation, and stay consistent.
+Do not mix styles for one type. If some functions take \`Item\` and others take \`*Item\`, every caller must remember which is which. Use value semantics for small read-only types. Use pointer semantics for types that must change. Stay consistent.
 
-> **Rule of thumb:** start with values. Move to pointers when a function must mutate, when the struct is large enough that copying shows up, or when \`nil\` carries meaning. Consistency matters more than the exact size threshold.
+> **Rule of thumb:** Start with values. Move to pointers when a function must change the value, when the struct is large, or when \`nil\` carries meaning. Consistency matters more than the exact size.
 
-The signature is the documentation. A reader should be able to tell from \`f(it)\` whether their data can change.`,
-    exercise: `A renaming feature has two helpers. One is supposed to leave the caller's item alone. The other is supposed to change it. You will run both and compare.
+The signature is the documentation. A reader can tell from \`f(it)\` whether their data can change.`,
+    exercise: `Write two functions. One takes a value and leaves the caller's item unchanged. One takes a pointer and changes it.
 
 1. Define \`type Item struct{ Name string }\`.
 2. Write \`renameByValue(i Item)\` that sets \`i.Name = "copy"\`.
 3. Write \`renameByPointer(i *Item)\` that sets \`i.Name = "mutated"\`.
-4. Start with \`it := Item{Name: "orig"}\`. Call the value helper, print \`after value:\` and the name. Then call the pointer helper with \`&it\`, and print \`after ptr:\` and the name.
-
-The first print still shows \`orig\`. The second shows \`mutated\`.
+4. Start with \`it := Item{Name: "orig"}\`. Call the value function, print \`after value:\` and the name. Then call the pointer function with \`&it\`, and print \`after ptr:\` and the name.
 
 \`\`\`
 Expected output:
@@ -895,12 +887,12 @@ after value: orig
 after ptr: mutated
 \`\`\``,
     hints: [
-      "A value receiver or parameter gets a copy. A pointer gets the address, so a write through it reaches the caller's struct.",
-      "Declare the second helper as `func renameByPointer(i *Item)` and call it with `renameByPointer(&it)`.",
-      "Print with `fmt.Println(\"after value:\", it.Name)` before the pointer call, then `fmt.Println(\"after ptr:\", it.Name)` after it.",
+      "A value parameter gets a copy. A pointer parameter gets the address, so a write reaches the caller's struct.",
+      "`func renameByPointer(i *Item)` and `renameByPointer(&it)`.",
+      "`fmt.Println(\"after value:\", it.Name)` before the pointer call, then `fmt.Println(\"after ptr:\", it.Name)` after it.",
     ],
     keyTakeaway:
-      "Value semantics copy the data; pointer semantics share it and allow mutation. Pick one per type and stay consistent.",
+      "Value semantics copy the data, and pointer semantics share it so the function can change it.",
     starterCode: `package main
 
 import "fmt"
@@ -946,7 +938,7 @@ func main() {
     slug: "pointer-receivers",
     explanationMarkdown: `# Pointer Receivers
 
-A method is a function with one extra parameter in front: the receiver. If that parameter is a pointer, the method can change the value it was called on. If it is a value, the method works on a copy and the change disappears when it returns.
+A method is a function with a receiver. The receiver is the first parameter. If the receiver is a pointer, the method can change the value it was called on. If the receiver is a value, the method works on a copy.
 
 | Receiver | Method gets | Can mutate | Cost |
 | :--- | :--- | :--- | :--- |
@@ -979,15 +971,15 @@ is the same as this function call:
 (*Counter).Inc(&c)
 \`\`\`
 
-Go writes the first form for you. Once you see the receiver as an argument, the rest is familiar: a pointer receiver receives an address, and a value receiver receives a copy.
+Go writes the first form for you. A pointer receiver receives an address. A value receiver receives a copy.
 
-## Go takes the address for you
+## How Go takes the address for you
 
-You do not need to write \`(&c).Inc()\`. When \`c\` is an addressable variable and the method has a pointer receiver, Go inserts the \`&\` automatically.
+You do not need to write \`(&c).Inc()\`. When \`c\` is a variable and the method has a pointer receiver, Go inserts the \`&\` for you.
 
-This only works for addressable values. A temporary like \`Counter{}.Inc()\` cannot have its address taken, so it does not compile. Store it in a variable first.
+This works only for addressable values. An addressable value is a value stored in a variable. A temporary like \`Counter{}.Inc()\` has no address, so it does not compile. Store it in a variable first.
 
-## A value receiver works on a copy
+## Common mistake: a value receiver that should change the value
 
 \`\`\`go
 func (c Counter) Reset() { c.n = 0 }
@@ -998,37 +990,35 @@ c.Reset()
 fmt.Println(c.n) // still 1
 \`\`\`
 
-The method ran, set the copy to zero, and threw it away. That looks like a bug when you read the call site, because nothing in \`c.Reset()\` suggests a copy. This is why mixing receiver kinds on one type is confusing.
+The method sets the copy to zero and then discards the copy. \`c.n\` keeps its old value. This looks like a bug at the call site, because \`c.Reset()\` does not show that a copy is used. Mixing receiver types on one type causes this confusion.
 
-## Keep one kind per type
+## How to choose a receiver type
 
-> **Rule of thumb:** if any method on a type needs a pointer receiver, give every method on that type a pointer receiver. The API then has one shape, and callers never have to remember which call mutates.
+> **Rule of thumb:** If any method on a type needs a pointer receiver, give every method on that type a pointer receiver. The type then has one consistent form.
 
-There are exceptions. A small immutable value like a coordinate pair can use value receivers everywhere. A type holding a \`sync.Mutex\` must use pointer receivers, because copying a mutex breaks it.
+There are exceptions. A small value that never changes, like a coordinate pair, can use value receivers everywhere. A type that holds a \`sync.Mutex\` must use pointer receivers, because copying a mutex breaks it.
 
-> **Gotcha:** a nil receiver is legal in Go. Calling a pointer method on a nil receiver does not panic by itself, but the method body will panic the moment it touches a field. If you allow nil receivers, check for nil at the top of the method.
+> **Gotcha:** A nil receiver is legal in Go. Calling a pointer method on a nil receiver does not panic by itself. The method panics as soon as it reads or writes a field. If you allow nil receivers, check for nil at the start of the method.
 
-The receiver is part of the type's contract. Pick value for small read-only types, pointer for everything that changes, and do not switch halfway.`,
-    exercise: `You are instrumenting a service and need a counter that three parts of the code can increment. The method must change the struct that owns it.
+Choose value receivers for small read-only types. Choose pointer receivers for types that change. Use one kind per type.`,
+    exercise: `Write a pointer receiver method that changes a counter.
 
 1. Define \`type Counter struct{ n int }\`.
 2. Write \`func (c *Counter) Inc()\` that adds one to \`c.n\`.
 3. In \`main\`, declare \`var c Counter\` and call \`c.Inc()\` three times.
 4. Print \`c.n\` as a single number.
 
-The calls look like value calls. Go takes the address of \`c\` for you, because the method has a pointer receiver.
-
 \`\`\`
 Expected output:
 3
 \`\`\``,
     hints: [
-      "A method with a pointer receiver can change the struct. A value receiver gets a copy and any change is lost.",
-      "Write `func (c *Counter) Inc() { c.n++ }`. Inside the method, `c` is already a pointer, so no star is needed for the field.",
-      "Declare `var c Counter`, call `c.Inc()` three times, then print `c.n` with `fmt.Println(c.n)`.",
+      "Use a pointer receiver to change the struct. A value receiver gets a copy and loses the change.",
+      "`func (c *Counter) Inc() { c.n++ }`. Inside the method, `c` is already a pointer.",
+      "`var c Counter`, call `c.Inc()` three times, then `fmt.Println(c.n)`.",
     ],
     keyTakeaway:
-      "A pointer receiver lets a method mutate the value it was called on. If one method on a type needs a pointer receiver, give them all pointer receivers.",
+      "A pointer receiver lets a method change the value it was called on, so use pointer receivers for all methods on a type that changes.",
     starterCode: `package main
 
 import "fmt"
@@ -1072,7 +1062,7 @@ func main() {
     slug: "memory-allocation",
     explanationMarkdown: `# Memory Allocation
 
-In C, returning the address of a local variable is a bug. The function returns, its stack frame dies, and the pointer now aims at garbage. Go does not have that problem, and it does not ask you to think about it.
+Memory allocation means reserving memory to store a value. In Go, you can return the address of a local variable. The pointer stays valid after the function returns.
 
 | Code | Where the value lives | Who frees it |
 | :--- | :--- | :--- |
@@ -1090,11 +1080,11 @@ ptr := newPort(8080)
 fmt.Println(*ptr) // 8080
 \`\`\`
 
-That program is correct. \`p\` is a parameter, a local variable, and its address leaves the function. Go notices and moves \`p\` to the heap before the return.
+That program is correct. \`p\` is a parameter. Its address leaves the function. Go moves \`p\` to the heap before the return. The heap is memory that stays valid after the function returns.
 
-## The compiler decides where a value lives
+## How Go chooses stack or heap
 
-You do not choose stack or heap in Go. The compiler runs escape analysis and decides. If a value never leaves its function, it stays on the stack, which is cheap. If a pointer to it escapes, it moves to the heap.
+You do not choose stack or heap in Go. The compiler decides. It runs escape analysis. Escape analysis checks whether a value leaves its function. If a value never leaves its function, it stays on the stack. The stack is fast memory used for local variables inside a function. If a pointer to the value escapes, the value moves to the heap.
 
 \`\`\`go
 func local() int {
@@ -1108,53 +1098,51 @@ func escaped() *int {
 }
 \`\`\`
 
-The generated code differs. The source does not have to.
+The generated code is different. The source code does not show the difference.
 
-## Escape analysis is not your job
+## What escape analysis does
 
-You can inspect it with \`go build -gcflags="-m"\`, and that is useful when you are chasing an allocation hot spot. It is a bad tool for day to day design. Write the clear version, measure, then tune.
+You can inspect escape analysis with \`go build -gcflags="-m"\`. Use it when you check where allocations happen. Write clear code first. Measure. Then change code only if measurements show a problem.
 
-The common mistake is assuming that \`&\` always allocates. It does not. Taking an address that never leaves the function is free. Returning it is what forces the move.
+Common mistake: assuming \`&\` always allocates on the heap. It does not. Taking an address that never leaves the function does not move the value to the heap. Returning the address is what forces the move.
 
-## new(T) and &T{} are close cousins
+## Difference between \`new(T)\` and \`&T{}\`
 
-Both give you a pointer to a zeroed value.
+Both return a pointer to a zero value.
 
 \`\`\`go
 a := new(int)   // *int, points at 0
 b := &User{}    // *User, all fields zero
 \`\`\`
 
-For structs, \`&User{}\` is the usual choice because you can set fields in the same literal. \`new\` is mostly for the rare case where you want a pointer to a plain type with no literal form.
+For structs, \`&User{}\` is the usual choice because you can set fields in the same literal. Use \`new\` when you want a pointer to a plain type with no literal form.
 
-## What allocation actually costs
+## What allocation costs
 
-Every heap allocation gives the garbage collector more to do. A tight loop that allocates a million small objects will spend real time in GC. A loop that reuses one buffer will not.
+Each heap allocation gives the garbage collector more work. The garbage collector frees memory that is no longer used. A loop that creates a million small objects spends real time in garbage collection. A loop that reuses one buffer does not.
 
-That is a performance fact, not a style rule. Most code allocates freely and is fine. When a profile points at allocation, then you optimize.
+Most code allocates freely and is fine. Change code only when a profile shows that allocation is the problem.
 
-> **Gotcha:** before Go 1.22, taking \`&v\` inside \`for _, v := range items\` gave every pointer the same address, because the loop reused one variable. The pointers all pointed at the last element. Go 1.22 changed the loop to create a new variable per iteration, so the old fix of copying to a local is no longer needed.
+> **Gotcha:** Before Go 1.22, taking \`&v\` inside \`for _, v := range items\` gave every pointer the same address. The loop reused one variable. All pointers pointed at the last element. Go 1.22 creates a new variable for each iteration. You no longer need to copy \`v\` to a local variable first.
 
-Return the address of a local when it makes the code clearer. The runtime handles the rest.`,
-    exercise: `A server builder needs a helper that turns a port number into a pointer, so the rest of the config can hold an optional value.
+Return the address of a local variable when it makes the code clear. Go handles the rest.`,
+    exercise: `Write a function that returns the address of its parameter.
 
 1. Write \`func newPort(p int) *int\` that returns \`&p\`.
 2. In \`main\`, call it with \`8080\` and store the result in \`ptr\`.
 3. Print the value behind the pointer as \`Port: 8080\`.
-
-The parameter is a local variable. Returning its address is safe, because Go moves it to the heap.
 
 \`\`\`
 Expected output:
 Port: 8080
 \`\`\``,
     hints: [
-      "Go allows a function to return the address of a local variable. Escape analysis moves that variable to the heap so the pointer stays valid.",
-      "Write `func newPort(p int) *int { return &p }` and call it as `ptr := newPort(8080)`.",
-      "Dereference before printing: `fmt.Println(\"Port:\", *ptr)`.",
+      "Go allows returning the address of a local variable. Escape analysis moves it to the heap.",
+      "`func newPort(p int) *int { return &p }`, called as `ptr := newPort(8080)`.",
+      "`fmt.Println(\"Port:\", *ptr)` dereferences before printing.",
     ],
     keyTakeaway:
-      "Escape analysis decides stack or heap for you, so returning `&local` in Go never leaves a dangling pointer.",
+      "Escape analysis chooses stack or heap, so returning `&local` in Go never leaves a dangling pointer.",
     starterCode: `package main
 
 import "fmt"
@@ -1192,7 +1180,7 @@ func main() {
     slug: "new-and-make",
     explanationMarkdown: `# new() and make()
 
-Both keywords allocate. Both hand you something usable. They are not interchangeable, and the compiler will not always stop you from picking the wrong one. The rule is short: \`new\` gives you a pointer to zero. \`make\` prepares a slice, map, or channel for use.
+\`new\` and \`make\` both create values. They are not interchangeable. \`new\` returns a pointer to a zero value. \`make\` prepares a slice, map, or channel for use.
 
 | Call | Returns | Works on | Inside |
 | :--- | :--- | :--- | :--- |
@@ -1211,20 +1199,20 @@ s := make([]int, 3)  // []int, length 3
 fmt.Println(len(s))  // 3
 \`\`\`
 
-## new returns a pointer to zero
+## What \`new\` returns
 
-\`new(T)\` allocates a \`T\` and returns its address. The value inside is the zero value of \`T\`: 0 for numbers, "" for strings, false for bools, a zeroed struct for structs.
+\`new(T)\` creates a \`T\` and returns its address. The value inside is the zero value of \`T\`: 0 for numbers, "" for strings, false for bools, a zeroed struct for structs.
 
 \`\`\`go
 n := new(int)
 fmt.Println(*n) // 0
 \`\`\`
 
-That is the whole function. It is small, and for structs \`&User{}\` is usually nicer because you can fill the fields at the same time.
+That is all \`new\` does. For structs, \`&User{}\` is usually clearer because you can fill the fields at the same time.
 
-## make prepares the inside
+## What \`make\` does
 
-A slice is a small header with a pointer, a length, and a capacity. A map is a pointer to a hash table. A channel is a pointer to a queue. All zero values of those types are \`nil\`, and a nil map or channel is not ready to use.
+A slice is a small header with a pointer, a length, and a capacity. A map is a pointer to a hash table. A channel is a pointer to a queue. The zero values of these types are \`nil\`. A nil map or channel is not ready to use.
 
 \`\`\`go
 var m map[string]int
@@ -1234,31 +1222,29 @@ m = make(map[string]int)
 m["a"] = 1 // fine
 \`\`\`
 
-\`make\` builds the internal structure and gives you a value that is ready. That is why it returns the type itself and not a pointer: the type already contains a pointer internally.
+\`make\` creates the internal structure and returns a value that is ready to use. It returns the type itself, not a pointer, because the type already contains a pointer internally.
 
-## make cannot return a pointer
+## What \`make\` cannot do
 
-\`make(int)\` does not compile, because there is nothing to prepare. An int is already usable at zero. \`make(User)\` also fails, because a struct needs no runtime setup.
+\`make(int)\` does not compile. There is nothing to prepare. An \`int\` is usable at its zero value. \`make(User)\` also fails, because a struct needs no setup at runtime.
 
-\`new\` works on anything, but it is rarely the right tool for slices. \`new([]int)\` returns a \`*[]int\` that points at a nil slice. You would then have to assign a real slice through the pointer, which is more work than \`make\`.
+\`new\` works on any type, but it is rarely right for slices. \`new([]int)\` returns a \`*[]int\` that points at a nil slice. You must then assign a real slice through the pointer. \`make\` does this work for you.
 
-## Which one to reach for
+## When to use which one
 
 - Need a pointer to a zero value? Use \`new(T)\` or \`&T{}\`.
 - Need a slice with a length or capacity? Use \`make([]T, len, cap)\`.
 - Need a map or channel you can use? Use \`make\`.
 - Need a struct with fields set? Use \`&T{...}\`.
 
-> **Gotcha:** \`var s []int\` is a nil slice, and \`append\` works on it. \`make([]int, 0)\` is an empty slice that is not nil. Both act the same for \`append\` and \`len\`, but only the first equals \`nil\`. Pick one style and stay with it.
+> **Gotcha:** \`var s []int\` is a nil slice. \`append\` works on it. \`make([]int, 0)\` is an empty slice that is not nil. Both work the same with \`append\` and \`len\`. Only the first one equals \`nil\`. Pick one style and use it always.
 
-If the type is a slice, map, or channel, you almost always want \`make\`. For everything else, a literal with \`&\` is clearer than \`new\`.`,
-    exercise: `A worker pool needs one pointer to a shared limit and one fixed-size buffer. You will allocate the pointer with \`new\` and the slice with \`make\`.
+If the type is a slice, map, or channel, use \`make\`. For everything else, a literal with \`&\` is clearer than \`new\`.`,
+    exercise: `Write code that creates a pointer with \`new\` and a slice with \`make\`.
 
 1. Create \`p := new(int)\` and set the value behind it to \`10\` with \`*p = 10\`.
 2. Create \`s := make([]int, 3)\`.
 3. Print the pointed-to value and the slice length as \`p=10 len=3\`.
-
-The slice starts with three zero values. You are printing its length, not its contents.
 
 \`\`\`
 Expected output:
@@ -1266,11 +1252,11 @@ p=10 len=3
 \`\`\``,
     hints: [
       "`new(T)` returns a `*T` pointing at the zero value. `make` is only for slices, maps, and channels.",
-      "Write `p := new(int)` then `*p = 10`. For the slice, `s := make([]int, 3)`.",
-      "Print with `fmt.Printf(\"p=%d len=%d\\n\", *p, len(s))`.",
+      "`p := new(int)` then `*p = 10`. For the slice, `s := make([]int, 3)`.",
+      "`fmt.Printf(\"p=%d len=%d\\n\", *p, len(s))`.",
     ],
     keyTakeaway:
-      "`new(T)` returns a zeroed `*T` for any type. `make` initializes slices, maps, and channels so they are ready to use, and returns the value, not a pointer.",
+      "`new(T)` returns a zeroed `*T` for any type, and `make` prepares slices, maps, and channels for use.",
     starterCode: `package main
 
 import "fmt"

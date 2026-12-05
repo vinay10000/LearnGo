@@ -8,15 +8,13 @@ export const MODULE_10_LESSONS: Lesson[] = [
     slug: "introduction-to-interfaces",
     explanationMarkdown: `# Introduction to Interfaces
 
-You have a function that prints a report. Today it takes a \`Dog\`. Next month it needs a \`Cat\`, and after that a \`Robot\`. With a concrete type in the signature, every new type means another \`switch\` case, and every case is a place to forget a branch.
-
-An interface removes the switch. It is a list of method signatures and nothing else. Any type that has all of those methods can be used where the interface is expected.
+An interface is a list of method signatures. It has no fields. It has no method bodies. A concrete type is a normal type, such as a struct. A concrete type holds data. It also provides methods. Any concrete type that has all the methods in the interface can be used where the interface is expected. You do not need a \`switch\` for each new concrete type.
 
 | Piece | Code | What it does |
 | :--- | :--- | :--- |
-| Interface | \`type Speaker interface { Speak() string }\` | names the behaviour |
+| Interface | \`type Speaker interface { Speak() string }\` | lists the required method |
 | Concrete type | \`type Dog struct{}\` | holds the data |
-| Method | \`func (d Dog) Speak() string { return "Woof!" }\` | supplies the behaviour |
+| Method | \`func (d Dog) Speak() string { return "Woof!" }\` | provides the method |
 | Interface value | \`var s Speaker = Dog{}\` | pairs the two |
 
 \`\`\`go
@@ -32,50 +30,51 @@ var s Speaker = Dog{}
 fmt.Println(s.Speak()) // Woof!
 \`\`\`
 
-## An interface holds no data
+## What an interface holds
 
-\`Speaker\` has no fields and no function bodies. That is not a shortcut, it is the point. The interface describes the call. The concrete type supplies everything behind it.
+\`Speaker\` has no fields. It has no method bodies. The interface describes the call. The concrete type provides the method body and the data.
 
-When you assign \`Dog{}\` to \`s\`, Go checks the method set right there. If \`Dog\` is missing \`Speak\`, or has \`Speak() (string, error)\`, the assignment does not compile. You find out at build time, not when a customer clicks.
+When you assign \`Dog{}\` to \`s\`, Go checks the methods at that point. If \`Dog\` does not have \`Speak\`, the code does not compile. If \`Dog\` has \`Speak() (string, error)\` instead of \`Speak() string\`, the code also does not compile. You get the error at build time.
 
-## A type joins without asking
+## How a type joins an interface
 
-There is no \`implements\` keyword. \`Dog\` never mentions \`Speaker\`. It has the method, so it fits. That means you can write an interface for a type you do not own, including types in the standard library.
+Go has no \`implements\` keyword. \`Dog\` does not mention \`Speaker\`. \`Dog\` fits because it has the method. You can write an interface for a type you do not own. This includes types in the standard library.
 
-The cost is that satisfaction is invisible where the type is defined. Reading \`type Dog struct{}\` tells you nothing about the interfaces it matches. You have to read the methods.
+You cannot see from \`type Dog struct{}\` which interfaces \`Dog\` fits. You must read the methods on \`Dog\` to know.
 
-## The caller stops naming types
+## What the caller uses
 
-Inside \`main\`, the only type mentioned is \`Speaker\`. The code calls \`s.Speak()\` and does not care what is underneath. Swap in a \`Cat\` and \`main\` keeps compiling, provided \`Cat\` also has \`Speak() string\`.
+In \`main\`, the only type you name is \`Speaker\`. The code calls \`s.Speak()\`. The code does not need to know the concrete type. You can use a \`Cat\` value instead of a \`Dog\` value. \`main\` still compiles if \`Cat\` has \`Speak() string\`.
 
-That is the whole trade. You lose direct access to the concrete type's other fields and methods. You gain the ability to change the implementation without editing the caller.
+You lose direct access to the other fields and methods of the concrete type. You can change the method body without editing the caller.
 
-> **Why it matters:** a test can pass a fake speaker that returns a fixed string. No database, no network, no file. The code under test cannot tell the difference, so the test stays fast and repeatable.
+> **Why it matters:** A test can pass a fake speaker. The fake speaker returns a fixed string. The test needs no database. It needs no network. It needs no file. The code under test sees the same method call. The test stays fast and gives the same result each time.
 
-## Start from the consumer
+## Where to write the interface
 
-Write the interface where it is used, not where the type lives. \`main\` needs one thing: a sound. So \`Speaker\` has one method. If a second caller needs a name as well, that caller can declare its own small interface.
+Write the interface where it is used. Do not write it where the concrete type is defined. \`main\` needs one thing: a sound. So \`Speaker\` has one method. If a second caller also needs a name, that caller can declare its own small interface.
 
-When a second type needs the same call, that is your signal. Put the interface at the call site, list only the methods that caller uses, and leave the concrete types concrete.`,
-    exercise: `A vet clinic is building a check-in screen. The screen only needs one thing from an animal: the sound it makes. It must not care whether the animal is a dog, a cat, or a robot.
+When a second type must make the same call, write the interface at the call site. List only the methods that caller uses. Leave the concrete types as concrete types.`,
+    exercise: `Write this code:
 
-1. Keep \`Speaker\` as the only type the screen mentions. It lists one method that returns a string.
-2. Give \`Dog\` that method, with \`Dog\` as the receiver and \`"Woof!"\` as the return value.
-3. Hold a \`Dog\` in a \`Speaker\` variable and print the result of the call.
+1. Keep \`Speaker\` as the only type the caller names. \`Speaker\` lists one method that returns a string.
+2. Write the method on \`Dog\`. Use \`Dog\` as the receiver. Return \`"Woof!"\`.
+3. Store a \`Dog\` value in a \`Speaker\` variable.
+4. Print the result of \`s.Speak()\`.
 
-Before you run it, write down what \`s.Speak()\` returns and why the compiler accepts the assignment. Then check your answer against the output.
+Before you run the code, write what \`s.Speak()\` returns. Write why the compiler accepts the assignment. Then compare your answer with the output.
 
 \`\`\`
 Expected output:
 Woof!
 \`\`\``,
     hints: [
-      "An interface lists method signatures with no bodies. A type fits when it has every listed method with the same signature.",
-      "The method needs a receiver: `func (Dog) Speak() string { return \"Woof!\" }`.",
-      "`var s Speaker = Dog{}` compiles because `Dog` has `Speak() string`. `fmt.Println(s.Speak())` prints `Woof!`.",
+      "Use an interface. An interface lists method signatures with no bodies. A type fits when it has every listed method with the same signature.",
+      "Write the method with a receiver: `func (Dog) Speak() string { return \"Woof!\" }`.",
+      "Write `var s Speaker = Dog{}`. Write `fmt.Println(s.Speak())`. This prints `Woof!`.",
     ],
     keyTakeaway:
-      "An interface describes behaviour, not data. A type joins it by having the methods, with no declaration of intent.",
+      "An interface lists required methods and holds no data, and a type fits it when it has those methods.",
     starterCode: `package main
 
 import "fmt"
@@ -113,9 +112,7 @@ func main() {
     slug: "interface-declaration",
     explanationMarkdown: `# Interface Declaration
 
-You need a formatter. The first version handles uppercase. Later someone adds one that redacts secrets, then one that pads columns. If the code calls a concrete formatter type, each addition leaks into the caller.
-
-An interface declaration is where you stop that leak. You write the method set once, give it a name, and every implementation is checked against it.
+An interface declaration defines the methods a type must have. You write the method list once. You give the list a name. Go checks each type against that list. The caller uses the interface name. The caller does not name a concrete formatter type. You can add a new formatter type without changing the caller.
 
 | Part | Example | Notes |
 | :--- | :--- | :--- |
@@ -135,57 +132,58 @@ func (UpperFormatter) Format(s string) string {
 }
 \`\`\`
 
-## Signatures have no bodies
+## What an interface declaration contains
 
-An interface method ends at the return type. There is no function body, because an interface does not do work. It only says which calls are allowed.
+An interface method has no body. The line ends at the return type. An interface does no work. It only lists the calls that are allowed.
 
-The compiler compares the full signature: the name, the parameter types, the result types, and their order. Parameter names do not matter. \`Format(text string) string\` and \`Format(s string) string\` are the same method. \`Format(string) (string, error)\` is a different one, and a type with only that method does not satisfy \`Formatter\`.
+Go compares the full signature. Go compares the method name. Go compares the parameter types. Go compares the result types. Go compares the order of the results. Parameter names do not matter. \`Format(text string) string\` and \`Format(s string) string\` are the same method. \`Format(string) (string, error)\` is a different method. A type with only \`Format(string) (string, error)\` does not satisfy \`Formatter\`.
 
-## Name it after the job
+## How to name an interface
 
-The standard library uses short names that end in \`-er\`: \`Reader\`, \`Writer\`, \`Closer\`, \`Stringer\`. The convention exists so a reader can guess the method without opening the file. \`Formatter\` implies \`Format\`, and \`Saver\` implies \`Save\`.
+The standard library uses short names that end in \`-er\`: \`Reader\`, \`Writer\`, \`Closer\`, \`Stringer\`. The name tells the reader the method. \`Formatter\` suggests \`Format\`. \`Saver\` suggests \`Save\`.
 
-Avoid names like \`IUserService\` or \`AbstractFormatter\`. Go has no prefix convention, and an interface is already an abstraction. Name the behaviour, not the layer.
+Do not use names such as \`IUserService\` or \`AbstractFormatter\`. Go has no prefix convention for interfaces. Name the action the type does.
 
-## Declare it where it is used
+## Where to declare the interface
 
-A package that exports a formatter should usually export the concrete type. The interface belongs to the code that calls it. That way each caller lists only the methods it needs, and adding a method to the type never breaks anyone.
+A package that provides a formatter should usually export the concrete type. The code that calls the formatter should declare the interface. Each caller lists only the methods it needs. Adding a new method to the concrete type does not break callers.
 
-If you do export the interface, treat it as a promise. Adding a method to a published interface breaks every implementation outside your module. That is a breaking change in a minor release.
+If you export an interface, other code can depend on it. Adding a method to a published interface breaks every type outside your module that implements it. That break can happen in a minor release.
 
-> **Gotcha:** an empty interface body, \`interface{}\`, means "no required methods", so every type satisfies it. That is not a small formatter contract. It is \`any\`, and it gives the caller no useful guarantee.
+> **Gotcha:** \`interface{}\` has no required methods. Every type satisfies \`interface{}\`. \`interface{}\` is the same as \`any\`. It does not give the caller a useful guarantee about the value.
 
-## Keep the first version tiny
+## How small to start
 
-Start with the method you actually call today. A one-method interface is easy to implement, easy to fake in a test, and easy to widen later at the call site.
+Start with the one method you call now. A one-method interface is easy to implement. It is easy to fake in a test. You can widen it later at the call site.
 
 \`\`\`go
 var f Formatter = UpperFormatter{}
 fmt.Println(f.Format("go")) // GO
 \`\`\`
 
-The variable holds the interface, the value holds the concrete type. The next lessons cover what is inside that pair and how to check it at runtime.
+The variable \`f\` has interface type \`Formatter\`. The value inside it is an \`UpperFormatter\`. Later lessons explain the two parts of an interface value. Later lessons also explain how to check the concrete type at runtime.
 
-The practical rule: declare the smallest interface that the calling code needs, and give a one-method interface the name of its method plus \`-er\`.`,
-    exercise: `A log pipeline needs to normalise messages before they are written. For now, normalising means uppercase. Later it may mean redaction, and the pipeline must not change when that happens.
+Declare the smallest interface the caller needs. For a one-method interface, use the method name plus \`-er\`.`,
+    exercise: `Write this code:
 
-1. Declare \`Formatter\` with exactly one method, \`Format\`, that takes a string and returns a string.
-2. Implement it on \`UpperFormatter\` using \`strings.ToUpper\`.
-3. Hold the value in a \`Formatter\` and print the formatted result for the input \`"go"\`.
+1. Declare \`Formatter\` with one method. The method is \`Format\`. It takes a string. It returns a string.
+2. Implement \`Format\` on \`UpperFormatter\`. Use \`strings.ToUpper\` in the method body.
+3. Store an \`UpperFormatter\` value in a \`Formatter\` variable.
+4. Print \`f.Format("go")\`.
 
-Keep the interface body free of implementation. Only the concrete type does work.
+Write signatures only in the interface. Only the concrete type does work.
 
 \`\`\`
 Expected output:
 GO
 \`\`\``,
     hints: [
-      "An interface declaration lists method signatures only. The concrete type supplies the body.",
-      "Write `type Formatter interface { Format(s string) string }` and `func (UpperFormatter) Format(s string) string { return strings.ToUpper(s) }`.",
-      "`var f Formatter = UpperFormatter{}` then `fmt.Println(f.Format(\"go\"))` prints `GO`.",
+      "Use an interface declaration. It lists method signatures only. The concrete type supplies the method body.",
+      "Write `type Formatter interface { Format(s string) string }`. Write `func (UpperFormatter) Format(s string) string { return strings.ToUpper(s) }`.",
+      "Write `var f Formatter = UpperFormatter{}`. Write `fmt.Println(f.Format(\"go\"))`. This prints `GO`.",
     ],
     keyTakeaway:
-      "Declare the smallest interface the caller needs, and name a one-method interface after its method with an `-er` ending.",
+      "Declare the smallest interface the caller needs, and name a one-method interface with the method name plus `-er`.",
     starterCode: `package main
 
 import (
@@ -235,9 +233,7 @@ func main() {
     slug: "implementing-interfaces",
     explanationMarkdown: `# Implementing Interfaces
 
-A method signature drifts during a refactor. Someone adds an error return, or renames a parameter type, and the code still compiles because nothing called it yet. Then a caller assigns the type to an interface and the build fails on a line nobody touched.
-
-The fix is one line next to the type. It asks the compiler to check the contract on every build.
+A type implements an interface when it has every method in the interface with the exact same signature. You can add one line next to the type to check this on every build. The compiler checks the line each time the code builds. If a method changes, the build fails at that line.
 
 | Interface method | Implementation | Satisfies? |
 | :--- | :--- | :--- |
@@ -245,63 +241,63 @@ The fix is one line next to the type. It asks the compiler to check the contract
 | \`Save(data string) error\` | \`func (f *FileSaver) Save(data string)\` | no, missing result |
 | \`Save(data string) error\` | \`func (f *FileSaver) Save(d string) error\` | yes, names may differ |
 
-## The signature must match exactly
+## What must match
 
-Implementing an interface is not a declaration. It is a coincidence of method sets, checked by the compiler at the assignment. The method name, parameter types, and result types all have to line up. Parameter names are only documentation.
+You do not declare that a type implements an interface. Go checks the methods at the assignment. The method name must match. The parameter types must match. The result types must match. Parameter names do not affect the check. Parameter names are only for reading.
 
-Return types matter as much as parameter types. Returning a concrete \`*MyError\` where the interface says \`error\` does not satisfy it, because the signature has to match, not just be convertible.
+Result types must match exactly. If the interface says \`error\` and the method returns \`*MyError\`, the type does not satisfy the interface. The signature must match. It is not enough for the result to be convertible.
 
-## Pointer receivers change the method set
+## Common mistake: value and pointer receivers
 
-This is the part that catches people. The method set of \`*FileSaver\` includes methods defined on both \`FileSaver\` and \`*FileSaver\`. The method set of \`FileSaver\` includes only the value receiver methods.
+The method set is the list of methods a type has. The method set of \`*FileSaver\` includes methods defined on \`FileSaver\` and methods defined on \`*FileSaver\`. The method set of \`FileSaver\` includes only methods with a value receiver.
 
-So if \`Save\` has a pointer receiver, \`*FileSaver\` satisfies \`Saver\` but \`FileSaver\` does not. Assigning a value gives you:
+If \`Save\` has a pointer receiver, \`*FileSaver\` satisfies \`Saver\`. \`FileSaver\` does not satisfy \`Saver\`. Assigning a \`FileSaver\` value gives you this error:
 
 \`\`\`
 cannot use FileSaver{} (value of type FileSaver) as Saver value:
 	FileSaver does not implement Saver (method Save has pointer receiver)
 \`\`\`
 
-That error message is long, but it names the exact problem. Read the last line first.
+Read the last line of the error first. It names the exact problem.
 
-## Lock the contract at compile time
+## How to check at build time
 
-Add this near the type:
+Add this line next to the type:
 
 \`\`\`go
 var _ Saver = (*FileSaver)(nil)
 \`\`\`
 
-Three things happen here. \`_\` is the blank identifier, so the variable is never used and never read. \`(*FileSaver)(nil)\` is a typed nil pointer, so no struct is allocated. The assignment itself is checked at compile time.
+\`_\` is the blank identifier. You never use the variable. \`(*FileSaver)(nil)\` is a typed nil pointer. Go does not allocate a struct for it. Go checks the assignment at build time.
 
-If \`Save\` changes shape, the package stops building at this line, which is the line closest to the cause. That is much better than a failure in a handler three packages away.
+If \`Save\` changes, the build fails at this line. The line is next to the type. The failure is easier to find than a failure in a handler in another package.
 
-> **Why it matters:** an interface check costs nothing at runtime and turns a class of production bug into a build error. Put it next to the type it guards, not in a test file.
+> **Why it matters:** This check costs nothing at runtime. It turns a bug that could happen later into a build error now. Put the line next to the type. Do not put it in a test file.
 
-## Keep the pointer in the assertion
+## Which type to use in the check
 
-If your methods use pointer receivers, assert the pointer type. If they use value receivers, either form works, because \`*FileSaver\` also has the value methods.
+If the methods use pointer receivers, use the pointer type in the check. If the methods use value receivers, you can use either form. \`*FileSaver\` also has the value receiver methods.
 
-The practical rule: write the method on the receiver you need, then assert the same receiver shape with \`var _ Interface = (*Type)(nil)\`.`,
-    exercise: `You are adding a file-backed store to a service. Before wiring it into the handler, you want the build to fail if the method signature ever drifts.
+Write the method on the receiver you need. Then use the same form in the check: \`var _ Interface = (*Type)(nil)\`.`,
+    exercise: `Write this code:
 
-1. Implement \`Save(data string) error\` on \`*FileSaver\`. Print \`saved: \` followed by the data, then return \`nil\`.
-2. Add the compile-time assertion \`var _ Saver = (*FileSaver)(nil)\` at package scope.
-3. In \`main\`, call \`Save("ok")\` through a \`Saver\` value and discard the returned error.
+1. Implement \`Save(data string) error\` on \`*FileSaver\`. Print \`saved: \` and then the data. Return \`nil\`.
+2. Add \`var _ Saver = (*FileSaver)(nil)\` at package scope.
+3. In \`main\`, store \`&FileSaver{}\` in a \`Saver\` variable. Call \`Save("ok")\` on it. Discard the returned error.
 
-The assertion must use the pointer type, because \`Save\` has a pointer receiver.
+Use the pointer type in step 2. \`Save\` has a pointer receiver.
 
 \`\`\`
 Expected output:
 saved: ok
 \`\`\``,
     hints: [
-      "A type satisfies an interface when every method exists with the same name, parameters, and results.",
-      "Declare `func (f *FileSaver) Save(data string) error` and end it with `return nil`.",
-      "`var _ Saver = (*FileSaver)(nil)` at package level. The blank name throws the value away, but the assignment is still type checked.",
+      "Use the same name, parameters, and results. A type satisfies an interface when every method matches in this way.",
+      "Write `func (f *FileSaver) Save(data string) error`. End the method with `return nil`.",
+      "Write `var _ Saver = (*FileSaver)(nil)` at package level. The blank identifier discards the value. Go still checks the assignment.",
     ],
     keyTakeaway:
-      "Put `var _ Interface = (*Type)(nil)` next to the type so signature drift fails the build, not the caller.",
+      "Put `var _ Interface = (*Type)(nil)` next to the type so a changed signature fails the build there.",
     starterCode: `package main
 
 import "fmt"
@@ -349,9 +345,7 @@ func main() {
     slug: "implicit-interface-implementation",
     explanationMarkdown: `# Implicit Interface Implementation
 
-You need to read a string. You do not need a file handle, a close method, or a seek. The standard library type you already have does more than you need, and you cannot edit it.
-
-Go lets you describe just the part you use. There is no \`implements\` keyword and no registration step. If the type has the method, it fits.
+Implicit implementation means a type fits an interface because it has the required methods. The type does not declare that it fits. Go has no \`implements\` keyword. Go has no registration step. You declare only the part of a type that your code uses. If the type has the method, it fits.
 
 | Language | How a type declares it | When it is checked |
 | :--- | :--- | :--- |
@@ -368,31 +362,29 @@ var r StringReader = strings.NewReader("hello")
 fmt.Println(r.Len()) // 5
 \`\`\`
 
-## The method set is the whole contract
+## What the compiler checks
 
-\`*strings.Reader\` has a \`Len() int\` method. That is the only reason the assignment compiles. Nobody wrote a line connecting the two types. The compiler compares the method set on the spot.
+\`*strings.Reader\` has a \`Len() int\` method. That is the only reason the assignment compiles. No line connects the two types. The compiler compares the methods at the assignment.
 
-This is not weaker than an explicit declaration. The check still happens at compile time. If \`Len\` were removed from \`strings.Reader\` tomorrow, your build would fail at this assignment.
+The check happens at compile time. It is the same as a check with an explicit declaration. If \`Len\` were removed from \`strings.Reader\`, your build would fail at this assignment.
 
-## Interfaces belong to the consumer
+## Where to declare the interface
 
-The package that defines a type should not decide which interfaces it satisfies. A library author cannot guess whether you need a reader, a writer, or a length reporter.
+The package that defines a type does not decide which interfaces the type fits. A library author cannot guess if you need a reader, a writer, or a length. So write the interface in your package. Write it next to the function that needs it. Your interface lists only the methods you use. The library type stays unchanged.
 
-So the interface lives in your package, next to the function that needs it. You get a narrow contract, and the library keeps its full type. Both sides stay independent.
+You rarely need a wrapper type for this. A wrapper adds a type and a file. An interface declaration is one line.
 
-This is also why you rarely need wrapper types. A wrapper adds a layer and a file. An interface declaration adds one line.
+## Common mistake: a type fits by accident
 
-## What it costs you
+A type can fit an interface by accident. If your interface is \`Close() error\`, then files fit. Network connections fit. Database handles fit. These types do not mean the same thing.
 
-Implicit satisfaction means a type can match an interface by accident. If your interface is \`Close() error\`, then files, network connections, and database handles all qualify. They probably do not mean the same thing.
+Use a clear name. Name the interface after the meaning you want. Do not name it only after the method. \`Flusher\` is clearer than \`Closer\` when the job is flushing a buffer.
 
-The defence is naming. Call the interface after the meaning you want, not just the method. \`Flusher\` is clearer than \`Closer\` when the job is flushing a buffer.
+> **Gotcha:** Adding a method to a type can make the type fit an interface in other code. You might not change that other code. This is usually helpful. It can also change which generic constraint or library function accepts the type. A new method is not always a private change.
 
-> **Gotcha:** adding a method to a type can make it satisfy an interface somewhere else without any code change on your side. That is usually helpful. It can also change which generic constraint or library function accepts it, so a new method is not always a private change.
+## How to use implicit implementation
 
-## Check it where you use it
-
-Implicit implementation makes the assignment the only proof. Keep that assignment in a place the compiler visits, not in a comment.
+The assignment is the proof that the type fits. Keep the assignment in real code. Do not put it in a comment.
 
 \`\`\`go
 func reportLen(r StringReader) {
@@ -400,28 +392,28 @@ func reportLen(r StringReader) {
 }
 \`\`\`
 
-The parameter type does the checking. Any caller that passes a type without \`Len\` gets an error before the program runs.
+The parameter type \`StringReader\` does the checking. If a caller passes a type without \`Len\`, the code does not compile. The error happens before the program runs.
 
-The practical rule: declare the interface in the package that calls it, and let the assignment prove the match.`,
-    exercise: `A service logs the size of a payload before decoding it. It receives a \`*strings.Reader\` from another package, and you do not want to wrap it or copy its bytes.
+Declare the interface in the package that calls it. Let the assignment prove the match.`,
+    exercise: `Write this code:
 
-1. Declare a \`StringReader\` interface with one method, \`Len() int\`.
-2. Build a reader from \`"hello"\` with \`strings.NewReader\` and assign it to a \`StringReader\` variable. Do not cast or wrap it.
-3. Print \`len: \` followed by the value of \`Len()\`.
+1. Declare a \`StringReader\` interface with one method: \`Len() int\`.
+2. Call \`strings.NewReader("hello")\`. Assign the result to a \`StringReader\` variable. Do not cast it. Do not wrap it.
+3. Print \`len: \` and then the result of \`Len()\`.
 
-The point is that the standard library type never mentions your interface. The assignment is the proof.
+Do not change the standard library type. The assignment proves that \`*strings.Reader\` fits \`StringReader\`.
 
 \`\`\`
 Expected output:
 len: 5
 \`\`\``,
     hints: [
-      "Nothing needs to declare that `*strings.Reader` implements your interface. The compiler checks its method set at the assignment.",
-      "`strings.NewReader(\"hello\")` returns `*strings.Reader`, which already has `Len() int`.",
-      "`var r StringReader = strings.NewReader(\"hello\")` then `fmt.Println(\"len:\", r.Len())` prints `len: 5`.",
+      "Use implicit implementation. No code declares that `*strings.Reader` fits your interface. The compiler checks the methods at the assignment.",
+      "Use `strings.NewReader(\"hello\")`. It returns `*strings.Reader`. `*strings.Reader` already has `Len() int`.",
+      "Write `var r StringReader = strings.NewReader(\"hello\")`. Write `fmt.Println(\"len:\", r.Len())`. This prints `len: 5`.",
     ],
     keyTakeaway:
-      "Go interfaces are satisfied by method sets, not by declarations, so you can define one for a type you do not own.",
+      "A type fits an interface when it has the required methods, so you can define an interface for a type you do not own.",
     starterCode: `package main
 
 import (
@@ -459,9 +451,7 @@ func main() {
     slug: "empty-interface-any",
     explanationMarkdown: `# The Empty Interface: any
 
-\`fmt.Println\` accepts an int, a string, a struct, and a slice all in the same call. JSON decoding gives you objects whose shape you did not declare. Something in the type system has to allow a value whose type you do not know yet.
-
-That something is \`any\`. It is an interface with zero methods, so every type satisfies it.
+\`any\` is an interface with zero methods. Every type satisfies \`any\`. Use \`any\` when the concrete type of a value is not known at compile time. For example, \`fmt.Println\` accepts an int, a string, a struct, and a slice. JSON decoding can also give you a value with a type you did not declare.
 
 | Value | Fits in \`any\` | \`%T\` prints |
 | :--- | :--- | :--- |
@@ -478,15 +468,15 @@ fmt.Printf("%T %v\\n", a, a) // int 42
 fmt.Printf("%T %v\\n", b, b) // string go
 \`\`\`
 
-## Zero methods means every type fits
+## What \`any\` is
 
-An interface is a list of required methods. An empty list requires nothing, so nothing can fail the check. That is the only reason \`any\` works.
+An interface is a list of required methods. \`any\` requires no methods. So no type can fail the check for \`any\`.
 
-\`any\` and \`interface{}\` are the same type. \`any\` is an alias added in Go 1.18, so the two spellings are interchangeable and identical in every way. New code should use \`any\`.
+\`any\` and \`interface{}\` are the same type. \`any\` is an alias. Go added \`any\` in Go 1.18. Use \`any\` in new code.
 
-## You get the value back with an assertion
+## How to get the value back
 
-Storing a value in \`any\` erases what the compiler knows about it. You cannot call \`len\`, add one, or read a field. The type is still inside the value at runtime, but the compiler will not let you use it without asking.
+When you store a value in \`any\`, the compiler no longer knows the concrete type. You cannot call \`len\` on it. You cannot add one to it. You cannot read a field from it. The concrete type is still in the value at runtime. The compiler does not let you use it until you ask for that type. That request is a type assertion.
 
 \`\`\`go
 var v any = "hello"
@@ -495,17 +485,17 @@ s := v.(string)  // works
 n = len(s)       // fine
 \`\`\`
 
-The assertion is a runtime check. Use the comma-ok form when the type might not match, which the next lesson covers.
+A type assertion is a runtime check. Use the comma-ok form when the type might not match. The next lesson covers the comma-ok form.
 
-## Prefer a real type when you have one
+## When to use \`any\`
 
-\`any\` is right at the edges: a logger, a JSON blob, a test helper that formats values. It is wrong in the middle of your domain, because every use moves a type check from compile time to runtime.
+Use \`any\` at boundaries. Examples are a logger, a JSON value, and a test helper that formats values. Do not use \`any\` for your main domain types. Each use of \`any\` moves a type check from compile time to runtime. Compile time is when Go checks your code before you run it. Runtime is when the program runs.
 
-Generics solve part of the same problem with type safety kept. A function that works for any slice is better written as \`func first[T any](items []T) T\`, not with \`[]any\`.
+Generics can keep type safety. A function that works for any slice is better as \`func first[T any](items []T) T\`. Do not use \`[]any\` for that job.
 
-## Spreading a slice into arguments
+## How to spread a slice into arguments
 
-\`fmt.Println\` is variadic. It takes a list of arguments, so passing a slice needs \`...\`:
+\`fmt.Println\` is variadic. Variadic means the function takes a list of arguments. To pass a slice as separate arguments, use \`...\`:
 
 \`\`\`go
 items := []any{42, "go", true}
@@ -513,34 +503,34 @@ fmt.Println(items)    // [42 go true]
 fmt.Println(items...) // 42 go true
 \`\`\`
 
-Same values, different call shape. The brackets disappear because the elements become separate arguments.
+The values are the same. The call is different. With \`...\`, each element becomes a separate argument. The brackets disappear.
 
-> **Gotcha:** \`fmt.Println(items)\` prints the slice with brackets, and no amount of type knowledge changes that. If a test expects \`42 go true\`, you need the \`...\`.
+> **Gotcha:** \`fmt.Println(items)\` prints the slice with brackets. Knowing the type does not change this. If a test expects \`42 go true\`, you must use \`...\`.
 
-## Keep the escape hatch small
+## How much \`any\` to use
 
-Pass \`any\` across one boundary, then convert to a real type as soon as you can. A program where everything is \`any\` still runs, but the compiler can no longer help you, and you have traded one strong language for a weak one.
+Pass \`any\` across one boundary. Then convert it to a real type as soon as you can. A program where everything is \`any\` still runs. But the compiler cannot help you find type errors.
 
-The practical rule: use \`any\` at boundaries, assert on the other side, and keep concrete types inside.`,
-    exercise: `An audit log collects values of different types before writing them to a file. The writer takes a list of arguments, not a slice.
+Use \`any\` at boundaries. Assert to a concrete type on the other side. Keep concrete types in the rest of your code.`,
+    exercise: `Write this code:
 
-1. Build a slice of \`any\` holding \`42\`, \`"go"\`, and \`true\`.
-2. Print all three values on one line, separated by single spaces.
+1. Build a slice of \`any\`. Put \`42\`, \`"go"\`, and \`true\` in it.
+2. Print all three values on one line. Separate the values with single spaces.
 3. Do not print the slice itself. The output must have no brackets.
 
-If you see \`[42 go true]\`, you printed the slice instead of its elements.
+If you see \`[42 go true]\`, you printed the slice. You must print its elements as separate arguments.
 
 \`\`\`
 Expected output:
 42 go true
 \`\`\``,
     hints: [
-      "A `[]any` holds values of different types. Printing it directly prints the slice, brackets included.",
-      "`fmt.Println` is variadic, so `items...` spreads the slice into separate arguments.",
-      "`items := []any{42, \"go\", true}` then `fmt.Println(items...)` prints `42 go true`.",
+      "Use a `[]any`. It holds values of different types. If you print it directly, Go prints the slice with brackets.",
+      "Use `items...` in the call. `fmt.Println` is variadic. `...` spreads the slice into separate arguments.",
+      "Write `items := []any{42, \"go\", true}`. Write `fmt.Println(items...)`. This prints `42 go true`.",
     ],
     keyTakeaway:
-      "`any` accepts every value but tells you nothing about it. Use it at boundaries, then assert or switch back to a concrete type.",
+      "`any` accepts every value, so use it at boundaries and then assert to a concrete type.",
     starterCode: `package main
 
 import "fmt"
@@ -568,9 +558,7 @@ func main() {
     slug: "interface-values",
     explanationMarkdown: `# Interface Values
 
-You print a variable with \`%T\` and get \`int\`. Then you print the same variable later in the run and get \`string\`. Nothing was redeclared. The variable kept its name and its declared type, and the thing inside it changed.
-
-That is because an interface value is not one value. It is a pair: a concrete type and a value of that type.
+An interface value has two parts. The first part is the concrete type. The second part is a value of that concrete type. The declared type of the variable does not change. The concrete type inside the value can change. For example, \`%T\` can print \`int\` for a variable at one point. Later, \`%T\` can print \`string\` for the same variable.
 
 | Assignment | Static type | Dynamic type | Dynamic value |
 | :--- | :--- | :--- | :--- |
@@ -586,21 +574,21 @@ v = "seven"
 fmt.Printf("%T:%v\\n", v, v) // string:seven
 \`\`\`
 
-## One type word, one value word
+## What the two parts are
 
-You can think of an interface value as two slots. The first slot records which concrete type is stored. The second holds the actual data, or a pointer to it.
+Think of an interface value as two slots. The first slot stores the concrete type. The second slot stores the value. The second slot can also store a pointer to the value.
 
-Assigning \`7\` fills the type slot with \`int\` and the value slot with \`7\`. Assigning \`"seven"\` replaces both slots. The variable itself is still the same \`any\` variable.
+Assigning \`7\` stores \`int\` in the first slot. It stores \`7\` in the second slot. Assigning \`"seven"\` replaces both slots. The variable is still an \`any\` variable.
 
-\`%T\` reads the type slot. \`%v\` reads the value slot and formats it. That is why the two verbs together tell you exactly what is inside.
+\`%T\` prints the concrete type from the first slot. \`%v\` prints the value from the second slot. Use both verbs to see what is inside.
 
-## The static type never changes
+## What the declared type is
 
-The declared type of \`v\` is \`any\`, always. The compiler allows any assignment to it, and it only lets you use the methods that \`any\` lists. Since \`any\` lists none, you can print \`v\` but you cannot call a string method on it.
+The declared type of \`v\` is \`any\`. It does not change. Go allows any assignment to \`v\`. Go only lets you call methods that \`any\` lists. \`any\` lists no methods. So you can print \`v\`. You cannot call a string method on \`v\`.
 
-To use the stored value with its own methods, you need a type assertion or a type switch. The type information is there at runtime, but the compiler will not trust it without a check.
+To use the stored value with its own methods, use a type assertion or a type switch. The concrete type is known at runtime. The compiler does not trust it until you check it.
 
-## Copying copies the pair
+## What copying an interface value does
 
 \`\`\`go
 var a any = 7
@@ -610,11 +598,11 @@ a = "changed"
 fmt.Println(a, b) // changed 7
 \`\`\`
 
-The copy took both words. Reassigning \`a\` later does not touch \`b\`. For structs, the value word may hold a copy of the struct, so changes through one interface value are not visible through the other unless the struct contains pointers.
+The copy copied both parts. If you later assign a new value to \`a\`, \`b\` does not change. For structs, the value part may hold a copy of the struct. A change made through one interface value may not be visible through the other. This is different if the struct contains pointers.
 
-## Comparing interface values
+## How \`==\` compares interface values
 
-\`==\` on two interface values first compares the dynamic types. If the types differ, the result is \`false\`. If the types match, it compares the values.
+\`==\` first compares the concrete types of two interface values. If the concrete types differ, the result is \`false\`. If the concrete types match, \`==\` compares the values.
 
 \`\`\`go
 var a any = 7
@@ -622,22 +610,23 @@ var b any = 7
 fmt.Println(a == b) // true
 \`\`\`
 
-If the dynamic type is not comparable, such as a slice or a map, the comparison panics at runtime. The compiler cannot stop it, because it does not know what will be stored.
+If the concrete type is not comparable, the comparison panics at runtime. A slice is not comparable. A map is not comparable. The compiler cannot stop this panic. The compiler does not know what type will be stored.
 
-> **Gotcha:** the type slot can be filled while the value slot is nil. That is how a nil pointer inside an error makes \`err != nil\` true. A later lesson covers that trap in detail.
+> **Gotcha:** The type slot can hold a type while the value slot is nil. This is how a nil pointer inside an error makes \`err != nil\` true. A later lesson covers this case in detail.
 
-## Use the pair, do not guess
+## How to debug an interface value
 
-When debugging, print both \`%T\` and \`%v\`. The type tells you which branch of your code should have run, and the value tells you what data arrived. Guessing from the value alone is how interface bugs survive.
+Print both \`%T\` and \`%v\`. \`%T\` tells you the concrete type. \`%v\` tells you the value. Do not guess the type from the value alone.
 
-The practical rule: an interface value carries its concrete type at runtime, but the compiler only lets you use the interface's own methods until you assert.`,
-    exercise: `A debug logger prints values as they pass through a queue. The same variable is reused for two jobs, and you need to prove that its stored type changes while its declared type does not.
+An interface value carries its concrete type at runtime. The compiler only lets you use the methods of the interface until you assert to a concrete type.`,
+    exercise: `Write this code:
 
-1. Declare \`var v any\` and assign the integer \`7\`.
-2. Print the type and the value on one line, separated by a colon. Use \`%T\` and \`%v\`.
-3. Reassign \`v\` to \`"seven"\` and print the same two fields again.
+1. Declare \`var v any\`. Assign the integer \`7\` to it.
+2. Print the concrete type and the value on one line. Separate them with a colon. Use \`%T\` and \`%v\`.
+3. Assign \`"seven"\` to \`v\`.
+4. Print the concrete type and the value again. Use the same format.
 
-The variable must be declared once. Only its contents change.
+Declare \`v\` one time only. Only the stored value changes.
 
 \`\`\`
 Expected output:
@@ -645,12 +634,12 @@ int:7
 string:seven
 \`\`\``,
     hints: [
-      "An interface value stores a concrete type and a value. `%T` prints the stored type, `%v` prints the value.",
-      "`fmt.Printf(\"%T:%v\\n\", v, v)` passes the same variable twice, once for each verb.",
-      "Assign `v = \"seven\"` before the second print, or both lines will start with `int:`.",
+      "Use `%T` and `%v`. An interface value stores a concrete type and a value. `%T` prints the concrete type. `%v` prints the value.",
+      "Write `fmt.Printf(\"%T:%v\\n\", v, v)`. Pass `v` twice. The first `v` is for `%T`. The second `v` is for `%v`.",
+      "Write `v = \"seven\"` before the second print. If you do not, both lines start with `int:`.",
     ],
     keyTakeaway:
-      "An interface value carries a concrete type and a value. The declared interface type only limits what you can call without an assertion.",
+      "An interface value stores a concrete type and a value, and the declared type limits which methods you can call without an assertion.",
     starterCode: `package main
 
 import "fmt"
@@ -682,9 +671,7 @@ func main() {
     slug: "type-assertions",
     explanationMarkdown: `# Type Assertions
 
-A config file loads a value as \`any\`. Your code needs the string inside it. The check seems obvious, so you write the short form, and it works for months. Then a number shows up in that field and the service panics on a line that has not changed.
-
-The comma-ok form exists to make that impossible.
+A type assertion gets a concrete value out of an interface value. You write the concrete type you expect. The one-value form panics if the concrete type is different. The comma-ok form does not panic. It gives you a bool that says if the assertion succeeded.
 
 | Form | On success | On failure |
 | :--- | :--- | :--- |
@@ -701,19 +688,19 @@ s, ok := x.(string)  // levelup, true
 n, ok := x.(int)     // 0, false
 \`\`\`
 
-## The single-value form panics
+## What the one-value form does
 
-A failed assertion is a runtime error, not a compile error, because the compiler cannot know what an \`any\` holds. The panic message names both types:
+The one-value form is \`s := v.(string)\`. If the stored type is not \`string\`, the program panics. A panic stops the program. This failure happens at runtime. The compiler cannot check it at compile time. The compiler does not know what \`any\` holds. The panic message names both types:
 
 \`\`\`
 panic: interface conversion: interface {} is string, not int
 \`\`\`
 
-That message is useful when you are debugging and terrible when it reaches a user. In a handler, a panic takes down the request and may take down the process, depending on your recovery setup.
+The panic message helps when you debug. It is bad if a user sees it. In a handler, a panic stops the request. It may also stop the whole process. This depends on your recovery code. Recovery code catches a panic and stops it from crashing the process.
 
-## Comma-ok turns the panic into a bool
+## What the comma-ok form does
 
-The two-value form never panics on a type mismatch. It returns the zero value of the requested type and \`false\`.
+The comma-ok form is \`s, ok := v.(string)\`. It never panics because the type is wrong. If the type is wrong, it returns the zero value of the requested type. It also returns \`false\`. The zero value for \`string\` is \`""\`. The zero value for \`int\` is \`0\`.
 
 \`\`\`go
 n, ok := x.(int)
@@ -722,21 +709,21 @@ if !ok {
 }
 \`\`\`
 
-Use this whenever the type comes from outside your code: JSON, a plugin, a cache, an environment variable. If the type is guaranteed by a line you just wrote, the single-value form is acceptable, but the two-value form still reads better in a review.
+Use the comma-ok form when the type comes from outside your code. Examples are JSON, a plugin, a cache, and an environment variable. If a line you just wrote guarantees the type, you can use the one-value form. The comma-ok form is still clearer in a code review. A code review is when another person reads your code and checks it.
 
-## Assert to the exact type
+## What type to assert to
 
-The assertion compares the dynamic type, not convertibility. \`int\` and \`int64\` are different. A value stored as \`float64(3)\` fails \`x.(int)\`, even though \`3\` prints the same.
+The assertion compares the concrete type. It does not check if one type can convert to another. \`int\` and \`int64\` are different types. A value stored as \`float64(3)\` fails \`x.(int)\`. This is true even though both print as \`3\`.
 
-Pointers matter too. If you stored \`*MyErr\`, asserting \`MyErr\` fails. You need \`x.(*MyErr)\`.
+Pointers matter. If you stored \`*MyErr\`, then \`x.(MyErr)\` fails. You must write \`x.(*MyErr)\`.
 
-You can also assert to an interface type. \`r, ok := v.(io.Reader)\` asks whether the stored type has \`Read\`, which is the same rule the compiler uses for assignment.
+You can also assert to an interface type. \`r, ok := v.(io.Reader)\` asks if the stored type has \`Read\`. This is the same rule Go uses for assignment.
 
-> **Gotcha:** a type assertion on a nil interface always fails, including the single-value form, so it panics. Check \`v == nil\` first if nil is a legal state.
+> **Gotcha:** A type assertion on a nil interface always fails. The one-value form also fails. So it panics. Check \`v == nil\` first if nil is a legal value.
 
-## Prefer the switch when there are several types
+## When to use a type switch instead
 
-One assertion is fine. Three in a row is a sign you want a type switch, which the next lesson covers. It reads better and the compiler can warn about duplicate cases.
+One assertion is fine. If you write three assertions in a row, use a type switch. The next lesson covers type switches. A type switch is clearer. The compiler can also warn about duplicate cases.
 
 \`\`\`go
 s, _ := x.(string)
@@ -744,29 +731,29 @@ _, ok := x.(int)
 fmt.Printf("str=%s intOk=%v\\n", s, ok)
 \`\`\`
 
-Ignoring the \`ok\` from the first assertion is safe here because \`x\` is known to hold a string. In real code, check it.
+Ignoring \`ok\` in the first assertion is safe here. \`x\` holds a string. In real code, check \`ok\`.
 
-The practical rule: use \`val, ok := iface.(T)\` whenever the type might not match, and reserve the one-value form for genuine invariants.`,
-    exercise: `A feature flag service stores values as \`any\` because flags can be strings, numbers, or booleans. Your handler reads one flag and reports both a string value and whether an integer is present.
+Use \`val, ok := iface.(T)\` when the type might not match. Use the one-value form only when you are sure the type is correct.`,
+    exercise: `Write this code:
 
 1. Start with \`var x any = "levelup"\`.
-2. Assert \`x\` to \`string\` and keep the value.
-3. Assert \`x\` to \`int\` and keep only the ok flag. Do not panic on the mismatch.
-4. Print \`str=\` and the string, then \` intOk=\` and the bool, on one line.
+2. Assert \`x\` to \`string\`. Keep the string value.
+3. Assert \`x\` to \`int\`. Keep only the ok bool. Do not let the code panic.
+4. Print \`str=\` and the string value. Then print \` intOk=\` and the bool. Print all of this on one line.
 
-The int assertion must fail, because the stored type is a string.
+The int assertion fails. The stored type is \`string\`, not \`int\`.
 
 \`\`\`
 Expected output:
 str=levelup intOk=false
 \`\`\``,
     hints: [
-      "The two-value form `v, ok := x.(T)` never panics. On a mismatch you get the zero value and `false`.",
-      "Use `s, _ := x.(string)` for the value and `_, ok := x.(int)` for the check.",
-      "`fmt.Printf(\"str=%s intOk=%v\\n\", s, ok)` prints `str=levelup intOk=false`.",
+      "Use the two-value form `v, ok := x.(T)`. It never panics. If the type is wrong, you get the zero value and `false`.",
+      "Write `s, _ := x.(string)` for the value. Write `_, ok := x.(int)` for the check.",
+      "Write `fmt.Printf(\"str=%s intOk=%v\\n\", s, ok)`. This prints `str=levelup intOk=false`.",
     ],
     keyTakeaway:
-      "Use `val, ok := iface.(T)` whenever the type might not match. The one-value form is for cases where a wrong type is a real bug.",
+      "Use `val, ok := iface.(T)` when the type might not match, and use the one-value form only when the type is sure.",
     starterCode: `package main
 
 import "fmt"
@@ -798,9 +785,7 @@ func main() {
     slug: "type-switches-interfaces",
     explanationMarkdown: `# Type Switches
 
-A message queue delivers a payload as \`any\`. It might be an int, a string, a bool, or a shape you have never seen. You need to handle the known types and keep going for the rest.
-
-You could write a chain of comma-ok assertions. A type switch does the same work in one block and binds the concrete value in each branch.
+A type switch checks the concrete type of an interface value. It also handles each type in its own branch. Use it when a value stored as \`any\` can be an int, a string, a bool, or another type. You could write several comma-ok assertions. A type switch does the same work in one block. In each branch, the bound variable already has the concrete type.
 
 | Case | Matches |
 | :--- | :--- |
@@ -820,51 +805,51 @@ default:
 }
 \`\`\`
 
-## One switch, many shapes
+## How a type switch works
 
-The syntax is \`x.(type)\`, and it is only legal inside a switch. You are not asserting a single type. You are asking the runtime to compare the dynamic type against each case in order.
+The syntax is \`x.(type)\`. You can only use it inside a switch. You do not assert one type. You ask the runtime to compare the concrete type against each case in order. Runtime is when the program runs.
 
-Cases are checked top to bottom and the first match wins. Unlike a normal switch, this one has no fallthrough and no expressions in the cases. Each case is a type.
+Go checks the cases from top to bottom. The first match wins. This switch has no fallthrough. Fallthrough means code continues into the next case. This switch has no expressions in the cases. Each case is a type.
 
-## v has a different type in each branch
+## What type \`v\` has in each branch
 
-The bound variable \`v\` is the interesting part. In \`case int\`, \`v\` is an \`int\`. In \`case string\`, \`v\` is a \`string\`. You can pass it to functions and use its methods without another assertion.
+The bound variable is \`v\`. In \`case int\`, \`v\` is an \`int\`. In \`case string\`, \`v\` is a \`string\`. You can pass \`v\` to functions. You can use its methods. You do not need another assertion.
 
 \`\`\`go
 case int:
 	fmt.Println(v + 1) // v is an int here
 \`\`\`
 
-If you write \`case int, int64:\`, then \`v\` keeps the interface type \`any\`, because the compiler cannot pick one concrete type for both. You would need another assertion before doing math.
+If you write \`case int, int64:\`, then \`v\` keeps the interface type \`any\`. The compiler cannot pick one concrete type for both cases. You need another assertion before you do math with \`v\`.
 
-## Order matters when interfaces overlap
+## Why case order matters
 
-A case can be an interface type. \`case io.Reader:\` matches any value whose type has \`Read\`. Those cases can overlap, so put the most specific one first.
+A case can be an interface type. \`case io.Reader:\` matches any value whose type has \`Read\`. Two interface cases can both match the same value. So put the most specific case first.
 
-For concrete types there is no overlap. A value has exactly one dynamic type, so \`case int\` and \`case string\` can never both match, and the compiler rejects duplicate cases.
+Concrete types do not overlap. A value has one concrete type. So \`case int\` and \`case string\` can never both match. The compiler rejects duplicate cases.
 
-> **Gotcha:** if you use \`x\` instead of \`v\` inside a branch, you are working with the interface again. \`fmt.Printf("%d", x)\` in \`case int\` prints a formatting error, not the number, because the static type is still \`any\`.
+> **Gotcha:** If you use \`x\` inside a branch instead of \`v\`, you use the interface value again. \`fmt.Printf("%d", x)\` in \`case int\` prints a formatting error. It does not print the number. The declared type of \`x\` is still \`any\`.
 
-## Use default for the unknown
+## What the default branch does
 
-Always include a default branch when the input comes from outside your program. It is the only place that catches a type you did not plan for, and it is a good spot for a metric or a log line.
+Always include a \`default\` branch when the input comes from outside your program. \`default\` catches a type you did not plan for. It is a good place to record a metric or write a log line.
 
-If the set of types is closed and you control every caller, you can leave default out. Then an unexpected type does nothing, silently, which is rarely what you want.
+If you control every caller and the list of types is closed, you can leave out \`default\`. Then an unexpected type does nothing. The program gives no error and no output. This is rarely what you want.
 
-## Reach for it after the second type
+## When to use a type switch
 
-One type check is a comma-ok assertion. Two or more is a type switch. The switch keeps the handling in one place and makes the list of supported types readable at a glance.
+One type check is a comma-ok assertion. Two or more type checks is a type switch. The switch keeps the handling in one place. You can read the list of supported types in one place.
 
-The practical rule: use a type switch when an interface value can hold several known types, and always include a default at the boundary.`,
-    exercise: `A small event bus delivers values as \`any\`. The first handler needs to log integers and strings differently, and print \`other\` for anything else.
+Use a type switch when an interface value can hold several known types. Always include \`default\` at a boundary. A boundary is where your code takes input from outside.`,
+    exercise: `Write this code:
 
-1. Write \`inspect(x any)\` with a type switch on \`x.(type)\`.
-2. In \`case int\`, print \`int:\` followed by the number.
-3. In \`case string\`, print \`str:\` followed by the text.
+1. Write \`inspect(x any)\`. Use a type switch on \`x.(type)\`.
+2. In \`case int\`, print \`int:\` and then the number.
+3. In \`case string\`, print \`str:\` and then the text.
 4. In \`default\`, print \`other\`.
-5. Call \`inspect(10)\` and \`inspect("hi")\` from \`main\`.
+5. In \`main\`, call \`inspect(10)\` and \`inspect("hi")\`.
 
-Use the bound variable from the switch, not the original parameter, inside the numeric branch.
+Use the bound variable from the switch in each branch. Do not use the original parameter \`x\` for the number.
 
 \`\`\`
 Expected output:
@@ -872,12 +857,12 @@ int:10
 str:hi
 \`\`\``,
     hints: [
-      "A type switch has no operand after `switch`: you write `switch v := x.(type)`.",
-      "Use `case int:` and `case string:`. In each branch, `v` already has that concrete type.",
-      "`fmt.Printf(\"int:%d\\n\", v)` and `fmt.Printf(\"str:%s\\n\", v)`, then call `inspect(10)` and `inspect(\"hi\")`.",
+      "Use `switch v := x.(type)`. Do not put a value after `switch`.",
+      "Write `case int:` and `case string:`. In each branch, `v` already has that concrete type.",
+      "Write `fmt.Printf(\"int:%d\\n\", v)` and `fmt.Printf(\"str:%s\\n\", v)`. Call `inspect(10)` and `inspect(\"hi\")` in `main`.",
     ],
     keyTakeaway:
-      "A type switch is the readable form of many comma-ok assertions. Inside each case, the bound variable already has the concrete type.",
+      "A type switch replaces several comma-ok assertions, and in each case the bound variable has the concrete type.",
     starterCode: `package main
 
 import "fmt"
@@ -927,9 +912,7 @@ func main() {
     slug: "interface-embedding",
     explanationMarkdown: `# Interface Embedding
 
-A service in production rarely does just one thing. It needs to start up, shut down cleanly, and maybe report its health. If you put every method into one giant interface, callers that only need to stop the service are forced to care about starting it too.
-
-Go solves this with interface embedding. You define small, single-purpose interfaces and list them inside a larger interface:
+Interface embedding means you list one interface inside another interface. You define small interfaces first. Each small interface has one job. Then you list those interfaces inside a larger interface. A function that needs a \`Stopper\` does not need to ask for the whole large interface.
 
 \`\`\`go
 type Reader interface {
@@ -946,9 +929,9 @@ type ReadCloser interface {
 }
 \`\`\`
 
-## How embedding builds a larger contract
+## What embedding does
 
-When you embed \`Starter\` and \`Stopper\` inside \`Lifecycle\`, Go copies all of their method signatures into \`Lifecycle\`. Any type that implements both \`Start()\` and \`Stop()\` automatically satisfies \`Lifecycle\`, \`Starter\`, and \`Stopper\` at the same time.
+When you embed \`Starter\` and \`Stopper\` inside \`Lifecycle\`, Go adds all of their method signatures to \`Lifecycle\`. Any type that has both \`Start()\` and \`Stop()\` satisfies \`Lifecycle\`. It also satisfies \`Starter\`. It also satisfies \`Stopper\`.
 
 \`\`\`go
 type Starter interface {
@@ -965,13 +948,13 @@ type Lifecycle interface {
 }
 \`\`\`
 
-There is no \`implements\` keyword and no inheritance tree. A value of type \`Lifecycle\` can be passed to a function expecting a \`Starter\`, a \`Stopper\`, or a \`Lifecycle\`.
+Go has no \`implements\` keyword. Go has no inheritance. Inheritance is when one type gets methods from a parent type. You can pass a \`Lifecycle\` value to a function that expects \`Starter\`. You can pass it to a function that expects \`Stopper\`. You can pass it to a function that expects \`Lifecycle\`.
 
-> **Why it matters:** the Go standard library is built this way. \`io.ReadCloser\`, \`io.ReadWriter\`, and \`io.ReadWriteCloser\` are all composed from three tiny one-method interfaces: \`Reader\`, \`Writer\`, and \`Closer\`.
+> **Why it matters:** The Go standard library uses embedding. \`io.ReadCloser\`, \`io.ReadWriter\`, and \`io.ReadWriteCloser\` are built from three one-method interfaces: \`Reader\`, \`Writer\`, and \`Closer\`.
 
-## What happens when embedded methods collide
+## What happens when two embedded interfaces have the same method
 
-Before Go 1.14, embedding two interfaces that shared the same method name was a compile error. Since Go 1.14, overlapping method sets are allowed as long as the colliding methods have the exact same signature:
+Before Go 1.14, embedding two interfaces with the same method name was a compile error. Since Go 1.14, you can embed both. The shared method must have the exact same signature in both interfaces:
 
 \`\`\`go
 type Named interface {
@@ -989,19 +972,21 @@ type Resource interface {
 }
 \`\`\`
 
-If the signatures differ, such as \`Name() string\` in one interface and \`Name() int\` in the other, the compiler rejects the embedded interface immediately.
+If the signatures differ, Go rejects the embedded interface. For example, \`Name() string\` in one interface and \`Name() int\` in the other do not match. The code does not compile.
 
-## Keeping embedded interfaces focused
+## When to embed interfaces
 
-Embed interfaces when a caller genuinely needs the combined behavior, such as a runner that both starts and stops a worker. If a function only needs to shut something down during cleanup, ask for \`Stopper\` instead of \`Lifecycle\`.
+Embed interfaces when the caller needs all the methods. For example, a runner starts a worker and stops a worker. It needs both. If a function only stops a worker during cleanup, ask for \`Stopper\`. Do not ask for \`Lifecycle\`.
 
-Define small interfaces first and embed them only where a combined contract is actually needed.`,
-    exercise: `You are building a service runner that manages startup and shutdown hooks for background workers.
+Define small interfaces first. Embed them only where a caller needs the combined list of methods.`,
+    exercise: `Write this code:
 
-1. Define \`Starter\` with \`Start()\` and \`Stopper\` with \`Stop()\`.
-2. Embed both inside a \`Lifecycle\` interface.
-3. Implement \`Start()\` (printing \`start\`) and \`Stop()\` (printing \`stop\`) on \`App\`.
-4. Assign \`App{}\` to a \`Lifecycle\` variable and call both methods.
+1. Define \`Starter\`. It has \`Start()\`.
+2. Define \`Stopper\`. It has \`Stop()\`.
+3. Define \`Lifecycle\`. Embed \`Starter\` and \`Stopper\` in it.
+4. Write \`Start()\` on \`App\`. It prints \`start\`.
+5. Write \`Stop()\` on \`App\`. It prints \`stop\`.
+6. Store \`App{}\` in a \`Lifecycle\` variable. Call both methods.
 
 \`\`\`
 Expected output:
@@ -1009,12 +994,12 @@ start
 stop
 \`\`\``,
     hints: [
-      "Interface embedding lists other interface names inside an interface block, without method bodies.",
-      "Declare `type Lifecycle interface { Starter; Stopper }` and implement `Start()` and `Stop()` on `App`.",
-      "In `main()`, assign `var lc Lifecycle = App{}` and call `lc.Start()` followed by `lc.Stop()`.",
+      "Use interface embedding. List other interface names inside an interface block. Do not write method bodies there.",
+      "Write `type Lifecycle interface { Starter; Stopper }`. Write `Start()` and `Stop()` methods on `App`.",
+      "In `main()`, write `var lc Lifecycle = App{}`. Call `lc.Start()`. Then call `lc.Stop()`.",
     ],
     keyTakeaway:
-      "Embed small interfaces inside larger ones to build multi-method contracts without duplicating method signatures.",
+      "Embed small interfaces in a larger interface to build a multi-method interface without repeating signatures.",
     starterCode: `package main
 
 import "fmt"
@@ -1068,9 +1053,7 @@ func main() {
     slug: "multiple-interface-implementation",
     explanationMarkdown: `# Multiple Interface Implementation
 
-In a real codebase, different packages care about different slices of the same data. A logging package only wants an object's name. A billing package only wants its account age. You should not have to split one \`User\` struct into three types just to satisfy different callers.
-
-In Go, one concrete type can satisfy as many interfaces as you want at the same time. You do not declare any list of interfaces on the struct. You just give the struct the methods each interface asks for:
+One concrete type can satisfy many interfaces at the same time. You do not list the interfaces on the struct. You give the struct the methods each interface requires. For example, a logging package may need only a name. A billing package may need only an age. One \`User\` struct can give both packages what they need.
 
 \`\`\`go
 type Named interface {
@@ -1090,51 +1073,54 @@ func (u User) GetName() string { return u.Name }
 func (u User) GetAge() int     { return u.Age }
 \`\`\`
 
-Because \`User\` has both \`GetName()\` and \`GetAge()\`, it is a valid \`Named\` and a valid \`Aged\` simultaneously.
+\`User\` has both \`GetName()\` and \`GetAge()\`. So \`User\` satisfies \`Named\`. \`User\` also satisfies \`Aged\`. It satisfies both at the same time.
 
-## Why implicit satisfaction scales across packages
+## How one type satisfies interfaces in other packages
 
-When interfaces are implicit, the author of \`User\` does not even need to know your interface exists. A third-party package can define a brand-new \`Named\` interface tomorrow, and your existing \`User\` struct already satisfies it without a single line of change.
+The author of \`User\` does not need to know about your interface. Another package can define a new \`Named\` interface later. Your existing \`User\` struct already satisfies it if it has the method. You do not need to change one line in \`User\`.
 
 \`\`\`go
 var n Named = User{Name: "Ada", Age: 36}
 var a Aged = User{Name: "Ada", Age: 36}
 \`\`\`
 
-Each interface variable only exposes the methods in its own contract. Through \`n\`, you can call \`GetName()\` but not \`GetAge()\`. Through \`a\`, you can call \`GetAge()\` but not \`GetName()\`.
+Each interface variable exposes only the methods in its own interface. Through \`n\`, you can call \`GetName()\`. You cannot call \`GetAge()\`. Through \`a\`, you can call \`GetAge()\`. You cannot call \`GetName()\`.
 
-> **Gotcha:** value vs. pointer receivers still apply per method. If \`GetName()\` uses a value receiver and \`GetAge()\` uses a pointer receiver, \`User{}\` satisfies \`Named\` only, while \`&User{}\` satisfies both \`Named\` and \`Aged\`.
+> **Gotcha:** Value receivers and pointer receivers still apply for each method. If \`GetName()\` uses a value receiver and \`GetAge()\` uses a pointer receiver, then \`User{}\` satisfies \`Named\` only. \`&User{}\` satisfies both \`Named\` and \`Aged\`.
 
-## Catching missing methods at compile time
+## How to check all methods at build time
 
-If a struct is meant to satisfy an interface in another package, a typo in a method name will not fail until someone passes the struct to that interface. You can lock in the check with a blank-identifier assignment:
+If a struct must satisfy an interface in another package, a typo in a method name fails only when someone uses the struct as that interface. Example: the method name is spelled wrong. You can force an early check with a blank-identifier assignment:
 
 \`\`\`go
 var _ Named = User{}
 var _ Aged = (*User)(nil)
 \`\`\`
 
-This allocates nothing at runtime and forces the compiler to verify the contract right next to your struct definition.
+This line allocates nothing at runtime. Runtime is when the program runs. The compiler checks the methods next to your struct definition.
 
-Give a type the methods each caller needs, and let Go's implicit matching connect them without coupling.`,
-    exercise: `You have a \`User\` record in an admin service that needs to satisfy two independent contracts: \`Named\` for display labels and \`Aged\` for age checks.
+Give a type the methods each caller needs. Go matches the type to each interface. The packages do not depend on each other.`,
+    exercise: `Write this code:
 
-1. Define \`Named\` with \`GetName() string\` and \`Aged\` with \`GetAge() int\`.
-2. Define \`User\` with \`Name string\` and \`Age int\`, and implement both methods.
-3. Assign \`u := User{Name: "Ada", Age: 36}\` to both \`var n Named\` and \`var a Aged\`.
-4. Print \`n.GetName()\` and \`a.GetAge()\` on one line separated by a space.
+1. Define \`Named\`. It has \`GetName() string\`.
+2. Define \`Aged\`. It has \`GetAge() int\`.
+3. Define \`User\` with \`Name string\` and \`Age int\`.
+4. Write \`GetName()\` on \`User\`. Write \`GetAge()\` on \`User\`.
+5. Write \`u := User{Name: "Ada", Age: 36}\`.
+6. Store \`u\` in \`var n Named\`. Store \`u\` in \`var a Aged\`.
+7. Print \`n.GetName()\` and \`a.GetAge()\` on one line. Separate them with a space.
 
 \`\`\`
 Expected output:
 Ada 36
 \`\`\``,
     hints: [
-      "A single struct satisfies multiple interfaces as soon as it implements all of their methods.",
-      "Implement `func (u User) GetName() string` and `func (u User) GetAge() int` on `User`.",
-      "Assign `var n Named = u` and `var a Aged = u`, then call `fmt.Println(n.GetName(), a.GetAge())`.",
+      "Use one struct for both interfaces. A struct satisfies an interface when it has all the methods in that interface.",
+      "Write `func (u User) GetName() string` on `User`. Write `func (u User) GetAge() int` on `User`.",
+      "Write `var n Named = u` and `var a Aged = u`. Write `fmt.Println(n.GetName(), a.GetAge())`.",
     ],
     keyTakeaway:
-      "One concrete type can satisfy any number of independent interfaces at the same time simply by implementing their methods.",
+      "One type can satisfy many interfaces at the same time when it has the methods each interface requires.",
     starterCode: `package main
 
 import "fmt"
@@ -1188,9 +1174,7 @@ func main() {
     slug: "nil-interfaces",
     explanationMarkdown: `# Nil Interfaces
 
-You write a helper that returns an \`error\`. Everything succeeds, so your helper returns a \`*MyErr\` variable that happens to be \`nil\`. Back in \`main\`, \`if err != nil\` triggers anyway and aborts a healthy request.
-
-This happens because an interface value in Go is a two-word pair: a concrete **type** and a concrete **value**. An interface equals \`nil\` only when **both** parts are \`nil\`:
+An interface value has two parts: a concrete type and a concrete value. A nil pointer is a pointer with no value. An interface is equal to \`nil\` only when both parts are \`nil\`. If the type part holds a type, the interface is not equal to \`nil\`. This can make \`if err != nil\` run even when no error happened.
 
 | Code | Concrete Type | Concrete Value | \`e == nil\` |
 | :--- | :--- | :--- | :--- |
@@ -1200,7 +1184,7 @@ This happens because an interface value in Go is a two-word pair: a concrete **t
 
 ## Why a typed nil pointer is not a nil interface
 
-When you assign \`var p *MyErr = nil\` to \`var e error\`, Go stores \`*MyErr\` in the type slot and \`nil\` in the value slot. Because the type slot is no longer empty, \`e == nil\` evaluates to \`false\`.
+When you assign \`var p *MyErr = nil\` to \`var e error\`, Go stores \`*MyErr\` in the type part. Go stores \`nil\` in the value part. The type part is not empty. So \`e == nil\` gives \`false\`.
 
 \`\`\`go
 type MyErr struct{}
@@ -1213,13 +1197,13 @@ func broken() error {
 }
 \`\`\`
 
-Even though \`p\` is \`nil\`, the returned \`error\` interface holds a non-nil type descriptor. Any caller checking \`if err != nil\` will think an error occurred.
+\`p\` is \`nil\`. But the returned \`error\` interface holds a type. The type part is not nil. A caller that checks \`if err != nil\` thinks an error occurred.
 
-> **Gotcha:** calling \`err.Error()\` on a typed nil inside an interface can also panic if \`Error()\` reads struct fields, because the receiver pointer is \`nil\`.
+> **Gotcha:** Calling \`err.Error()\` on a typed nil inside an interface can panic. This happens if \`Error()\` reads struct fields. The receiver pointer is \`nil\`. A receiver is the value before the dot in a method call.
 
-## How to avoid the nil-interface trap
+## How to avoid a nil interface bug
 
-Never store a concrete error pointer in a variable and return it blindly at the end of a function. Return the untyped \`nil\` literal directly on the success path:
+Do not store a concrete error pointer in a variable and return that variable at the end of a function. Return the \`nil\` literal directly when there is no error:
 
 \`\`\`go
 func fixed() error {
@@ -1228,27 +1212,27 @@ func fixed() error {
 }
 \`\`\`
 
-If you are checking whether an interface holds a \`nil\` value or is completely empty, remember that \`== nil\` only tests whether the interface itself has no type and no value.
+\`== nil\` tests only whether the interface has no type and no value. It does not test whether the value inside is nil.
 
-Always return untyped \`nil\` for an interface return type when there is no error.`,
-    exercise: `You are debugging an error-handling bug where \`if err != nil\` fires even though no error was created. Write a small check to prove how Go treats an untyped \`nil\` interface versus a typed \`nil\` pointer.
+Always return \`nil\` directly for an interface return type when there is no error. Do not return a typed nil pointer.`,
+    exercise: `Write this code:
 
-1. Define \`MyErr\` with \`func (*MyErr) Error() string\`.
-2. Declare \`var e error\` and record \`bareNil := e == nil\`.
-3. Assign \`var p *MyErr = nil\` to \`e\` and record \`typedPtrNil := e == nil\`.
-4. Print \`bareNil=<val> typedPtrNil=<val>\`.
+1. Define \`MyErr\`. Write \`func (*MyErr) Error() string\` on it.
+2. Declare \`var e error\`. Write \`bareNil := e == nil\`.
+3. Declare \`var p *MyErr = nil\`. Assign \`p\` to \`e\`. Write \`typedPtrNil := e == nil\`.
+4. Print \`bareNil=<val> typedPtrNil=<val>\` with the two bool results.
 
 \`\`\`
 Expected output:
 bareNil=true typedPtrNil=false
 \`\`\``,
     hints: [
-      "An interface is `nil` only when both its concrete type and concrete value are `nil`.",
-      "Compare `e == nil` before assigning `p` (a `*MyErr` with value `nil`) and again after `e = p`.",
-      "Use `fmt.Printf(\"bareNil=%v typedPtrNil=%v\\n\", bareNil, typedPtrNil)` to print the result.",
+      "Use `e == nil`. An interface is `nil` only when both its concrete type and concrete value are `nil`.",
+      "Write `e == nil` before you assign `p` to `e`. Write `e == nil` again after `e = p`. `p` is a `*MyErr` with value `nil`.",
+      "Write `fmt.Printf(\"bareNil=%v typedPtrNil=%v\\n\", bareNil, typedPtrNil)`.",
     ],
     keyTakeaway:
-      "An interface is `nil` only when both its type and value are `nil`, so always return untyped `nil` instead of a typed `nil` pointer.",
+      "An interface is `nil` only when both parts are `nil`, so return `nil` directly and not a typed nil pointer.",
     starterCode: `package main
 
 import "fmt"
@@ -1292,9 +1276,7 @@ func main() {
     slug: "interface-composition",
     explanationMarkdown: `# Interface Composition
 
-Suppose you write a helper that logs a message to disk, so you make it accept \`*os.File\`. Next week you want to test that helper in memory without touching the filesystem, and you realize \`*os.File\` is hard to fake.
-
-Interface composition solves this by breaking capabilities into tiny building blocks and combining them only where needed:
+Interface composition means you split abilities into small interfaces. Then you combine them only where you need the combined list. A capability is one thing a type can do, such as read or write. Use a small interface when a function needs only one capability.
 
 \`\`\`go
 type Reader interface {
@@ -1311,11 +1293,11 @@ type ReadWriter interface {
 }
 \`\`\`
 
-A concrete type like \`*Buf\` or \`*os.File\` can implement both \`Read\` and \`Write\`, while your logging helper only asks for \`Writer\`.
+A concrete type such as \`*Buf\` or \`*os.File\` can have both \`Read\` and \`Write\`. A logging helper can ask for \`Writer\` only.
 
-## Ask for the smallest piece you actually use
+## How small a function parameter should be
 
-When \`logTo\` takes a \`Writer\` instead of a \`ReadWriter\` or a \`*Buf\`, it accepts anything that has a \`Write(string)\` method. A production file, a network socket, and an in-memory \`*Buf\` all work out of the box.
+When \`logTo\` takes a \`Writer\`, it accepts any type that has \`Write(string)\`. A file accepts it. A network socket accepts it. An in-memory \`*Buf\` accepts it. In-memory means the data is in RAM, not on disk.
 
 \`\`\`go
 func logTo(w Writer, msg string) {
@@ -1323,35 +1305,38 @@ func logTo(w Writer, msg string) {
 }
 \`\`\`
 
-If you had written \`func logTo(rw ReadWriter, msg string)\`, a write-only destination like a log forwarder could not be passed in unless it also implemented a dummy \`Read()\` method.
+If you write \`func logTo(rw ReadWriter, msg string)\`, a write-only destination cannot be passed in. It must also have a dummy \`Read()\` method. A dummy method does nothing useful. It exists only to satisfy the interface.
 
-> **Rule of thumb:** compose larger interfaces like \`ReadWriter\` for types that genuinely need both sides, but keep function parameters as narrow as possible, such as \`Writer\` or \`Reader\`.
+> **Rule of thumb:** Combine small interfaces into larger ones, such as \`ReadWriter\`, only for types that need both. Keep function parameters as small as possible, such as \`Writer\` or \`Reader\`.
 
-## Testing gets simpler without mocks
+## How this helps tests
 
-Because \`logTo\` only needs \`Writer\`, your unit test can pass a three-line \`*Buf\` struct instead of opening a temp file or pulling in a mocking framework. After \`logTo(b, "composed")\` runs, the test reads \`b.Read()\` directly to assert what was written.
+\`logTo\` needs only \`Writer\`. A unit test can pass a small \`*Buf\` struct. The test does not open a temp file. The test does not need a mocking framework. After \`logTo(b, "composed")\` runs, the test calls \`b.Read()\`. It checks what was written.
 
-Pointer receivers matter here. Notice that \`Write\` mutates \`Buf\`, so \`func (b *Buf) Write(s string)\` must use a pointer receiver. That means \`&Buf{}\` satisfies \`Writer\` and \`ReadWriter\`, while a value \`Buf{}\` does not.
+Pointer receivers matter here. \`Write\` changes \`Buf\`. Mutates means changes the stored value. So \`func (b *Buf) Write(s string)\` must use a pointer receiver. \`&Buf{}\` satisfies \`Writer\` and \`ReadWriter\`. A value \`Buf{}\` does not satisfy them.
 
-Split capabilities into small interfaces, compose them when a caller needs more than one, and pass the narrowest slice to each function.`,
-    exercise: `You are replacing a concrete file logger with a composable interface so tests can capture log output in memory.
+Split abilities into small interfaces. Combine them when a caller needs more than one. Pass the smallest interface each function needs.`,
+    exercise: `Write this code:
 
-1. Define \`Reader\` (\`Read() string\`), \`Writer\` (\`Write(string)\`), and \`ReadWriter\` embedding both.
-2. Implement \`Write\` and \`Read\` on \`*Buf\` (storing a \`string\` field).
-3. Write \`logTo(w Writer, msg string)\` that calls \`w.Write(msg)\`.
-4. Create \`b := &Buf{}\`, call \`logTo(b, "composed")\`, and print \`b.Read()\`.
+1. Define \`Reader\` with \`Read() string\`.
+2. Define \`Writer\` with \`Write(string)\`.
+3. Define \`ReadWriter\`. Embed \`Reader\` and \`Writer\` in it.
+4. Define \`Buf\` with a \`string\` field.
+5. Write \`Write\` on \`*Buf\`. Write \`Read\` on \`*Buf\`.
+6. Write \`logTo(w Writer, msg string)\`. It calls \`w.Write(msg)\`.
+7. Write \`b := &Buf{}\`. Call \`logTo(b, "composed")\`. Print \`b.Read()\`.
 
 \`\`\`
 Expected output:
 composed
 \`\`\``,
     hints: [
-      "Small composed interfaces let a function accept `Writer` even when the concrete type implements `ReadWriter`.",
-      "Define `func (b *Buf) Write(s string)` with a pointer receiver so the struct field updates.",
-      "In `main()`, pass `&Buf{}` to `logTo(b, \"composed\")` and print `b.Read()`.",
+      "Use small interfaces. A function can accept `Writer` even when the concrete type also satisfies `ReadWriter`.",
+      "Write `func (b *Buf) Write(s string)` with a pointer receiver. The pointer receiver lets the method change the struct field.",
+      "In `main()`, write `logTo(b, \"composed\")` where `b` is `&Buf{}`. Print `b.Read()`.",
     ],
     keyTakeaway:
-      "Compose small interfaces so types can support full capabilities while functions accept only the narrowest capability they need.",
+      "Combine small interfaces into larger ones, and make each function accept only the smallest interface it needs.",
     starterCode: `package main
 
 import "fmt"
@@ -1409,9 +1394,7 @@ func main() {
     slug: "interface-segregation",
     explanationMarkdown: `# Interface Segregation
 
-Imagine a \`UserStore\` interface with twelve methods: \`Find\`, \`Create\`, \`Update\`, \`Delete\`, \`List\`, \`Count\`, and six more. A read-only HTTP handler that only looks up a user name now depends on all twelve methods. Every fake you write for that handler's tests needs eleven stub methods that panic or return \`nil\`.
-
-Interface segregation means keeping interfaces small and specific to each caller instead of sharing one fat interface across the whole app:
+Interface segregation means each caller declares only the methods it uses. Do not share one large interface across the whole app. A large interface can have many methods, such as \`Find\`, \`Create\`, \`Update\`, \`Delete\`, \`List\`, and \`Count\`. A handler that only finds a user should not depend on all those methods. A test fake for that handler should not need stub methods it never calls. A stub is a fake method with a simple body.
 
 \`\`\`go
 // Too broad: forces every caller and test fake to carry Delete.
@@ -1426,11 +1409,11 @@ type UserFinder interface {
 }
 \`\`\`
 
-## Why big interfaces hurt maintainability
+## Why large interfaces cause problems
 
-A large interface couples unrelated callers together. If the admin package adds a new method to \`UserStore\`, every mock in the profile package breaks even though the profile package never calls that method.
+A large interface links callers that do not relate to each other. If the admin package adds a method to \`UserStore\`, every mock in the profile package breaks. The profile package never calls that new method. Mock means a fake type used in tests.
 
-When you split out \`UserFinder\`, \`UserRepo\` can still implement both \`Find\` and \`Delete\`, while \`showUser\` only asks for \`UserFinder\`:
+When you split out \`UserFinder\`, \`UserRepo\` can still have both \`Find\` and \`Delete\`. \`showUser\` asks for \`UserFinder\` only:
 
 \`\`\`go
 type UserRepo struct{}
@@ -1443,33 +1426,34 @@ func showUser(f UserFinder, id int) {
 }
 \`\`\`
 
-> **Why it matters:** Rob Pike's Go proverb puts it plainly: "The bigger the interface, the weaker the abstraction." Most idiomatic Go interfaces have one or two methods.
+> **Why it matters:** Rob Pike's Go proverb says: "The bigger the interface, the weaker the abstraction." Most common Go interfaces have one or two methods.
 
-## Where the interface should live
+## Where to declare the interface
 
-In Go, the **consumer** defines the interface, not the producer. Your database package does not need to export a \`UserStore\` interface at all. It exports the concrete \`UserRepo\` struct, and the handler package defines \`type UserFinder interface { Find(id int) string }\` right where it is used.
+In Go, the caller defines the interface. The producer does not define it. Your database package does not need to export a \`UserStore\` interface. It exports the concrete \`UserRepo\` struct. The handler package defines \`type UserFinder interface { Find(id int) string }\` where it is used.
 
-That way, each package declares only the exact methods it calls, and \`UserRepo\` satisfies all of them implicitly.
+Each package declares only the methods it calls. \`UserRepo\` satisfies each small interface because it has the methods.
 
-Define interfaces on the caller side with one to three methods, and leave the full method set on the concrete struct.`,
-    exercise: `You are refactoring a read-only profile endpoint so it no longer depends on destructive repository methods like \`Delete\`.
+Declare interfaces on the caller side with one to three methods. Leave all methods on the concrete struct.`,
+    exercise: `Write this code:
 
-1. Define a one-method \`UserFinder\` interface with \`Find(id int) string\`.
-2. Implement both \`Find(id int) string\` (returning \`"user-<id>"\`) and \`Delete(id int)\` on \`UserRepo\`.
-3. Write \`showUser(f UserFinder, id int)\` that prints \`f.Find(id)\`.
-4. Call \`showUser(UserRepo{}, 9)\` from \`main()\`.
+1. Define \`UserFinder\` with one method: \`Find(id int) string\`.
+2. Write \`Find(id int) string\` on \`UserRepo\`. Return \`"user-<id>"\`.
+3. Write \`Delete(id int)\` on \`UserRepo\`.
+4. Write \`showUser(f UserFinder, id int)\`. It prints \`f.Find(id)\`.
+5. In \`main()\`, call \`showUser(UserRepo{}, 9)\`.
 
 \`\`\`
 Expected output:
 user-9
 \`\`\``,
     hints: [
-      "Interface segregation means a caller should only depend on the methods it actually invokes.",
-      "Declare `type UserFinder interface { Find(id int) string }` and accept `UserFinder` in `showUser`.",
-      "Implement `func (UserRepo) Find(id int) string { return fmt.Sprintf(\"user-%d\", id) }` and pass `UserRepo{}` to `showUser(..., 9)`.",
+      "Use interface segregation. The caller depends only on the methods it calls.",
+      "Write `type UserFinder interface { Find(id int) string }`. Make `showUser` accept `UserFinder`.",
+      "Write `func (UserRepo) Find(id int) string { return fmt.Sprintf(\"user-%d\", id) }`. Pass `UserRepo{}` to `showUser(UserRepo{}, 9)`.",
     ],
     keyTakeaway:
-      "Keep interfaces to one to three methods defined by the caller, so types are easy to implement and tests stay focused.",
+      "Keep interfaces to one to three methods defined by the caller so types are easy to implement and tests stay focused.",
     starterCode: `package main
 
 import "fmt"
@@ -1515,10 +1499,14 @@ func main() {
     slug: "stringer-interface",
     explanationMarkdown: `# Stringer interface
 
-Implementing \`fmt.Stringer\` (\`String() string\`) lets any custom type control how \`fmt.Println\` and \`fmt.Printf("%v")\` format it.`,
-    exercise: `Implement \`String() string\` on \`Port\` (\`type Port int\`) so \`fmt.Println(Port(8080))\` prints \`:8080\`.`,
-    hints: ["Define `func (p Port) String() string`.", "Return `fmt.Sprintf(\":%d\", p)`.", "Pass `Port(8080)` to `fmt.Println`."],
-    keyTakeaway: "Implementing `String() string` (`fmt.Stringer`) gives your domain types clean, human-readable formatting everywhere.",
+\`fmt.Stringer\` is an interface with one method: \`String() string\`. If a type has \`String() string\`, \`fmt.Println\` and \`fmt.Printf("%v")\` use that method to format the value. Format means turn the value into text for printing.`,
+    exercise: `Write this code:
+
+1. Use \`type Port int\`.
+2. Write \`String() string\` on \`Port\`.
+3. In \`main\`, print \`Port(8080)\` with \`fmt.Println\`.`,
+    hints: ["Use `String() string` on `Port`. Write `func (p Port) String() string`.", "Return `fmt.Sprintf(\":%d\", p)`.", "Write `fmt.Println(Port(8080))`. This prints `:8080`."],
+    keyTakeaway: "If a type has `String() string`, `fmt` uses it to format the value as text.",
     starterCode: `package main
 
 import "fmt"
@@ -1556,10 +1544,15 @@ func main() {
     slug: "error-interface",
     explanationMarkdown: `# error interface
 
-Go's built-in \`error\` is simply a one-method interface: \`type error interface { Error() string }\`. Any struct with \`Error() string\` is a valid error!`,
-    exercise: `Create \`ValidationError{Field string}\` implementing \`Error() string\` and print \`invalid field: email\`.`,
-    hints: ["Define `func (e ValidationError) Error() string`.", "Return `\"invalid field: \" + e.Field`.", "Return it as `error` and print it."],
-    keyTakeaway: "`error` is just a built-in interface (`Error() string`), so custom structs can carry rich structured context like HTTP status codes or field names.",
+Go's built-in \`error\` is an interface with one method: \`type error interface { Error() string }\`. Any struct with \`Error() string\` satisfies \`error\`. You can use that struct where an \`error\` is required. Your struct can also hold extra data, such as a field name or an HTTP status code. HTTP means the rules for web requests.`,
+    exercise: `Write this code:
+
+1. Define \`ValidationError\` with a \`Field string\` field.
+2. Write \`Error() string\` on \`ValidationError\`.
+3. Return a \`ValidationError\` as \`error\` from \`validateEmail("")\`.
+4. Print the result. The output is \`invalid field: email\`.`,
+    hints: ["Use `Error() string`. Write `func (e ValidationError) Error() string`.", "Return `\"invalid field: \" + e.Field`.", "Return the `ValidationError` value as `error`. Print it with `fmt.Println`."],
+    keyTakeaway: "`error` is an interface with `Error() string`, and a struct with that method can carry extra data such as a field name.",
     starterCode: `package main
 
 import "fmt"
@@ -1611,10 +1604,15 @@ func main() {
     slug: "designing-interfaces",
     explanationMarkdown: `# Designing interfaces
 
-**Golden Rule of Go**: *Accept interfaces, return structs.* Producers should return concrete structs so callers have full access to fields/methods, while consumers define small interfaces for only what they need.`,
-    exercise: `Follow "Accept interfaces, return structs": \`NewMemCache() *MemCache\` returns a concrete pointer, while \`readKey(c Getter, k string)\` accepts a tiny \`Getter\` interface.`,
-    hints: ["Return `*MemCache` from `NewMemCache()`.", "Define `type Getter interface { Get(string) string }`.", "Pass `cache` to `readKey(cache, \"env\")`."],
-    keyTakeaway: "Accept interfaces, return concrete structs—this keeps producers simple and lets consumers mock only what they actually use.",
+Accept interfaces and return structs is a common Go rule. A producer is code that creates and returns a value. A consumer is code that uses the value. Producers should return concrete structs. Then callers can use all fields and methods. Consumers should define small interfaces. A small interface lists only the methods the consumer calls.`,
+    exercise: `Write this code:
+
+1. Write \`NewMemCache()\`. Return a pointer to \`MemCache\`, a concrete struct.
+2. Define \`Getter\` with \`Get(string) string\`.
+3. Write \`readKey(c Getter, k string)\`. It accepts the \`Getter\` interface.
+4. In \`main\`, call \`readKey(cache, "env")\` where \`cache\` is from \`NewMemCache()\`.`,
+    hints: ["Return `*MemCache` from `NewMemCache()`.", "Write `type Getter interface { Get(string) string }`.", "Write `readKey(cache, \"env\")` in `main`."],
+    keyTakeaway: "Return concrete structs from producers and accept small interfaces in consumers.",
     starterCode: `package main
 
 import "fmt"
