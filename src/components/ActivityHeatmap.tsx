@@ -199,7 +199,7 @@ export function ActivityHeatmap() {
   };
 
   return (
-    <div className="relative rounded-2xl border border-[#112d44] bg-[#061f35] p-4 sm:p-5">
+    <div className="relative rounded-xl border border-[#16324a] bg-[#091928] p-4 sm:p-5">
       {/* Header */}
       <div className="mb-2.5 flex items-center justify-between">
         <h2 className="text-lg font-bold text-white">Your activity</h2>
@@ -216,7 +216,7 @@ export function ActivityHeatmap() {
         ].map(({ label, value }) => (
           <div
             key={label}
-            className="rounded-xl border border-[#0e283e] bg-[#041c30] px-4 py-[18px]"
+            className="rounded-lg border border-[#16324a] bg-[#071726] px-4 py-[18px]"
           >
             <div className="text-xs leading-5 text-slate-400">{label}</div>
             <div className="mt-1 text-xl font-bold leading-7 text-white">{value}</div>
@@ -292,7 +292,7 @@ export function ActivityHeatmap() {
 
         {hover && (
           <div
-            className="pointer-events-none absolute z-20 rounded-xl border border-[#1d3b53] bg-[#0b2942] px-4 py-3 shadow-[0_10px_24px_-16px_rgba(0,0,0,0.9)]"
+            className="pointer-events-none absolute z-20 rounded-xl border border-[#16324a] bg-[#091928] px-4 py-3 shadow-[0_10px_24px_-16px_rgba(0,0,0,0.9)]"
             style={{
               left: hover.tipX,
               top: hover.tipY,
@@ -307,7 +307,7 @@ export function ActivityHeatmap() {
               {describeDay(hover.cell.xp)}
             </div>
             <span
-              className="absolute h-2.5 w-2.5 rounded-[2px] border-b border-r border-[#1d3b53] bg-[#0b2942]"
+              className="absolute h-2.5 w-2.5 rounded-[2px] border-b border-r border-[#16324a] bg-[#091928]"
               style={{
                 left: hover.arrowX,
                 bottom: -5,

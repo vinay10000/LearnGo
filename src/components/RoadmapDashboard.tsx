@@ -14,6 +14,7 @@ import {
 import { ROADMAP_LEVELS, SIDE_TRACKS } from "@/data/roadmap";
 import { getLevelModules } from "@/data/modules";
 import { useProgress } from "@/context/ProgressContext";
+import { ActivityHeatmap } from "@/components/ActivityHeatmap";
 
 export function RoadmapDashboard() {
   const { getModuleStats, getLevelStats, getLastLesson } = useProgress();
@@ -45,6 +46,11 @@ export function RoadmapDashboard() {
           production-grade backend engineering. Every level, every track.
         </p>
       </div>
+
+      {/* Activity panel */}
+      <section aria-label="Your activity" className="mb-8">
+        <ActivityHeatmap />
+      </section>
 
       {/* Collapsible Level Accordion Cards */}
       <div className="space-y-4">
