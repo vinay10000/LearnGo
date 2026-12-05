@@ -4,14 +4,12 @@ import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   Search,
-  MessageSquare,
   Bell,
   ChevronDown,
   Check,
   Circle,
   RotateCcw,
   User,
-  Activity,
 } from "lucide-react";
 import type { Lesson, Module } from "@/types/curriculum";
 import { useProgress } from "@/context/ProgressContext";
@@ -28,9 +26,6 @@ export function Navbar({ currentModule, currentLesson }: NavbarProps) {
   const [lessonMenuOpen, setLessonMenuOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
-  const [feedbackOpen, setFeedbackOpen] = useState(false);
-  const [feedbackText, setFeedbackText] = useState("");
-  const [feedbackSent, setFeedbackSent] = useState(false);
 
   const lessonMenuRef = useRef<HTMLDivElement>(null);
   const notifRef = useRef<HTMLDivElement>(null);
@@ -63,17 +58,6 @@ export function Navbar({ currentModule, currentLesson }: NavbarProps) {
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
-
-  const handleFeedbackSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!feedbackText.trim()) return;
-    setFeedbackSent(true);
-    setTimeout(() => {
-      setFeedbackSent(false);
-      setFeedbackText("");
-      setFeedbackOpen(false);
-    }, 1100);
-  };
 
   return (
     <>
@@ -177,7 +161,7 @@ export function Navbar({ currentModule, currentLesson }: NavbarProps) {
           )}
         </div>
 
-        {/* Right: Search (Cmd+K), Feedback, Bell, Profile */}
+        {/* Right: Search (Cmd+K), Bell, Profile */}
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -189,23 +173,6 @@ export function Navbar({ currentModule, currentLesson }: NavbarProps) {
             <kbd className="rounded border border-[#16324a] bg-[#061320] px-1.5 py-0.5 font-mono text-[10px] text-slate-400">
               ⌘K
             </kbd>
-          </button>
-
-          <Link
-            href="/activity"
-            className="hidden items-center gap-1.5 rounded-lg border border-[#16324a] bg-[#091928] px-2.5 py-1.5 text-xs font-medium text-slate-300 transition-colors hover:border-[#00ADD8]/50 hover:text-white sm:flex"
-          >
-            <Activity className="h-3.5 w-3.5 text-[#00ADD8]" />
-            <span>Activity</span>
-          </Link>
-
-          <button
-            type="button"
-            onClick={() => setFeedbackOpen(true)}
-            className="hidden items-center gap-1.5 rounded-lg border border-[#16324a] bg-[#091928] px-2.5 py-1.5 text-xs font-medium text-slate-300 transition-colors hover:border-[#00ADD8]/50 hover:text-white sm:flex"
-          >
-            <MessageSquare className="h-3.5 w-3.5 text-[#00ADD8]" />
-            <span>Feedback</span>
           </button>
 
           {/* Notifications */}
@@ -273,50 +240,6 @@ export function Navbar({ currentModule, currentLesson }: NavbarProps) {
       </header>
 
       <CommandPalette open={searchOpen} onClose={() => setSearchOpen(false)} />
-
-      {/* Feedback Modal */}
-      {feedbackOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4 backdrop-blur-sm"
-          onClick={() => setFeedbackOpen(false)}
-        >
-          <div
-            className="w-full max-w-md rounded-xl border border-[#16324a] bg-[#091928] p-5 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3 className="text-base font-semibold text-white">
-              Send Feedback
-            </h3>
-            <p className="mt-1 text-xs text-slate-400">
-              Spotted a bug or want to request a Go topic? Let us know.
-            </p>
-            <form onSubmit={handleFeedbackSubmit} className="mt-4 space-y-3">
-              <textarea
-                rows={4}
-                value={feedbackText}
-                onChange={(e) => setFeedbackText(e.target.value)}
-                placeholder="Share your thoughts..."
-                className="w-full rounded-lg border border-[#16324a] bg-[#071726] p-3 text-sm text-slate-100 placeholder-slate-500 outline-none focus:border-[#00ADD8]"
-              />
-              <div className="flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setFeedbackOpen(false)}
-                  className="rounded-lg border border-[#16324a] px-3 py-1.5 text-xs text-slate-300 hover:bg-[#0c2033]"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="rounded-lg bg-[#00ADD8] px-3.5 py-1.5 text-xs font-semibold text-[#061320] hover:bg-[#38bdf8]"
-                >
-                  {feedbackSent ? "Thank you!" : "Submit Feedback"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
     </>
   );
 }
